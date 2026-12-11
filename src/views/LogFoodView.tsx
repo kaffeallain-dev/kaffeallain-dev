@@ -22,8 +22,26 @@ import {
   normalizeFoodSearchText,
   describeFoodServingBasis
 } from '../lib/manualFood';
+import {
+  getTimeAwareRepeatMeals,
+  RepeatMealCandidate
+} from '../lib/engagementHelpers';
 
-export default function LogFoodView({ initialMeal, initialFood, initialRecord, onBack }: { initialMeal: MealCategory, initialFood?: FoodItemTemplate | null, initialRecord?: ConsumptionRecord | null, onBack: () => void }) {
+export default function LogFoodView({
+  initialMeal,
+  initialFood,
+  initialRecord,
+  onBack,
+  onMealLogged,
+  now
+}: {
+  initialMeal: MealCategory;
+  initialFood?: FoodItemTemplate | null;
+  initialRecord?: ConsumptionRecord | null;
+  onBack: () => void;
+  onMealLogged?: (record: ConsumptionRecord) => void;
+  now?: Date;
+}) {
   const { t, lang } = useI18n();
   const { settings, addConsumption, updateConsumption, customFoods, allConsumptions, addCustomFood } = useData();
   const [mealCategory, setMealCategory] = useState<MealCategory>(() => {
@@ -243,6 +261,34 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
     return searchCatalogueFoods(searchQuery, allAvailableFoods, 30);
   }, [searchQuery, allAvailableFoods]);
 
+  const timeAwareRepeat = useMemo(() => {
+    if (searchQuery.trim()) return { window: 'midday' as const, items: [] as RepeatMealCandidate[] };
+    return getTimeAwareRepeatMeals(allConsumptions, {
+      ownerId: settings.id || 'guest',
+      now,
+      limit: 4
+    });
+  }, [allConsumptions, settings.id, searchQuery, now]);
+
+  const handleOneTapRepeat = async (item: RepeatMealCandidate) => {
+    const newRecord: ConsumptionRecord = {
+      id: crypto.randomUUID(),
+      name: item.name,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+      servings: item.servings,
+      mealCategory: item.mealCategory,
+      timestamp: Date.now(),
+      foodId: item.foodId,
+      servingSizeText: item.servingSizeText
+    };
+    await addConsumption(newRecord);
+    onMealLogged?.(newRecord);
+    onBack();
+  };
+
   const handleLogFood = async () => {
     if (!selectedFood || !isValidPortion || effectiveMultiplier === null) return;
 
@@ -260,7 +306,7 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
         servingSizeText: selectedFood.servingSizeText
       });
     } else {
-      await addConsumption({
+      const created: ConsumptionRecord = {
         id: crypto.randomUUID(),
         name: selectedFood.name,
         calories: scaledNutrients.calories,
@@ -272,7 +318,9 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
         timestamp: Date.now(),
         foodId: selectedFood.id,
         servingSizeText: selectedFood.servingSizeText
-      });
+      };
+      await addConsumption(created);
+      onMealLogged?.(created);
     }
     onBack();
   };
@@ -881,6 +929,53 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
         </div>
 
         <div className="flex-1 overflow-y-auto -mx-6 px-6">
+          {!searchQuery.trim() && timeAwareRepeat.items.length > 0 && (
+            <section
+              data-testid="one-tap-repeat-strip"
+              data-time-window={timeAwareRepeat.window}
+              aria-label={
+                timeAwareRepeat.window === 'morning'
+                  ? t('repeat_strip_title_morning')
+                  : timeAwareRepeat.window === 'midday'
+                    ? t('repeat_strip_title_midday')
+                    : t('repeat_strip_title_evening')
+              }
+              className="mb-6"
+            >
+              <div className="flex items-baseline justify-between gap-2 mb-2">
+                <h3 className="text-xs font-bold text-emerald-800 tracking-tight flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>
+                    {timeAwareRepeat.window === 'morning'
+                      ? t('repeat_strip_title_morning')
+                      : timeAwareRepeat.window === 'midday'
+                        ? t('repeat_strip_title_midday')
+                        : t('repeat_strip_title_evening')}
+                  </span>
+                </h3>
+                <span className="text-[11px] text-gray-500">
+                  {t('repeat_strip_hint')}
+                </span>
+              </div>
+              <div className="flex items-stretch gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {timeAwareRepeat.items.map(item => (
+                  <button
+                    key={`repeat-${item.id}`}
+                    type="button"
+                    data-testid="one-tap-repeat-btn"
+                    onClick={() => handleOneTapRepeat(item)}
+                    className="min-h-[48px] px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-left shrink-0 max-w-[190px] transition-all duration-150 shadow-xs flex flex-col justify-center"
+                  >
+                    <span className="text-xs font-bold truncate block w-full">{item.name}</span>
+                    <span className="text-[11px] text-emerald-100 tabular-nums whitespace-nowrap">
+                      ~{item.calories} kcal · +1
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {!searchQuery.trim() && (
             <section
               data-testid="recent-foods-section"

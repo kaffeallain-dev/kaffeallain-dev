@@ -19,7 +19,7 @@ import { FoodRecognitionPipeline } from './features/vision/domain/pipeline/FoodR
 import { ProcessedImageResult } from './features/vision/presentation/acquisition/CameraEngine';
 import { FoodRecognitionResult } from './features/vision/domain/pipeline/FoodRecognitionPipelineTypes';
 import { MealCategory, FoodItemTemplate, ConsumptionRecord } from './types';
-import { Home, PieChart, Camera, User, Utensils, AlertCircle, CloudUpload, CheckCircle2, Clock } from 'lucide-react';
+import { Home, PieChart, Camera, User, Utensils, AlertCircle, CloudUpload, CheckCircle2, Clock, WifiOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { isScanItemReadyForLogging, getScanItemNutrition } from './features/vision/domain/pipeline/scanPortionHelpers';
 import { useI18n } from './lib/i18n';
@@ -32,6 +32,7 @@ import {
   enqueuePendingScan,
   removePendingScan
 } from './features/vision/data/pendingScanQueue';
+import { safeStorageGetItem, safeStorageSetItem } from './lib/safeStorage';
 
 type Tab = 'Home' | 'Meals' | 'Analytics' | 'Settings';
 type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA';
@@ -42,6 +43,7 @@ function MainApp() {
     updateSettings,
     isLoading,
     addConsumption, 
+    deleteConsumption,
     showImportPrompt, 
     importLocalData, 
     dismissImportPrompt,
@@ -69,16 +71,69 @@ function MainApp() {
   const [scanRetryStatus, setScanRetryStatus] = useState<{ attempt: number; maxAttempts: number } | null>(null);
   const [activePendingScanId, setActivePendingScanId] = useState<string | null>(null);
   const [pendingScans, setPendingScans] = useState<PendingScanItem[]>([]);
-  const [mealLoggedToast, setMealLoggedToast] = useState(false);
+  const [undoToast, setUndoToast] = useState<{
+    recordIds: string[];
+    label: string;
+    offlineSaved?: boolean;
+  } | null>(null);
 
   const isDeliberateReopenRef = useRef(false);
   const scanAbortControllerRef = useRef<AbortController | null>(null);
+  const undoToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showInlineUndoToast = (records: ConsumptionRecord[], offlineSaved = false) => {
+    if (undoToastTimerRef.current) {
+      clearTimeout(undoToastTimerRef.current);
+      undoToastTimerRef.current = null;
+    }
+    const label =
+      records.length === 1
+        ? t('toast_logged_named', { name: records[0].name })
+        : records.length > 1
+          ? t('toast_logged_named', { name: `${records[0].name} +${records.length - 1}` })
+          : t('toast_saved_offline');
+    setUndoToast({
+      recordIds: records.map(r => r.id),
+      label,
+      offlineSaved
+    });
+    undoToastTimerRef.current = setTimeout(() => {
+      setUndoToast(null);
+      undoToastTimerRef.current = null;
+    }, 3000);
+  };
+
+  const handleUndoLoggedMeal = async () => {
+    if (!undoToast) return;
+    if (undoToastTimerRef.current) {
+      clearTimeout(undoToastTimerRef.current);
+      undoToastTimerRef.current = null;
+    }
+    const idsToDelete = [...undoToast.recordIds];
+    setUndoToast(null);
+    for (const id of idsToDelete) {
+      await deleteConsumption(id);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (undoToastTimerRef.current) {
+        clearTimeout(undoToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeOwnerId = settings.id || 'guest';
 
-  // Sync owner-scoped pending meal photos on account switch (strict guest/account isolation)
+  // Sync owner-scoped pending meal photos & clear transient scan state on account switch (strict guest/account isolation)
   useEffect(() => {
     setPendingScans(loadPendingScans(activeOwnerId));
+    setCapturedImage(null);
+    setRecognitionResult(null);
+    setScanError(null);
+    setScanRetryStatus(null);
+    setActivePendingScanId(null);
   }, [activeOwnerId]);
 
   // Reliable welcome & onboarding check: first-visit welcome, returning-user bypass, and explicit replay
@@ -102,15 +157,14 @@ function MainApp() {
     // 2. Initial startup hydration & post-login check: only determine initial route once data is loaded
     if (!isLoading) {
       const ownerId = settings.id || 'guest';
-      const isOwnerCompleted = typeof window !== 'undefined' && (
-        localStorage.getItem(`mboafit_onboarding_${ownerId}`) === 'true' ||
-        (ownerId !== 'guest' && localStorage.getItem(`onboarding_completed_${ownerId}`) === 'true') ||
+      const isOwnerCompleted =
+        safeStorageGetItem(`mboafit_onboarding_${ownerId}`) === 'true' ||
+        (ownerId !== 'guest' && safeStorageGetItem(`onboarding_completed_${ownerId}`) === 'true') ||
         (ownerId === 'guest' && (
-          localStorage.getItem('mboafit_onboarding_completed') === 'true' ||
-          localStorage.getItem('dailycal_onboarding_completed') === 'true'
-        ))
-      );
-      const hasSeenWelcome = typeof window !== 'undefined' && localStorage.getItem('mboafit_welcome_seen') === 'true';
+          safeStorageGetItem('mboafit_onboarding_completed') === 'true' ||
+          safeStorageGetItem('dailycal_onboarding_completed') === 'true'
+        ));
+      const hasSeenWelcome = safeStorageGetItem('mboafit_welcome_seen') === 'true';
       const hasLoggedMeals = Boolean(allConsumptions && allConsumptions.length > 0);
       const isSetupDone = Boolean(
         settings.onboardingCompleted || 
@@ -190,6 +244,17 @@ function MainApp() {
     if (scanAbortControllerRef.current) {
       scanAbortControllerRef.current.abort();
     }
+
+    // Immediate offline short-circuit: never show a stuck spinner when navigator.onLine is false
+    if (!network.isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setCapturedImage(image);
+      setActivePendingScanId(pendingId || null);
+      setScanRetryStatus(null);
+      setScanError(t('offline_banner_text'));
+      setViewState('CAMERA');
+      return;
+    }
+
     const controller = new AbortController();
     scanAbortControllerRef.current = controller;
 
@@ -333,13 +398,13 @@ function MainApp() {
       return;
     }
 
-    let savedAny = false;
+    const savedRecords: ConsumptionRecord[] = [];
     for (const item of readyItems) {
       if (!item.foodKnowledge) continue;
       const scaled = getScanItemNutrition(item);
       if (!scaled.valid) continue;
 
-      await addConsumption({
+      const rec: ConsumptionRecord = {
         id: Date.now().toString() + Math.random().toString(),
         name: item.foodKnowledge.name || item.detectedLabel,
         calories: scaled.calories,
@@ -351,11 +416,12 @@ function MainApp() {
         timestamp: Date.now(),
         foodId: item.foodKnowledge.id,
         servingSizeText: item.foodKnowledge.servingSizes?.medium
-      });
-      savedAny = true;
+      };
+      await addConsumption(rec);
+      savedRecords.push(rec);
     }
 
-    if (!savedAny) {
+    if (savedRecords.length === 0) {
       setViewState('RESULTS');
       return;
     }
@@ -363,20 +429,19 @@ function MainApp() {
     setViewState('DASHBOARD');
     setCapturedImage(null);
     setRecognitionResult(null);
-    setMealLoggedToast(true);
-    setTimeout(() => setMealLoggedToast(false), 2400);
+    showInlineUndoToast(savedRecords, !network.isOnline);
   };
 
   return (
     <div
       data-testid="app-shell"
       data-theme={theme}
-      className={`flex justify-center items-center h-screen sm:p-4 transition-colors duration-200 ${
+      className={`flex justify-center items-center h-dvh-shell sm:p-4 transition-colors duration-200 ${
         isDark ? 'dark bg-[#040B08] text-emerald-50' : 'bg-gray-100 text-gray-900'
       }`}
     >
       <div
-        className={`w-full h-full sm:w-[400px] sm:h-[800px] sm:rounded-[40px] sm:shadow-2xl overflow-hidden relative flex flex-col sm:border-[8px] transition-colors duration-200 ${
+        className={`w-full h-full sm:w-[400px] sm:h-[800px] sm:max-h-[calc(100dvh-2rem)] sm:rounded-[40px] sm:shadow-2xl overflow-hidden relative flex flex-col sm:border-[8px] transition-colors duration-200 ${
           isDark ? 'bg-[#0D1F18] sm:border-emerald-950' : 'bg-white sm:border-gray-900'
         }`}
       >
@@ -435,8 +500,37 @@ function MainApp() {
             </div>
           )}
 
+          {/* Calm Offline Banner on non-Home tabs with direct Quick Log button */}
+          {!network.isOnline && viewState === 'DASHBOARD' && currentTab !== 'Home' && (
+            <div
+              data-testid="app-offline-banner"
+              role="status"
+              className="bg-emerald-950 text-emerald-50 px-3.5 py-2.5 mx-3 mt-2 rounded-2xl border border-emerald-800/80 flex items-center justify-between gap-2.5 relative z-30"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <WifiOff className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span className="text-[11px] font-semibold leading-snug">
+                  {t('offline_banner_text')}
+                </span>
+              </div>
+              {currentTab !== 'Meals' && (
+                <button
+                  type="button"
+                  data-testid="app-offline-quick-log-btn"
+                  onClick={() => {
+                    setLogMealContext({ meal: 'Lunch', food: null, record: null });
+                    setCurrentTab('Meals');
+                  }}
+                  className="min-h-[36px] px-3 py-1 rounded-xl bg-[#34D399] hover:bg-emerald-300 text-[#052016] text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {t('offline_quick_log_btn')}
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex-1 overflow-hidden relative">
-            <AnimatePresence mode="wait">
+            <AnimatePresence initial={false}>
               {viewState === 'WELCOME' && (
                 <motion.div key="welcome" className="absolute inset-0 z-50 bg-[#F7F9F4]" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
                   <WelcomeScreen
@@ -471,22 +565,20 @@ function MainApp() {
                     onComplete={() => {
                       isDeliberateReopenRef.current = false;
                       const ownerId = settings.id || 'guest';
-                      if (typeof window !== 'undefined') {
-                        localStorage.setItem('mboafit_welcome_seen', 'true');
-                        localStorage.setItem(`mboafit_onboarding_${ownerId}`, 'true');
-                        if (ownerId === 'guest') {
-                          localStorage.setItem('mboafit_onboarding_completed', 'true');
-                          localStorage.setItem('dailycal_onboarding_completed', 'true');
-                        } else {
-                          localStorage.setItem(`onboarding_completed_${ownerId}`, 'true');
-                        }
+                      safeStorageSetItem('mboafit_welcome_seen', 'true');
+                      safeStorageSetItem(`mboafit_onboarding_${ownerId}`, 'true');
+                      if (ownerId === 'guest') {
+                        safeStorageSetItem('mboafit_onboarding_completed', 'true');
+                        safeStorageSetItem('dailycal_onboarding_completed', 'true');
+                      } else {
+                        safeStorageSetItem(`onboarding_completed_${ownerId}`, 'true');
                       }
                       setViewState('DASHBOARD');
                     }} 
                     onClose={() => {
                       isDeliberateReopenRef.current = false;
+                      safeStorageSetItem('mboafit_welcome_seen', 'true');
                       if (typeof window !== 'undefined') {
-                        localStorage.setItem('mboafit_welcome_seen', 'true');
                         if (window.location.hash === '#onboarding') {
                           window.location.hash = '';
                         }
@@ -512,14 +604,15 @@ function MainApp() {
                   transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
                 >
                   <div className="flex-1 overflow-y-auto pb-safe">
-                    <AnimatePresence mode="wait">
+                    <AnimatePresence initial={false}>
                       {currentTab === 'Home' && (
                         <motion.div
                           key="tab-home"
+                          className="min-h-full"
                           initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
                         >
                           <DashboardView 
                             onLogFood={(meal, food, record) => {
@@ -542,26 +635,29 @@ function MainApp() {
                       {currentTab === 'Meals' && (
                         <motion.div
                           key="tab-meals"
+                          className="min-h-full"
                           initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
                         >
                           <LogFoodView 
                             initialMeal={logMealContext.meal} 
                             initialFood={logMealContext.food} 
                             initialRecord={logMealContext.record} 
-                            onBack={() => setCurrentTab('Home')} 
+                            onBack={() => setCurrentTab('Home')}
+                            onMealLogged={(rec) => showInlineUndoToast([rec], !network.isOnline)}
                           />
                         </motion.div>
                       )}
                       {currentTab === 'Analytics' && (
                         <motion.div
                           key="tab-analytics"
+                          className="min-h-full"
                           initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
                         >
                           <AnalyticsView 
                             onLogFood={(food) => {
@@ -575,10 +671,11 @@ function MainApp() {
                       {currentTab === 'Settings' && (
                         <motion.div
                           key="tab-settings"
+                          className="min-h-full"
                           initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
                         >
                           <SettingsView 
                             onOpenOnboarding={handleOpenOnboarding} 
@@ -589,25 +686,39 @@ function MainApp() {
                     </AnimatePresence>
                   </div>
 
-                  {/* Meal Logged Confirmation Toast */}
-                  <AnimatePresence>
-                    {mealLoggedToast && (
-                      <motion.div
-                        role="status"
-                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
-                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute bottom-28 left-1/2 -translate-x-1/2 z-30 bg-emerald-900 text-white px-4 py-2.5 rounded-2xl shadow-lg border border-emerald-700/60 flex items-center gap-2 whitespace-nowrap"
-                      >
+                  {/* Slim CSS-Only Inline Undo Toast (auto-dismisses in 3s; zero modal popups) */}
+                  {undoToast && (
+                    <div
+                      data-testid="inline-undo-toast"
+                      role="status"
+                      aria-live="polite"
+                      className="absolute bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-30 bg-[#064E3B] text-white pl-4 pr-2 py-1.5 rounded-2xl shadow-lg border border-emerald-700/70 flex items-center justify-between gap-2 transition-opacity duration-200"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
                         <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
-                        <span className="text-xs font-semibold">{t('meal_logged_toast')}</span>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                        <span className="text-xs font-semibold truncate">
+                          {undoToast.label}
+                          {undoToast.offlineSaved ? ` · ${t('toast_saved_offline')}` : ''}
+                        </span>
+                      </div>
+                      {undoToast.recordIds.length > 0 && (
+                        <button
+                          type="button"
+                          data-testid="inline-undo-btn"
+                          onClick={handleUndoLoggedMeal}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-extrabold text-emerald-200 hover:text-white hover:bg-emerald-800/80 transition-colors duration-150 whitespace-nowrap shrink-0"
+                        >
+                          {t('toast_undo')}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
-                  {/* Bottom Navigation */}
-                  <div className="bg-white border-t border-gray-100 h-20 flex justify-around items-center px-4 sm:px-6 pb-2 relative z-10 shrink-0">
+                  {/* Bottom Navigation (safe-area aware for 360px-412px mobile devices) */}
+                  <div
+                    data-testid="bottom-nav"
+                    className="bg-white border-t border-gray-100 min-h-[80px] flex justify-around items-center px-3 sm:px-6 pt-1 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] relative z-10 shrink-0"
+                  >
                     <button 
                       type="button"
                       onClick={() => setCurrentTab('Home')} 
@@ -671,7 +782,7 @@ function MainApp() {
                   </div>
                   
                   {/* Floating Scan Button */}
-                  <div className="absolute bottom-[60px] left-1/2 -translate-x-1/2 z-20">
+                  <div className="absolute bottom-[calc(60px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-20">
                     <motion.button 
                       type="button"
                       whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
@@ -781,6 +892,7 @@ function MainApp() {
                     ownerId={activeOwnerId}
                     todayMeals={selectedDateConsumptions}
                     allMeals={allConsumptions}
+                    activeGoal={settings.profile?.primaryGoal}
                     onClose={() => setViewState('DASHBOARD')}
                     onLogMealShortcut={() => {
                       setViewState('DASHBOARD');

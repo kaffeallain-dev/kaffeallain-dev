@@ -1,67 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import {
-  ARENA_BOSSES,
-  classifyMealSuit,
-  createBattleState,
-  createSniperRound,
-  evaluateSniperShot,
-  executeBossTurn,
-  forgeDeckFromMeals,
-  loadArenaProgress,
-  resolveCardPlay,
-  saveArenaProgress
-} from '../src/features/arena/chopDeckEngine';
 import { ConsumptionRecord } from '../src/types';
 import { commonFoods } from '../src/data/foodDatabase';
+import {
+  CARDS_PER_SESSION,
+  MAX_DAILY_SESSIONS,
+  evaluateChopLabAnswer,
+  generateChopLabSession,
+  getChopLabStorageKey,
+  getGoalDisplayLabel,
+  loadChopLabProgress,
+  recordCompletedChopLabSession,
+  saveChopLabProgress,
+  togglePlaybookTip
+} from '../src/features/arena/chopLabEngine';
 
-function setupDOM(options?: { lang?: 'en' | 'fr'; reducedMotion?: boolean }) {
+function setupDOM(lang: 'en' | 'fr' = 'en') {
   const dom = new JSDOM('<!DOCTYPE html><html><body><div id="root"></div></body></html>', {
     url: 'http://localhost:3000/'
   });
-
-  if (options?.lang) {
-    dom.window.localStorage.setItem('mboafit_lang', options.lang);
-  }
-
-  const reducedMotion = Boolean(options?.reducedMotion);
-  (dom.window as any).matchMedia = (query: string) => ({
-    matches: query.includes('prefers-reduced-motion') ? reducedMotion : false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false
-  });
+  dom.window.localStorage.setItem('mboafit_lang', lang);
 
   const origWindow = globalThis.window;
   const origDocument = globalThis.document;
-  const origNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const origLocalStorage = globalThis.localStorage;
   const origHTMLElement = globalThis.HTMLElement;
   const origHTMLButtonElement = globalThis.HTMLButtonElement;
-  const origHTMLInputElement = globalThis.HTMLInputElement;
-  const origSVGElement = (globalThis as any).SVGElement;
-  const origEvent = globalThis.Event;
   const origCustomEvent = globalThis.CustomEvent;
+  const origNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
   globalThis.window = dom.window as any;
   globalThis.document = dom.window.document as any;
+  globalThis.localStorage = dom.window.localStorage as any;
+  globalThis.HTMLElement = dom.window.HTMLElement as any;
+  globalThis.HTMLButtonElement = dom.window.HTMLButtonElement as any;
+  globalThis.CustomEvent = dom.window.CustomEvent as any;
   Object.defineProperty(globalThis, 'navigator', {
     value: dom.window.navigator,
     configurable: true,
     writable: true
   });
-  globalThis.localStorage = dom.window.localStorage as any;
-  globalThis.HTMLElement = dom.window.HTMLElement as any;
-  globalThis.HTMLButtonElement = dom.window.HTMLButtonElement as any;
-  globalThis.HTMLInputElement = dom.window.HTMLInputElement as any;
-  (globalThis as any).SVGElement = (dom.window as any).SVGElement;
-  globalThis.Event = dom.window.Event as any;
-  globalThis.CustomEvent = dom.window.CustomEvent as any;
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
   return {
@@ -69,330 +48,277 @@ function setupDOM(options?: { lang?: 'en' | 'fr'; reducedMotion?: boolean }) {
     cleanup: () => {
       globalThis.window = origWindow;
       globalThis.document = origDocument;
+      globalThis.localStorage = origLocalStorage;
+      globalThis.HTMLElement = origHTMLElement;
+      globalThis.HTMLButtonElement = origHTMLButtonElement;
+      globalThis.CustomEvent = origCustomEvent;
       if (origNavigatorDesc) {
         Object.defineProperty(globalThis, 'navigator', origNavigatorDesc);
       } else {
         delete (globalThis as any).navigator;
       }
-      globalThis.localStorage = origLocalStorage;
-      globalThis.HTMLElement = origHTMLElement;
-      globalThis.HTMLButtonElement = origHTMLButtonElement;
-      globalThis.HTMLInputElement = origHTMLInputElement;
-      (globalThis as any).SVGElement = origSVGElement;
-      globalThis.Event = origEvent;
-      globalThis.CustomEvent = origCustomEvent;
+      delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
     }
   };
 }
 
-test('1. Meal-to-card forging classifies Cameroonian dishes into suits, applies +25% logged-meal bonus, and tops up to 8 cards', () => {
-  assert.equal(classifyMealSuit('Ndole with Plantain', 28, 45, 25), 'restore');
-  assert.equal(classifyMealSuit('Grilled Soya Beef', 38, 4, 12), 'strike');
-  assert.equal(classifyMealSuit('Roasted Plantain', 4, 72, 2), 'surge');
-  assert.equal(classifyMealSuit('Egusi Soup', 14, 10, 34), 'armor');
-
-  const todayMeals: ConsumptionRecord[] = [
+test('1. generateChopLabSession returns 3 varied formats, prioritizes recently logged dishes, and prevents repetition across sessions', () => {
+  const recentMeals: ConsumptionRecord[] = [
     {
-      id: 'm1',
-      name: 'Grilled Soya',
-      calories: 420,
-      protein: 40,
-      carbs: 6,
-      fat: 18,
+      id: 'm-1',
+      name: 'Eru and Water Fufu',
+      calories: 740,
+      protein: 28,
+      carbs: 62,
+      fat: 36,
       servings: 1,
-      mealCategory: 'Dinner',
+      mealCategory: 'Lunch',
       timestamp: Date.now()
     },
     {
-      id: 'm2',
-      name: 'Ndole',
-      calories: 650,
-      protein: 30,
-      carbs: 48,
-      fat: 32,
+      id: 'm-2',
+      name: 'Rice and Stew',
+      calories: 560,
+      protein: 18,
+      carbs: 82,
+      fat: 16,
       servings: 1,
-      mealCategory: 'Lunch',
-      timestamp: Date.now() - 1000
+      mealCategory: 'Dinner',
+      timestamp: Date.now() - 1000 * 60 * 60
     }
   ];
 
-  const { deck, userForgedCount } = forgeDeckFromMeals(todayMeals, todayMeals, commonFoods);
-  assert.equal(deck.length, 8, 'Deck must always contain 8 playable cards');
-  assert.equal(userForgedCount, 2, 'Two cards must be marked as forged from user logs');
-  assert.equal(deck[0].fromUserLog, true);
-  assert.equal(deck[0].suit, 'strike');
-  assert.equal(deck[1].suit, 'restore');
-  assert.equal(deck[2].fromUserLog, false);
-});
-
-test('2. Chop-Deck combat combos: Spice Chain, Crit Relic, Mboa Overdrive, Boss Turn, and Victory', () => {
-  const customDeck = [
-    {
-      uid: 'c-surge',
-      dishId: 'plantain',
-      dishName: 'Plantain',
-      suit: 'surge' as const,
-      cost: 1,
-      damage: 8,
-      shield: 0,
-      heal: 0,
-      energyGain: 1,
-      drawCount: 1,
-      spiceBoost: false,
-      fromUserLog: true,
-      calories: 320,
-      servingBasis: '1 serving'
-    },
-    {
-      uid: 'c-strike',
-      dishId: 'soya',
-      dishName: 'Soya',
-      suit: 'strike' as const,
-      cost: 1,
-      damage: 15,
-      shield: 0,
-      heal: 0,
-      energyGain: 0,
-      drawCount: 0,
-      spiceBoost: false,
-      fromUserLog: true,
-      calories: 420,
-      servingBasis: '1 serving'
-    },
-    {
-      uid: 'c-restore',
-      dishId: 'ndole',
-      dishName: 'Ndole',
-      suit: 'restore' as const,
-      cost: 1,
-      damage: 0,
-      shield: 5,
-      heal: 10,
-      energyGain: 0,
-      drawCount: 0,
-      spiceBoost: true,
-      fromUserLog: true,
-      calories: 650,
-      servingBasis: '1 serving'
-    },
-    {
-      uid: 'c-armor',
-      dishId: 'egusi',
-      dishName: 'Egusi',
-      suit: 'armor' as const,
-      cost: 1,
-      damage: 4,
-      shield: 10,
-      heal: 0,
-      energyGain: 0,
-      drawCount: 0,
-      spiceBoost: false,
-      fromUserLog: true,
-      calories: 540,
-      servingBasis: '1 serving'
-    }
-  ];
-
-  // Deterministic non-shuffling rng (always 0.99 keeps array order)
-  const deterministicRng = () => 0.99;
-  let state = createBattleState({
-    floor: 1,
-    deck: customDeck,
-    useCritRelic: true,
-    rng: deterministicRng
+  const session1 = generateChopLabSession({
+    goal: 'Lose Weight',
+    recentMeals,
+    recentCardIds: [],
+    recentDishKeys: [],
+    sessionSeed: 0,
+    catalogue: commonFoods
   });
 
-  assert.equal(state.status, 'PLAYING');
-  assert.equal(state.boss.maxHp, ARENA_BOSSES[0].maxHp);
-  assert.equal(state.hand.length, 4);
-
-  // 1) Play Surge -> deals 8 DMG and refunds +1 Energy
-  state = resolveCardPlay(state, 'c-surge', deterministicRng);
-  assert.equal(state.energy, 3, 'Surge costs 1 and grants +1 Energy');
-  assert.equal(state.bossHp, ARENA_BOSSES[0].maxHp - 8);
-
-  // 2) Play Strike right after Surge with Crit Relic -> 15 * 1.4 (21) * 2 = 42 DMG -> instant Boss KO (46 - 8 - 42 = 0)
-  state = resolveCardPlay(state, 'c-strike', deterministicRng);
-  assert.equal(state.status, 'VICTORY');
-  assert.equal(state.bossHp, 0);
-  assert.ok(state.combosTriggered >= 1, 'Spice Chain combo must increment counter');
-
-  // Test Boss turn + Heritage Guard + Overdrive on Floor 2 (higher HP)
-  let state2 = createBattleState({
-    floor: 2,
-    deck: customDeck,
-    useCritRelic: false,
-    rng: deterministicRng
-  });
-  state2 = resolveCardPlay(state2, 'c-restore', deterministicRng);
-  assert.equal(state2.spiceChargeActive, true);
-  state2 = resolveCardPlay(state2, 'c-armor', deterministicRng);
-  assert.equal(state2.playerShield, 5 + 10 + 6, 'Heritage Guard adds +6 bonus shield after Restore');
-  state2 = resolveCardPlay(state2, 'c-surge', deterministicRng);
-  assert.equal(state2.cardsPlayedThisTurn, 3);
-  assert.ok(
-    state2.events.some(e => e.text.includes('MBOA OVERDRIVE')),
-    '3rd card played in a turn must trigger Mboa Overdrive'
+  assert.equal(session1.length, CARDS_PER_SESSION);
+  assert.deepEqual(
+    session1.map(c => c.format),
+    ['smart_plate_swap', 'two_plate_showdown', 'after_meal_digestion']
   );
 
-  // Execute boss turn -> incoming attack blocked by shield, turn increments
-  const hpBeforeBoss = state2.playerHp;
-  state2 = executeBossTurn(state2, deterministicRng);
-  assert.equal(state2.turn, 2);
-  assert.equal(state2.playerHp, hpBeforeBoss, 'High player shield must block Floor 2 initial 10 DMG attack');
-  assert.equal(state2.energy, 3);
-});
+  // Recently logged dish (Eru) should be prioritized on the Smart Plate Swap card
+  assert.equal(session1[0].dishKey, 'eru');
+  assert.equal(session1[0].matchesRecentMeal, true);
 
-test('3. Estimate Sniper evaluates bullseye, clean hit, and miss tiers accurately and awards Crit Relics on bullseye', () => {
-  const round = createSniperRound(commonFoods, undefined, () => 0.25);
-  assert.ok(round.dish.name.length > 0);
-  assert.ok(round.actualCalories >= 60);
+  // Every card must have a unique dishKey within the session
+  const uniqueDishKeys1 = new Set(session1.map(c => c.dishKey));
+  assert.equal(uniqueDishKeys1.size, CARDS_PER_SESSION);
 
-  const bullseye = evaluateSniperShot(515, 500);
-  assert.equal(bullseye.tier, 'bullseye');
-  assert.equal(bullseye.points, 100);
-  assert.equal(bullseye.earnedCritRelic, true);
+  // Session 2 must avoid repeating cards seen in Session 1
+  const session2 = generateChopLabSession({
+    goal: 'Lose Weight',
+    recentMeals,
+    recentCardIds: session1.map(c => c.id),
+    recentDishKeys: session1.map(c => c.dishKey),
+    sessionSeed: 1,
+    catalogue: commonFoods
+  });
 
-  const hit = evaluateSniperShot(560, 500);
-  assert.equal(hit.tier, 'hit');
-  assert.equal(hit.points, 50);
-  assert.equal(hit.earnedCritRelic, false);
+  assert.equal(session2.length, CARDS_PER_SESSION);
+  const session1Ids = new Set(session1.map(c => c.id));
+  for (const card of session2) {
+    assert.ok(!session1Ids.has(card.id), `Card ${card.id} should not repeat from session 1`);
+  }
 
-  const miss = evaluateSniperShot(850, 500);
-  assert.equal(miss.tier, 'miss');
-  assert.equal(miss.points, 10);
-  assert.equal(miss.earnedCritRelic, false);
-});
-
-test('4. Arena progress persistence is strictly owner-scoped (Guest vs User A vs User B)', () => {
-  const { cleanup } = setupDOM({ lang: 'en', reducedMotion: true });
-  try {
-    saveArenaProgress('user-a', {
-      highestFloor: 4,
-      bossesDefeated: 3,
-      totalBattlesWon: 5,
-      bestSniperStreak: 6,
-      sniperHighScore: 550,
-      critRelics: 2,
-      soundEnabled: false
-    });
-
-    const userA = loadArenaProgress('user-a');
-    const userB = loadArenaProgress('user-b');
-    const guest = loadArenaProgress('guest');
-
-    assert.equal(userA.highestFloor, 4);
-    assert.equal(userA.critRelics, 2);
-    assert.equal(userB.highestFloor, 1, 'User B must not inherit User A floor progress');
-    assert.equal(userB.critRelics, 0, 'User B must not inherit User A Crit Relics');
-    assert.equal(guest.highestFloor, 1, 'Guest must remain isolated');
-  } finally {
-    cleanup();
+  // Digestion cards must NEVER claim drinks "burn fat"
+  for (const card of [...session1, ...session2]) {
+    const combinedCopy = [
+      card.prompt.en,
+      card.prompt.fr,
+      card.tip.takeaway.en,
+      card.tip.whyItWorks.en,
+      ...card.options.flatMap(o => [o.label.en, o.feedback.en])
+    ]
+      .join(' ')
+      .toLowerCase();
+    assert.ok(!combinedCopy.includes('burn fat'), 'Copy must never claim drinks burn fat');
+    assert.ok(!combinedCopy.includes('burns fat'), 'Copy must never claim drinks burn fat');
   }
 });
 
-test('5. MboaArenaView UI renders in EN & FR, runs a battle turn, and runs an Estimate Sniper round', async () => {
-  const { dom, cleanup } = setupDOM({ lang: 'fr', reducedMotion: true });
+test('2. Chop Lab adapts prompts and best choices to the user goal (Lose Weight vs Build Muscle)', () => {
+  const eruMeal: ConsumptionRecord[] = [
+    {
+      id: 'm-eru',
+      name: 'Eru and Water Fufu',
+      calories: 740,
+      protein: 28,
+      carbs: 62,
+      fat: 36,
+      servings: 1,
+      mealCategory: 'Lunch',
+      timestamp: Date.now()
+    }
+  ];
+
+  const loseCards = generateChopLabSession({ goal: 'Lose Weight', recentMeals: eruMeal });
+  const muscleCards = generateChopLabSession({ goal: 'Build Muscle', recentMeals: eruMeal });
+
+  assert.equal(getGoalDisplayLabel('Lose Weight', 'en'), 'Lose Weight');
+  assert.equal(getGoalDisplayLabel('Build Muscle', 'fr'), 'Prendre du muscle');
+
+  assert.notEqual(
+    loseCards[0].prompt.en,
+    muscleCards[0].prompt.en,
+    'Goal-oriented prompt should adapt between Lose Weight and Build Muscle'
+  );
+
+  const loseBest = loseCards[0].options.find(o => o.isBest)!;
+  const evalBest = evaluateChopLabAnswer(loseCards[0], loseBest.id);
+  assert.equal(evalBest.isBest, true);
+  assert.ok(evalBest.whyItWorks.en.length > 20);
+  assert.ok(evalBest.whyItWorks.fr.length > 20);
+});
+
+test('3. Daily 2-session cap, date rollover, Playbook toggle, and Guest vs Firebase UID isolation', () => {
+  const env = setupDOM('en');
+  try {
+    const day1 = new Date(2026, 11, 11, 10, 0, 0);
+    const day2 = new Date(2026, 11, 12, 10, 0, 0);
+
+    assert.equal(getChopLabStorageKey(null), 'mboafit_choplab_v1_guest');
+    assert.equal(getChopLabStorageKey('uid-douala-99'), 'mboafit_choplab_v1_uid-douala-99');
+
+    const session1 = generateChopLabSession({ goal: 'Lose Weight' });
+    let guestProgress = loadChopLabProgress(null, day1);
+    assert.equal(guestProgress.sessionsCompletedToday, 0);
+
+    // Save a tip to Guest's Playbook and complete 2 sessions on day1
+    const toggled = togglePlaybookTip(guestProgress, session1[0].tip, day1.getTime());
+    assert.equal(toggled.saved, true);
+    guestProgress = recordCompletedChopLabSession(toggled.next, session1, day1);
+    guestProgress = recordCompletedChopLabSession(guestProgress, session1, day1);
+    assert.equal(guestProgress.sessionsCompletedToday, MAX_DAILY_SESSIONS);
+    saveChopLabProgress(null, guestProgress);
+
+    // Reloading Guest on same day retains 2/2 cap and 1 saved tip
+    const reloadedGuestSameDay = loadChopLabProgress(null, day1);
+    assert.equal(reloadedGuestSameDay.sessionsCompletedToday, MAX_DAILY_SESSIONS);
+    assert.equal(reloadedGuestSameDay.savedTips.length, 1);
+
+    // Reloading Guest on next calendar day resets daily session count to 0 while keeping Playbook tips
+    const reloadedGuestNextDay = loadChopLabProgress(null, day2);
+    assert.equal(reloadedGuestNextDay.sessionsCompletedToday, 0);
+    assert.equal(reloadedGuestNextDay.savedTips.length, 1);
+
+    // Signed-in Firebase UID must remain 100% isolated from Guest progress & Playbook
+    const signedInProgress = loadChopLabProgress('uid-douala-99', day1);
+    assert.equal(signedInProgress.sessionsCompletedToday, 0);
+    assert.equal(signedInProgress.savedTips.length, 0);
+    assert.equal(signedInProgress.recentCardIds.length, 0);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('4. MboaArenaView renders Chop Lab: Daily Mastery in EN & FR, completes a 3-card session, saves to Playbook, and contains zero Boss Rush / Estimate Sniper remnants', async () => {
+  const env = setupDOM('en');
   try {
     const React = await import('react');
     const ReactDOMClient = await import('react-dom/client');
     const { act } = React;
-    const { MboaArenaView } = await import('../src/components/MboaArenaView');
+    const { default: MboaArenaView } = await import('../src/components/MboaArenaView');
 
-    const container = dom.window.document.getElementById('root')!;
-    const root = ReactDOMClient.createRoot(container);
-
-    const sampleMeals: ConsumptionRecord[] = [
+    const now = new Date(2026, 11, 11, 12, 0, 0);
+    const todayMeals: ConsumptionRecord[] = [
       {
-        id: 'fr-1',
-        name: 'Ndole',
-        calories: 650,
-        protein: 32,
-        carbs: 48,
-        fat: 34,
+        id: 't1',
+        name: 'Rice and Stew',
+        calories: 560,
+        protein: 18,
+        carbs: 82,
+        fat: 16,
         servings: 1,
         mealCategory: 'Lunch',
-        timestamp: Date.now()
+        timestamp: now.getTime()
       }
     ];
+
+    const container = env.dom.window.document.getElementById('root')!;
+    const root = ReactDOMClient.createRoot(container);
 
     await act(async () => {
       root.render(
         React.createElement(MboaArenaView, {
-          ownerId: 'fr-player',
-          todayMeals: sampleMeals,
-          allMeals: sampleMeals,
+          ownerId: 'uid-yaounde-1',
+          todayMeals,
+          allMeals: todayMeals,
+          activeGoal: 'Lose Weight',
+          now,
           onClose: () => {}
         })
       );
     });
 
-    assert.ok(container.querySelector('[data-testid="mboa-arena-view"]'));
-    assert.ok(container.textContent?.includes('Arène Mboa'), 'French header title must render');
+    const initialText = container.textContent || '';
+    assert.ok(initialText.includes('Chop Lab: Daily Mastery'));
+    assert.ok(initialText.includes('Lose Weight'));
+    assert.ok(initialText.includes('Session 1 of 2 today'));
+    assert.ok(initialText.includes('Card 1 of 3'));
+    assert.ok(!initialText.includes('Boss Rush'), 'Boss Rush must be completely removed');
+    assert.ok(!initialText.includes('Estimate Sniper'), 'Estimate Sniper must be completely removed');
+    assert.ok(!initialText.includes('Crit Relic'), 'RPG relic jargon must be removed');
 
-    // Start Battle
-    const startBtn = container.querySelector('[data-testid="arena-start-battle-btn"]') as HTMLButtonElement;
-    assert.ok(startBtn);
-    await act(async () => {
-      startBtn.click();
-    });
-
-    assert.ok(container.querySelector('[data-testid="arena-battle-active"]'));
-    assert.ok(container.querySelector('[data-testid="arena-boss-intent"]'));
-
-    // Play first available card in hand
-    const firstCard = container.querySelector('[data-testid^="arena-card-"]') as HTMLButtonElement;
-    assert.ok(firstCard);
-    await act(async () => {
-      firstCard.click();
-    });
-
-    // End Turn -> wait for reduced-motion boss turn (40ms)
-    const endTurnBtn = container.querySelector('[data-testid="arena-end-turn-btn"]') as HTMLButtonElement;
-    if (endTurnBtn) {
+    // Answer all 3 cards in Session 1 and save the first tip to My Playbook
+    for (let i = 0; i < 3; i++) {
+      const bestOption = container.querySelector('[data-is-best="true"]') as HTMLButtonElement;
+      assert.ok(bestOption, `Card ${i + 1} must render selectable options`);
       await act(async () => {
-        endTurnBtn.click();
-        await new Promise(r => setTimeout(r, 80));
+        bestOption.click();
+      });
+
+      const feedbackCard = container.querySelector('[data-testid="choplab-feedback-card"]');
+      assert.ok(feedbackCard, `Card ${i + 1} must display calm Why this works feedback`);
+      assert.ok(feedbackCard.textContent?.includes('Why this works'));
+
+      if (i === 0) {
+        const saveBtn = container.querySelector('[data-testid="choplab-save-tip-btn"]') as HTMLButtonElement;
+        await act(async () => {
+          saveBtn.click();
+        });
+        assert.ok(saveBtn.textContent?.includes('Saved in My Playbook'));
+      }
+
+      const nextBtn = container.querySelector('[data-testid="choplab-next-card-btn"]') as HTMLButtonElement;
+      await act(async () => {
+        nextBtn.click();
       });
     }
 
-    // Return to Lobby via Salon button, then switch to Estimate Sniper tab
-    const lobbyBtn = Array.from(container.querySelectorAll('button')).find(
-      b => b.textContent?.trim() === 'Salon'
-    ) as HTMLButtonElement | undefined;
-    if (lobbyBtn) {
-      await act(async () => {
-        lobbyBtn.click();
-      });
-    }
+    // Verify Session Complete state with 1/2 sessions done and option to start Session 2 of 2
+    const completeCard = container.querySelector('[data-testid="choplab-session-complete"]');
+    assert.ok(completeCard, 'Session Complete view must appear after 3rd card');
+    assert.ok(completeCard.textContent?.includes('1/2 sessions completed today'));
+    assert.ok(container.querySelector('[data-testid="choplab-start-next-session-btn"]'));
 
-    const sniperTab = container.querySelector('[data-testid="arena-mode-sniper"]') as HTMLButtonElement;
-    assert.ok(sniperTab, 'Estimate Sniper tab must be visible in Lobby');
+    // Open Playbook tab and verify saved tip appears
+    const playbookTab = container.querySelector('[data-testid="choplab-tab-playbook"]') as HTMLButtonElement;
     await act(async () => {
-      sniperTab.click();
+      playbookTab.click();
     });
+    const playbookView = container.querySelector('[data-testid="choplab-playbook-view"]');
+    assert.ok(playbookView, 'Playbook tab must render saved tips');
+    assert.ok(playbookView.querySelectorAll('li').length === 1);
 
-    const startSniperBtn = container.querySelector('[data-testid="sniper-start-btn"]') as HTMLButtonElement;
-    assert.ok(startSniperBtn, 'Start Sniper button must render');
+    // Switch language to French and verify localized copy
     await act(async () => {
-      startSniperBtn.click();
+      env.dom.window.localStorage.setItem('mboafit_lang', 'fr');
+      env.dom.window.dispatchEvent(new env.dom.window.CustomEvent('languagechange', { detail: 'fr' }));
     });
-
-    assert.ok(container.querySelector('[data-testid="sniper-dish-name"]')?.textContent);
-    const lockBtn = container.querySelector('[data-testid="sniper-lock-btn"]') as HTMLButtonElement;
-    assert.ok(lockBtn);
-    await act(async () => {
-      lockBtn.click();
-    });
-
-    const resultCard = container.querySelector('[data-testid="sniper-result-card"]');
-    assert.ok(resultCard, 'Sniper result reveal must appear after locking estimate');
-    assert.ok(resultCard.textContent?.includes('Estimation catalogue'), 'French catalogue estimate label must display');
+    assert.ok((container.textContent || '').includes('Chop Lab : Maîtrise Quotidienne'));
+    assert.ok((container.textContent || '').includes('Mon Carnet'));
 
     await act(async () => {
       root.unmount();
     });
   } finally {
-    cleanup();
+    env.cleanup();
   }
 });

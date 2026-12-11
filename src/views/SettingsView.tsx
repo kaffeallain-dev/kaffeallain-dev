@@ -36,6 +36,7 @@ import {
   hasPregnancyOrBreastfeedingCondition,
   isProfileSufficientForTarget
 } from '../lib/personalization';
+import { safeStorageRemoveItem } from '../lib/safeStorage';
 
 export default function SettingsView({ 
   onOpenOnboarding,
@@ -63,7 +64,9 @@ export default function SettingsView({
   const { t, lang, setLanguage } = useI18n();
   const { theme, isDark, setTheme, toggleTheme } = useTheme();
 
-  const [goal, setGoal] = useState(settings.dailyGoal.toString());
+  const [goal, setGoal] = useState(
+    String(Number.isFinite(settings.dailyGoal) && settings.dailyGoal > 0 ? settings.dailyGoal : 2000)
+  );
   const [showSavedMsg, setShowSavedMsg] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -124,7 +127,9 @@ export default function SettingsView({
   };
 
   useEffect(() => {
-    setGoal(settings.dailyGoal.toString());
+    setGoal(
+      String(Number.isFinite(settings.dailyGoal) && settings.dailyGoal > 0 ? settings.dailyGoal : 2000)
+    );
     setProfile({
       preferences: settings.profile?.preferences || [],
       healthConditions: settings.profile?.healthConditions || [],
@@ -515,13 +520,15 @@ export default function SettingsView({
             <button
               type="button"
               onClick={async () => {
-                if (typeof window !== 'undefined') {
-                  localStorage.removeItem('mboafit_onboarding_completed');
-                  localStorage.removeItem('dailycal_onboarding_completed');
-                  localStorage.removeItem('mboafit_profile_prompt_dismissed');
-                  if (user) {
-                    localStorage.removeItem(`onboarding_completed_${user.uid}`);
-                  }
+                const activeOwnerKey = settings.id || 'guest';
+                safeStorageRemoveItem(`mboafit_profile_prompt_dismissed_${activeOwnerKey}`);
+                if (user) {
+                  safeStorageRemoveItem(`onboarding_completed_${user.uid}`);
+                  safeStorageRemoveItem(`mboafit_onboarding_${user.uid}`);
+                } else {
+                  safeStorageRemoveItem('mboafit_onboarding_completed');
+                  safeStorageRemoveItem('dailycal_onboarding_completed');
+                  safeStorageRemoveItem('mboafit_profile_prompt_dismissed');
                 }
                 await updateSettings({
                   ...settings,

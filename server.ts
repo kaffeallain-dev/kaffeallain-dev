@@ -2,51 +2,29 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
+import {
+  MAX_DETECT_FOOD_JSON_LIMIT,
+  createDetectFoodGuardMiddleware,
+  payloadTooLargeErrorHandler
+} from "./src/server/detectFoodGuards";
 
 async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json({ limit: "50mb" }));
+  // Resolve client IPs accurately behind Cloud Run / reverse proxies
+  app.set("trust proxy", 1);
 
-  // Rate limiting map for billable Gemini vision requests
-  const scanRateLimiter = new Map<string, number[]>();
-  const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-  const MAX_REQUESTS_PER_WINDOW = 15; // 15 scans per 10 min
+  app.use(express.json({ limit: MAX_DETECT_FOOD_JSON_LIMIT }));
+  app.use(payloadTooLargeErrorHandler);
 
-  function checkRateLimit(clientKey: string): { allowed: boolean; retryAfterSeconds?: number } {
-    const now = Date.now();
-    const timestamps = scanRateLimiter.get(clientKey) || [];
-    const validTimestamps = timestamps.filter(t => now - t < RATE_LIMIT_WINDOW_MS);
-    
-    if (validTimestamps.length >= MAX_REQUESTS_PER_WINDOW) {
-      const oldest = validTimestamps[0];
-      const retryAfterSeconds = Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000);
-      return { allowed: false, retryAfterSeconds };
-    }
-    
-    validTimestamps.push(now);
-    scanRateLimiter.set(clientKey, validTimestamps);
-    return { allowed: true };
-  }
+  const { middleware: detectFoodGuard } = createDetectFoodGuardMiddleware({
+    getExpectedSecret: () => process.env.INTERNAL_API_SECRET
+  });
 
   // API routes FIRST
-  app.post("/api/detect-food", async (req, res) => {
+  app.post("/api/detect-food", detectFoodGuard, async (req, res) => {
     try {
-      const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
-      const authHeader = req.headers.authorization;
-      const rateKey = authHeader ? authHeader.slice(0, 30) : clientIp;
-
-      const limitCheck = checkRateLimit(rateKey);
-      if (!limitCheck.allowed) {
-        res.setHeader('Retry-After', limitCheck.retryAfterSeconds?.toString() || '60');
-        return res.status(429).json({
-          error: "Scan rate limit reached (max 15 scans per 10 min). Please wait a moment or log your meal manually.",
-          code: "RATE_LIMITED",
-          retryable: true
-        });
-      }
-
       const { imageBase64, mimeType } = req.body;
 
       if (!imageBase64 || typeof imageBase64 !== "string") {

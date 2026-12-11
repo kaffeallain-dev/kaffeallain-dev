@@ -5,6 +5,7 @@ import { ArrowRight, Check, Globe, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { calculateDailyTarget } from '../lib/personalization';
 import { useI18n } from '../lib/i18n';
+import { safeStorageSetItem } from '../lib/safeStorage';
 
 export default function OnboardingView({ 
   onComplete, 
@@ -71,14 +72,12 @@ export default function OnboardingView({
 
   const handleSkip = async () => {
     const ownerId = settings.id || 'guest';
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(`mboafit_onboarding_${ownerId}`, 'true');
-      if (ownerId === 'guest') {
-        localStorage.setItem('mboafit_onboarding_completed', 'true');
-        localStorage.setItem('dailycal_onboarding_completed', 'true');
-      } else {
-        localStorage.setItem(`onboarding_completed_${ownerId}`, 'true');
-      }
+    safeStorageSetItem(`mboafit_onboarding_${ownerId}`, 'true');
+    if (ownerId === 'guest') {
+      safeStorageSetItem('mboafit_onboarding_completed', 'true');
+      safeStorageSetItem('dailycal_onboarding_completed', 'true');
+    } else {
+      safeStorageSetItem(`onboarding_completed_${ownerId}`, 'true');
     }
     const minimalProfile: UserProfile = { 
       ...profile, 
@@ -96,14 +95,12 @@ export default function OnboardingView({
 
   const handleCompleteSetup = async () => {
     const ownerId = settings.id || 'guest';
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(`mboafit_onboarding_${ownerId}`, 'true');
-      if (ownerId === 'guest') {
-        localStorage.setItem('mboafit_onboarding_completed', 'true');
-        localStorage.setItem('dailycal_onboarding_completed', 'true');
-      } else {
-        localStorage.setItem(`onboarding_completed_${ownerId}`, 'true');
-      }
+    safeStorageSetItem(`mboafit_onboarding_${ownerId}`, 'true');
+    if (ownerId === 'guest') {
+      safeStorageSetItem('mboafit_onboarding_completed', 'true');
+      safeStorageSetItem('dailycal_onboarding_completed', 'true');
+    } else {
+      safeStorageSetItem(`onboarding_completed_${ownerId}`, 'true');
     }
     const finalProfile: UserProfile = { 
       ...profile, 

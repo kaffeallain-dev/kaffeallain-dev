@@ -5,9 +5,13 @@ export type AppTheme = 'light' | 'dark';
 const THEME_KEY = 'mboafit_theme';
 
 export function getStoredTheme(): AppTheme {
-  if (typeof window === 'undefined' || !window.localStorage) return 'light';
-  const saved = window.localStorage.getItem(THEME_KEY);
-  return saved === 'dark' ? 'dark' : 'light';
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'light';
+    const saved = window.localStorage.getItem(THEME_KEY);
+    return saved === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
 }
 
 export function applyThemeToDOM(theme: AppTheme) {
@@ -23,8 +27,12 @@ export function applyThemeToDOM(theme: AppTheme) {
 }
 
 export function setStoredTheme(theme: AppTheme) {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    window.localStorage.setItem(THEME_KEY, theme);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(THEME_KEY, theme);
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
   }
   applyThemeToDOM(theme);
   if (typeof window !== 'undefined') {

@@ -32,6 +32,7 @@ import {
 } from '../lib/nutritionScaling';
 import { useI18n } from '../lib/i18n';
 import { FoodItemTemplate } from '../types';
+import { getLocalPortionPresets, LocalPortionUnitOption } from '../lib/engagementHelpers';
 
 interface Props {
   result: FoodRecognitionResult;
@@ -81,7 +82,7 @@ function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolea
 }
 
 export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const initialReview = useMemo(() => {
     const nextItems: RecognizedItemDetails[] = [];
@@ -328,6 +329,26 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
           ...updated[index].estimatedPortion,
           isConfirmed: false,
           selectedPreset: preset
+        }
+      };
+      return updated;
+    });
+  };
+
+  const handleSelectLocalUnit = (index: number, unit: LocalPortionUnitOption) => {
+    updateUiState(index, {
+      gramsDraft: String(unit.grams),
+      selectedPreset: unit.presetKey,
+      touchedGrams: true
+    });
+    setItems(prev => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        estimatedPortion: {
+          ...updated[index].estimatedPortion,
+          isConfirmed: false,
+          selectedPreset: unit.presetKey
         }
       };
       return updated;
@@ -648,6 +669,14 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
           const baseServingGrams = item.estimatedPortion.baseServingGrams;
           const portionOptions = deriveServingPortionOptions(baseServingGrams);
           const servingText = item.foodKnowledge?.servingSizes?.medium || t('manual_default_serving');
+          const localUnitOptions = item.foodKnowledge
+            ? getLocalPortionPresets(
+                item.foodKnowledge.name,
+                servingText,
+                baseServingGrams,
+                item.foodKnowledge.category
+              )
+            : [];
 
           const parsedDraftGrams = parsePositiveGramsInput(ui.gramsDraft);
           const parsedRefGrams = baseServingGrams ? baseServingGrams : parsePositiveGramsInput(ui.refGramsDraft);
@@ -1066,20 +1095,52 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                                   type="button"
                                   key={opt.key}
                                   onClick={() => handleSelectPreset(idx, opt.key, opt.grams)}
-                                  className={`py-2 px-2 rounded-xl border text-center transition-colors ${
+                                  className={`min-h-[48px] py-2 px-2 rounded-xl border text-center transition-colors duration-150 ${
                                     isSelected
                                       ? 'bg-emerald-600 text-white border-emerald-600'
                                       : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300'
                                   }`}
                                 >
                                   <div className="text-[11px] font-semibold leading-tight">{label}</div>
-                                  <div className={`text-xs font-bold mt-0.5 ${isSelected ? 'text-emerald-50' : 'text-emerald-700'}`}>
+                                  <div className={`text-xs font-bold mt-0.5 tabular-nums ${isSelected ? 'text-emerald-50' : 'text-emerald-700'}`}>
                                     ~{opt.grams}g
                                   </div>
                                 </button>
                               );
                             })}
                           </div>
+
+                          {/* Cameroonian Local-Unit Portion Picker (grounded strictly in documented serving weight) */}
+                          {localUnitOptions.length > 0 && (
+                            <div data-testid={`local-unit-picker-${idx}`} className="pt-2 space-y-1.5">
+                              <p className="text-[11px] font-semibold text-gray-700">
+                                {t('local_units_label')}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {localUnitOptions.map(unit => {
+                                  const active = parsedDraftGrams === unit.grams;
+                                  return (
+                                    <button
+                                      key={unit.id}
+                                      type="button"
+                                      data-testid={`local-unit-btn-${idx}-${unit.id}`}
+                                      onClick={() => handleSelectLocalUnit(idx, unit)}
+                                      className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                                        active
+                                          ? 'bg-emerald-700 text-white border-emerald-700'
+                                          : 'bg-white text-gray-800 border-gray-200 hover:border-emerald-400'
+                                      }`}
+                                    >
+                                      <span>{lang === 'fr' ? unit.labelFr : unit.labelEn}</span>
+                                      <span className={`ml-1.5 tabular-nums ${active ? 'text-emerald-100' : 'text-gray-500'}`}>
+                                        (~{unit.grams}g)
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         /* Case B: Missing serving weight in grams -> require user-entered positive grams + serving reference (never invent default) */
@@ -1174,7 +1235,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                         type="button"
                         disabled={!canConfirmPortion}
                         onClick={() => handleConfirmPortion(idx)}
-                        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:text-gray-500 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+                        className="w-full min-h-[48px] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:text-gray-500 text-white text-xs font-bold transition-colors duration-150 inline-flex items-center justify-center gap-1.5"
                       >
                         <Check size={14} />
                         {canConfirmPortion && parsedDraftGrams !== null
@@ -1231,7 +1292,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
           <button
             type="button"
             onClick={onRetake}
-            className="flex-1 py-3.5 rounded-full border-2 border-gray-200 text-gray-600 font-semibold flex justify-center items-center"
+            className="flex-1 min-h-[48px] py-3 rounded-2xl border-2 border-gray-200 text-gray-700 font-semibold flex justify-center items-center transition-colors duration-150"
           >
             <RefreshCcw size={18} className="mr-2" />
             {t('scan_retake')}
@@ -1240,7 +1301,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
             type="button"
             onClick={handleConfirm}
             disabled={!canProceed}
-            className="flex-1 py-3.5 rounded-full bg-emerald-600 text-white font-semibold flex justify-center items-center shadow-lg shadow-emerald-600/30 disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none transition-colors"
+            className="flex-1 min-h-[48px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex justify-center items-center shadow-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none transition-colors duration-150"
           >
             {t('scan_view_analysis')}
             <ChevronRight size={18} className="ml-1" />

@@ -16,8 +16,8 @@ function getStorageKey(ownerId?: string | null): string {
 }
 
 export function loadPendingScans(ownerId?: string | null): PendingScanItem[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
     const raw = window.localStorage.getItem(getStorageKey(ownerId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -39,7 +39,13 @@ export function loadPendingScans(ownerId?: string | null): PendingScanItem[] {
 }
 
 function savePendingScans(ownerId: string | null | undefined, items: PendingScanItem[]): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  let storage: Storage | null = null;
+  try {
+    storage = typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return false;
+  }
+  if (!storage) return false;
   const key = getStorageKey(ownerId);
   const trimmed = items.slice(0, MAX_PENDING_SCANS);
 
@@ -48,9 +54,9 @@ function savePendingScans(ownerId: string | null | undefined, items: PendingScan
     try {
       const slice = trimmed.slice(0, count);
       if (slice.length === 0) {
-        window.localStorage.removeItem(key);
+        storage.removeItem(key);
       } else {
-        window.localStorage.setItem(key, JSON.stringify(slice));
+        storage.setItem(key, JSON.stringify(slice));
       }
       return true;
     } catch {
@@ -88,8 +94,8 @@ export function removePendingScan(ownerId: string | null | undefined, id: string
 }
 
 export function clearPendingScans(ownerId?: string | null): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.removeItem(getStorageKey(ownerId));
   } catch {
     // Ignore storage removal errors

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useAuth } from '../context/AuthContext';
+import { safeStorageSetItem } from '../lib/safeStorage';
 
 export const WELCOME_HERO_WEBP = '/assets/welcome-hero-ndole.webp';
 export const WELCOME_HERO_JPG = '/assets/welcome-hero-ndole.jpg';
@@ -59,9 +60,7 @@ export default function WelcomeScreen({
   const [imageLoaded, setImageLoaded] = useState<boolean>(false);
 
   const markWelcomeSeen = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('mboafit_welcome_seen', 'true');
-    }
+    safeStorageSetItem('mboafit_welcome_seen', 'true');
   };
 
   const handleStartClick = () => {

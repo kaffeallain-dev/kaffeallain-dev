@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
 import { MealCategory, FoodItemTemplate } from "../types";
@@ -15,7 +15,8 @@ import {
   Trash2,
   WifiOff,
   RotateCcw,
-  Swords
+  Sparkles,
+  Droplets
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format, isToday, isYesterday, addDays, subDays } from "date-fns";
@@ -25,7 +26,13 @@ import { commonFoods } from "../data/foodDatabase";
 import { useI18n } from "../lib/i18n";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion";
 import { PendingScanItem } from "../features/vision/data/pendingScanQueue";
-import { ARENA_BOSSES, forgeDeckFromMeals, loadArenaProgress } from "../features/arena/chopDeckEngine";
+import { loadChopLabProgress, MAX_DAILY_SESSIONS } from "../features/arena/chopLabEngine";
+import {
+  buildRollingLoggedDaysRhythm,
+  getDeterministicDishFact,
+  getArenaConsistencySummary
+} from "../lib/engagementHelpers";
+import { safeStorageGetItem, safeStorageSetItem } from "../lib/safeStorage";
 
 export default function DashboardView({
   onLogFood,
@@ -61,25 +68,41 @@ export default function DashboardView({
     customFoods,
   } = useData();
 
+  const safeDailyGoal =
+    Number.isFinite(settings.dailyGoal) && settings.dailyGoal > 0 ? settings.dailyGoal : 2000;
   const totalCalories = selectedDateConsumptions.reduce(
-    (sum, item) => sum + item.calories,
+    (sum, item) => sum + (Number(item.calories) || 0),
     0,
   );
-  const remainingCalories = Math.max(0, settings.dailyGoal - totalCalories);
+  const remainingCalories = Math.max(0, safeDailyGoal - totalCalories);
   const progressPercentage = Math.min(
     100,
-    (totalCalories / settings.dailyGoal) * 100,
+    (totalCalories / safeDailyGoal) * 100,
   );
 
+  const activeOwnerId = settings.id || 'guest';
+  const profilePromptDismissKey = `mboafit_profile_prompt_dismissed_${activeOwnerId}`;
+
   const [isPromptDismissed, setIsPromptDismissed] = useState<boolean>(() => {
-    return typeof window !== 'undefined' && localStorage.getItem('mboafit_profile_prompt_dismissed') === 'true';
+    return (
+      safeStorageGetItem(profilePromptDismissKey) === 'true' ||
+      (!user && safeStorageGetItem('mboafit_profile_prompt_dismissed') === 'true')
+    );
   });
+  const [dismissedFactKey, setDismissedFactKey] = useState<string | null>(null);
+
+  // Reload owner-scoped prompt dismissal cleanly on Guest <-> Firebase UID switch
+  useEffect(() => {
+    setIsPromptDismissed(
+      safeStorageGetItem(profilePromptDismissKey) === 'true' ||
+        (!user && safeStorageGetItem('mboafit_profile_prompt_dismissed') === 'true')
+    );
+    setDismissedFactKey(null);
+  }, [profilePromptDismissKey, user]);
 
   const handleDismissPrompt = () => {
     setIsPromptDismissed(true);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('mboafit_profile_prompt_dismissed', 'true');
-    }
+    safeStorageSetItem(profilePromptDismissKey, 'true');
   };
 
   const mealCategories: MealCategory[] = [
@@ -145,16 +168,33 @@ export default function DashboardView({
   const isProfileIncomplete = profileCompletion.percentage < 100;
 
   const arenaSummary = useMemo(() => {
-    const progress = loadArenaProgress(settings.id || 'guest');
-    const { userForgedCount } = forgeDeckFromMeals(selectedDateConsumptions, allConsumptions, commonFoods);
+    const progress = loadChopLabProgress(settings.id || 'guest', selectedDate);
+    const consistency = getArenaConsistencySummary(allConsumptions, selectedDate);
     return {
-      floor: progress.highestFloor,
-      forgedCount: userForgedCount
+      sessionsToday: progress.sessionsCompletedToday,
+      savedTipsCount: progress.savedTips.length,
+      activeDaysLast7: consistency.activeDaysLast7
     };
-  }, [settings.id, selectedDateConsumptions, allConsumptions]);
+  }, [settings.id, allConsumptions, selectedDate]);
+
+  const rollingRhythm = useMemo(
+    () => buildRollingLoggedDaysRhythm(allConsumptions, { referenceDate: selectedDate, lang }),
+    [allConsumptions, selectedDate, lang]
+  );
+
+  // Deterministic 1-line dish fact from local knowledge base for the most recently logged matching dish on selectedDate
+  const activeDishFact = useMemo(() => {
+    for (const item of selectedDateConsumptions) {
+      const fact = getDeterministicDishFact(item.foodId || item.name) || getDeterministicDishFact(item.name);
+      if (fact) {
+        return { key: `${item.id}:${fact.dishId}`, fact };
+      }
+    }
+    return null;
+  }, [selectedDateConsumptions]);
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-36">
+    <div className="min-h-full bg-gray-50 pb-36 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
       <div className="bg-emerald-600 px-4 pt-safe-top pb-6 rounded-b-[2rem] shadow-sm">
         <div className="flex justify-between items-center max-w-lg mx-auto w-full pt-4">
           <button
@@ -196,20 +236,40 @@ export default function DashboardView({
         </div>
       </div>
 
-      <div className="max-w-lg mx-auto px-4 -mt-4">
+      <div className="max-w-lg mx-auto px-4 -mt-4 space-y-4">
+        {/* CALM OFFLINE BANNER WITH DIRECT QUICK LOG BUTTON */}
+        {!isOnline && (
+          <div
+            data-testid="dashboard-offline-status"
+            role="status"
+            className="bg-emerald-950 text-emerald-50 rounded-2xl px-4 py-3 border border-emerald-800/80 flex items-center justify-between gap-3 text-xs shadow-xs"
+          >
+            <span className="inline-flex items-start gap-2 font-semibold leading-snug min-w-0">
+              <WifiOff className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
+              <span>{t('offline_banner_text')}</span>
+            </span>
+            <button
+              type="button"
+              data-testid="offline-quick-log-btn"
+              onClick={() => onLogFood(getCurrentMealCategory())}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#34D399] hover:bg-emerald-300 active:scale-95 text-[#052016] text-xs font-extrabold whitespace-nowrap shrink-0 transition-all"
+            >
+              {t('offline_quick_log_btn')}
+            </button>
+          </div>
+        )}
+
         {/* SNAP A MEAL */}
         {isToday(selectedDate) && (
-          <div className="mb-4">
-            <motion.button 
+          <div>
+            <button 
               type="button"
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-              transition={{ duration: 0.14 }}
               onClick={() => (onStartScan ? onStartScan() : onLogFood(getCurrentMealCategory()))}
-              className="w-full min-h-[56px] bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-200/50 rounded-2xl p-4 flex items-center justify-center gap-3 transition-colors"
+              className="w-full min-h-[56px] bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-md shadow-emerald-200/50 rounded-2xl p-4 flex items-center justify-center gap-3 transition-all duration-150"
             >
               <Camera className="w-6 h-6" />
               <span className="font-bold text-lg tracking-tight">{t('snap_a_meal')}</span>
-            </motion.button>
+            </button>
           </div>
         )}
 
@@ -330,6 +390,13 @@ export default function DashboardView({
               dailyGoal: settings.dailyGoal,
               lang
             });
+            const ringRadius = 22;
+            const ringCircumference = 2 * Math.PI * ringRadius;
+            const ringFraction = isProfileSufficient && selectedDateConsumptions.length >= 2
+              ? Math.max(0, Math.min(1, progressPercentage / 100))
+              : 0;
+            const ringDashOffset = ringCircumference * (1 - ringFraction);
+
             return (
               <div 
                 className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm"
@@ -337,19 +404,52 @@ export default function DashboardView({
                   ? t('aria_personalized_calorie_goal', { goal: settings.dailyGoal }) 
                   : t('aria_reference_calorie_goal', { goal: settings.dailyGoal })}
               >
-                <div className="flex justify-between items-end mb-2">
-                  <div>
-                    <div className="text-2xl font-extrabold text-gray-900 tracking-tight tabular-nums">
-                      ~{Math.round(totalCalories)} <span className="text-sm font-semibold text-gray-500">kcal</span>
-                    </div>
-                    <div className="text-xs font-medium text-gray-500 mt-0.5 tabular-nums">
-                      {t('insights_logged_estimate_label')}
-                      {isProfileSufficient && selectedDateConsumptions.length >= 2 && totalCalories <= settings.dailyGoal
-                        ? ` · ~${Math.round(remainingCalories)} ${t('remaining')}`
-                        : ''}
+                <div className="flex justify-between items-center gap-3 mb-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {isProfileSufficient && selectedDateConsumptions.length >= 2 && (
+                      <svg
+                        data-testid="dashboard-calorie-ring"
+                        width="54"
+                        height="54"
+                        viewBox="0 0 54 54"
+                        className="shrink-0 -rotate-90"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="27"
+                          cy="27"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="#E5E7EB"
+                          strokeWidth="5"
+                        />
+                        <circle
+                          cx="27"
+                          cy="27"
+                          r={ringRadius}
+                          fill="none"
+                          stroke={progressPercentage > 100 ? '#F59E0B' : '#059669'}
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCircumference}
+                          strokeDashoffset={ringDashOffset}
+                          className="mboa-ring-progress"
+                        />
+                      </svg>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-2xl font-extrabold text-gray-900 tracking-tight tabular-nums">
+                        ~{Math.round(totalCalories)} <span className="text-sm font-semibold text-gray-500">kcal</span>
+                      </div>
+                      <div className="text-xs font-medium text-gray-500 mt-0.5 tabular-nums">
+                        {t('insights_logged_estimate_label')}
+                        {isProfileSufficient && selectedDateConsumptions.length >= 2 && totalCalories <= settings.dailyGoal
+                          ? ` · ~${Math.round(remainingCalories)} ${t('remaining')}`
+                          : ''}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <div className="text-xs font-semibold text-gray-500 mb-1">
                       {isProfileSufficient ? t('goal_personalized_badge') : t('goal_reference_badge')}
                     </div>
@@ -361,25 +461,48 @@ export default function DashboardView({
                 
                 {/* Show target comparison bar ONLY for a valid personalized adult target on non-partial days */}
                 {isProfileSufficient && selectedDateConsumptions.length >= 2 && (
-                  <div className="h-3 bg-gray-100 rounded-full overflow-hidden mt-4">
-                    <motion.div
-                      className={`h-full ${getProgressBg()} origin-left`}
-                      initial={prefersReducedMotion ? false : { scaleX: 0 }}
-                      animate={{ scaleX: progressPercentage / 100 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+                  <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden mt-4">
+                    <div
+                      data-testid="dashboard-calorie-bar-fill"
+                      className={`h-full ${getProgressBg()} origin-left mboa-bar-progress`}
+                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, progressPercentage / 100))})` }}
                     />
                   </div>
                 )}
 
-                {/* Neutral in-app above-target notice ONLY for valid personalized target — no restriction or partial-day alerts */}
+                {/* Supportive Gentle Recovery Note for Lose Weight above personalized target; calm neutral notice for other goals */}
                 {targetNotice.showNotice && targetNotice.message && (
-                  <div
-                    data-testid="dashboard-above-target-notice"
-                    role="status"
-                    className="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700"
-                  >
-                    {targetNotice.message}
-                  </div>
+                  settings.profile?.primaryGoal === 'Lose Weight' ? (
+                    <div
+                      data-testid="dashboard-above-target-notice"
+                      role="status"
+                      className="mt-3 p-4 rounded-2xl bg-amber-50/90 border border-amber-200/90 space-y-2"
+                    >
+                      <div
+                        data-testid="dashboard-gentle-recovery-note"
+                        className="flex items-center gap-1.5 text-xs font-extrabold text-amber-900"
+                      >
+                        <Droplets className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                        <span>{t('dashboard_recovery_title')}</span>
+                      </div>
+                      <p className="text-xs font-semibold text-amber-950/90 leading-relaxed">
+                        {t('dashboard_recovery_body')}
+                      </p>
+                      <ul className="space-y-1 text-[11px] text-emerald-950/85 list-disc pl-4 leading-relaxed">
+                        <li>{t('dashboard_recovery_tip_water')}</li>
+                        <li>{t('dashboard_recovery_tip_next')}</li>
+                        <li>{t('dashboard_recovery_tip_walk')}</li>
+                      </ul>
+                    </div>
+                  ) : (
+                    <div
+                      data-testid="dashboard-above-target-notice"
+                      role="status"
+                      className="mt-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700"
+                    >
+                      {targetNotice.message}
+                    </div>
+                  )
                 )}
                 
                 <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
@@ -415,7 +538,7 @@ export default function DashboardView({
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {Boolean(settings.onboardingCompleted || (settings.profile as any)?.onboardingCompleted || (typeof window !== 'undefined' && localStorage.getItem('mboafit_onboarding_completed') === 'true')) ? (
+                  {Boolean(settings.onboardingCompleted || (settings.profile as any)?.onboardingCompleted || (!user && safeStorageGetItem('mboafit_onboarding_completed') === 'true')) ? (
                     <button
                       type="button"
                       onClick={onOpenSettings}
@@ -448,18 +571,131 @@ export default function DashboardView({
             )}
         </section>
 
+        {/* NON-PUNITIVE 7-DAY ROLLING "LOGGED DAYS" RHYTHM BAR */}
+        <section
+          data-testid="logged-days-rhythm-bar"
+          aria-label={t('rhythm_title')}
+          className="mb-4 bg-white rounded-3xl p-4 border border-gray-100 shadow-sm space-y-3"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-gray-800 tracking-tight">
+              {t('rhythm_title')}
+            </h2>
+            <span
+              data-testid="rhythm-active-count"
+              className="text-xs font-semibold text-emerald-700 tabular-nums"
+            >
+              {t('rhythm_active_days', {
+                active: rollingRhythm.activeDaysCount,
+                unit: rollingRhythm.activeDaysCount === 1 ? t('rhythm_day_singular') : t('rhythm_day_plural')
+              })}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 text-center">
+            {rollingRhythm.days.map(day => (
+              <div
+                key={day.dateStr}
+                data-testid={`rhythm-day-${day.dateStr}`}
+                data-logged={day.hasLoggedMeal ? 'true' : 'false'}
+                aria-label={
+                  day.hasLoggedMeal
+                    ? t('rhythm_logged_aria', { date: day.dateStr, count: day.loggedMealsCount })
+                    : t('rhythm_not_logged_aria', { date: day.dateStr })
+                }
+                className="flex flex-col items-center gap-1.5"
+              >
+                <span
+                  className={`w-6 h-6 rounded-full transition-colors duration-200 flex items-center justify-center ${
+                    day.hasLoggedMeal
+                      ? 'bg-emerald-600'
+                      : 'border-2 border-dashed border-slate-300 bg-transparent'
+                  }`}
+                />
+                <span
+                  className={`text-[11px] font-semibold tabular-nums ${
+                    day.isToday ? 'text-emerald-800' : 'text-gray-500'
+                  }`}
+                >
+                  {day.shortLabel}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500 pt-1 border-t border-gray-100">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" aria-hidden="true" />
+              <span>{t('rhythm_legend_logged')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full border border-dashed border-slate-400 inline-block" aria-hidden="true" />
+              <span>{t('rhythm_legend_not_logged')}</span>
+            </span>
+          </div>
+        </section>
+
+        {/* DETERMINISTIC 1-LINE LOCAL DISH FACT (ZERO AI / ZERO CLOUD TOKENS) */}
+        {activeDishFact && dismissedFactKey !== activeDishFact.key && (
+          <section
+            data-testid="dish-fact-card"
+            data-dish-id={activeDishFact.fact.dishId}
+            className="mb-4 bg-emerald-50/70 rounded-2xl p-4 border border-emerald-200/80 flex items-start justify-between gap-3"
+          >
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-bold text-emerald-900">
+                {t('dish_fact_title')} · {activeDishFact.fact.dishName}
+              </p>
+              <p className="text-xs text-emerald-900/90 leading-relaxed">
+                {lang === 'fr' ? activeDishFact.fact.factFr : activeDishFact.fact.factEn}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="dish-fact-dismiss-btn"
+              onClick={() => setDismissedFactKey(activeDishFact.key)}
+              aria-label={t('btn_dismiss')}
+              className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-emerald-700 hover:bg-emerald-100 transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </section>
+        )}
+
         {/* TODAY'S MEALS */}
         <section className="mb-6">
           <h2 className="text-sm font-bold text-gray-600 tracking-tight mb-3">{t('todays_meals')}</h2>
           {selectedDateConsumptions.length === 0 ? (
-            <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm text-center">
-              <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-3">
-                <Camera className="w-6 h-6 text-emerald-600" />
+            <div
+              data-testid="dashboard-empty-meals-card"
+              className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm text-center space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-gray-900 text-base">{t('snap_first_meal_title')}</h3>
+                <p className="text-sm text-gray-500 leading-relaxed">
+                  {t('snap_first_meal_desc')}
+                </p>
               </div>
-              <h3 className="font-bold text-gray-900 text-base mb-2">{t('snap_first_meal_title')}</h3>
-              <p className="text-sm text-gray-500 leading-relaxed">
-                {t('snap_first_meal_desc')}
-              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  data-testid="empty-scan-plate-btn"
+                  onClick={() => (onStartScan ? onStartScan() : onLogFood(getCurrentMealCategory()))}
+                  className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-all duration-150"
+                >
+                  <Camera className="w-4 h-4 shrink-0" />
+                  <span className="whitespace-nowrap">{t('empty_scan_plate_btn')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="empty-quick-log-btn"
+                  onClick={() => onLogFood(getCurrentMealCategory())}
+                  className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 active:scale-[0.98] text-emerald-900 border border-emerald-200 text-sm font-bold inline-flex items-center justify-center gap-2 transition-all duration-150"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span className="whitespace-nowrap">{t('empty_quick_log_btn')}</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="bg-white rounded-3xl p-3 border border-gray-100 shadow-sm">
@@ -544,24 +780,25 @@ export default function DashboardView({
           </section>
         )}
 
-        {/* MBOA ARENA SINGLE-PLAYER GAME LAUNCHER */}
+        {/* CHOP LAB: DAILY MASTERY LAUNCHER */}
         {onOpenArena && (
           <section className="mb-6">
             <div
               data-testid="dashboard-arena-card"
-              className="bg-[#0B1F18] text-white rounded-3xl p-5 border border-emerald-900/80 shadow-sm space-y-3"
+              className="bg-[#08241A] text-white rounded-3xl p-5 border border-emerald-900/80 shadow-sm space-y-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <h2 className="text-base font-extrabold text-white tracking-tight flex items-center gap-2">
-                    <Swords className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <Sparkles className="w-4 h-4 text-[#34D399] shrink-0" />
                     <span>{t('arena_home_title')}</span>
                   </h2>
                   <p className="text-xs text-emerald-200/85 tabular-nums">
-                    {t('arena_home_meta', {
-                      floor: arenaSummary.floor,
-                      max: ARENA_BOSSES.length,
-                      forged: arenaSummary.forgedCount
+                    {t('arena_consistency_meta', {
+                      sessions: arenaSummary.sessionsToday,
+                      max: MAX_DAILY_SESSIONS,
+                      saved: arenaSummary.savedTipsCount,
+                      days: arenaSummary.activeDaysLast7
                     })}
                   </p>
                 </div>
@@ -569,7 +806,7 @@ export default function DashboardView({
                   type="button"
                   data-testid="dashboard-arena-play-btn"
                   onClick={onOpenArena}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-[#062218] text-xs font-extrabold whitespace-nowrap shrink-0 transition-all"
+                  className="min-h-[48px] px-4 py-2 rounded-xl bg-[#34D399] hover:bg-emerald-300 active:scale-95 text-[#052016] text-xs font-extrabold whitespace-nowrap shrink-0 transition-all duration-150"
                 >
                   {t('arena_home_play_btn')}
                 </button>

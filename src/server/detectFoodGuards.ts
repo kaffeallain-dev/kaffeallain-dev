@@ -1,0 +1,170 @@
+import crypto from "crypto";
+import type { Request, Response, NextFunction } from "express";
+
+export const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+export const DEFAULT_MAX_REQUESTS_PER_WINDOW = 15; // 15 scans per 10 min per IP
+export const MAX_DETECT_FOOD_JSON_LIMIT = "8mb";
+export const MAX_IMAGE_BASE64_CHARS = 7 * 1024 * 1024; // ~5.25 MB raw image
+
+/**
+ * Constant-time secret check for x-internal-api-secret.
+ * Hashes both values with SHA-256 first so crypto.timingSafeEqual always compares
+ * fixed 32-byte buffers without leaking secret length.
+ */
+export function verifyInternalApiSecret(
+  providedHeader: string | string[] | undefined,
+  expectedSecret: string | undefined
+): boolean {
+  const expected = typeof expectedSecret === "string" ? expectedSecret.trim() : "";
+  if (!expected) {
+    // Secret enforcement is active only when INTERNAL_API_SECRET is configured
+    return true;
+  }
+
+  const providedRaw = Array.isArray(providedHeader) ? providedHeader[0] : providedHeader;
+  const provided = typeof providedRaw === "string" ? providedRaw.trim() : "";
+  if (!provided) {
+    return false;
+  }
+
+  const expectedDigest = crypto.createHash("sha256").update(expected, "utf8").digest();
+  const providedDigest = crypto.createHash("sha256").update(provided, "utf8").digest();
+  return crypto.timingSafeEqual(expectedDigest, providedDigest);
+}
+
+export interface RateLimitCheckResult {
+  allowed: boolean;
+  retryAfterSeconds?: number;
+  remaining: number;
+}
+
+export interface IpRateLimiter {
+  check(clientKey: string, nowMs?: number): RateLimitCheckResult;
+  reset(): void;
+}
+
+export function createIpRateLimiter(options?: {
+  windowMs?: number;
+  maxRequests?: number;
+}): IpRateLimiter {
+  const windowMs = options?.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
+  const maxRequests = options?.maxRequests ?? DEFAULT_MAX_REQUESTS_PER_WINDOW;
+  const buckets = new Map<string, number[]>();
+
+  function pruneIfNeeded(now: number) {
+    if (buckets.size <= 5000) return;
+    for (const [key, timestamps] of buckets.entries()) {
+      const active = timestamps.filter((t) => now - t < windowMs);
+      if (active.length === 0) {
+        buckets.delete(key);
+      } else {
+        buckets.set(key, active);
+      }
+    }
+  }
+
+  return {
+    check(clientKey: string, nowMs: number = Date.now()): RateLimitCheckResult {
+      pruneIfNeeded(nowMs);
+      const safeKey = clientKey && clientKey.trim().length > 0 ? clientKey.trim() : "unknown";
+      const existing = buckets.get(safeKey) || [];
+      const valid = existing.filter((t) => nowMs - t < windowMs);
+
+      if (valid.length >= maxRequests) {
+        const oldest = valid[0];
+        const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - nowMs) / 1000));
+        buckets.set(safeKey, valid);
+        return { allowed: false, retryAfterSeconds, remaining: 0 };
+      }
+
+      valid.push(nowMs);
+      buckets.set(safeKey, valid);
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - valid.length)
+      };
+    },
+    reset() {
+      buckets.clear();
+    }
+  };
+}
+
+export function resolveClientIp(req: Request): string {
+  // With app.set('trust proxy', 1), Express populates req.ip safely from the proxy hop
+  if (typeof req.ip === "string" && req.ip.trim().length > 0) {
+    return req.ip.trim();
+  }
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim().length > 0) {
+    return forwarded.split(",")[0].trim();
+  }
+  return req.socket?.remoteAddress || "unknown";
+}
+
+export function createDetectFoodGuardMiddleware(options?: {
+  getExpectedSecret?: () => string | undefined;
+  windowMs?: number;
+  maxRequests?: number;
+  maxImageBase64Chars?: number;
+}) {
+  const getExpectedSecret = options?.getExpectedSecret ?? (() => process.env.INTERNAL_API_SECRET);
+  const limiter = createIpRateLimiter({
+    windowMs: options?.windowMs,
+    maxRequests: options?.maxRequests
+  });
+  const maxChars = options?.maxImageBase64Chars ?? MAX_IMAGE_BASE64_CHARS;
+
+  const middleware = (req: Request, res: Response, next: NextFunction) => {
+    const expectedSecret = getExpectedSecret();
+    if (!verifyInternalApiSecret(req.headers["x-internal-api-secret"], expectedSecret)) {
+      return res.status(401).json({
+        error: "Unauthorized food scan request. Please use Quick Log.",
+        code: "UNAUTHORIZED",
+        retryable: false
+      });
+    }
+
+    const clientIp = resolveClientIp(req);
+    const limitCheck = limiter.check(clientIp);
+    if (!limitCheck.allowed) {
+      const retryAfterSeconds = limitCheck.retryAfterSeconds ?? 60;
+      res.setHeader("Retry-After", String(retryAfterSeconds));
+      return res.status(429).json({
+        error: "Too many scans right now—please wait a moment or use Quick Log.",
+        code: "RATE_LIMITED",
+        retryAfterSeconds,
+        retryable: true
+      });
+    }
+
+    const imageBase64 = req.body?.imageBase64;
+    if (typeof imageBase64 === "string" && imageBase64.length > maxChars) {
+      return res.status(413).json({
+        error: "Photo is too large to analyze. Please retake or use Quick Log.",
+        code: "PAYLOAD_TOO_LARGE",
+        retryable: false
+      });
+    }
+
+    return next();
+  };
+
+  return { middleware, limiter };
+}
+
+export function payloadTooLargeErrorHandler(
+  err: any,
+  _req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  if (err && (err.type === "entity.too.large" || err.status === 413 || err.statusCode === 413)) {
+    return res.status(413).json({
+      error: "Photo is too large to analyze. Please retake or use Quick Log.",
+      code: "PAYLOAD_TOO_LARGE",
+      retryable: false
+    });
+  }
+  return next(err);
+}

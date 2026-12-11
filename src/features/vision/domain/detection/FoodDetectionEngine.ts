@@ -105,6 +105,15 @@ export class FoodDetectionEngine {
       );
     }
 
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new FoodDetectionServiceError(
+        "You're offline — meals are saved on this device and Quick Log still works.",
+        'NETWORK_ERROR',
+        undefined,
+        false
+      );
+    }
+
     const timeoutMs =
       typeof request.timeoutMs === 'number' && request.timeoutMs > 0 ? request.timeoutMs : 45000;
     const maxRetries =
@@ -174,13 +183,22 @@ export class FoodDetectionEngine {
         request.signal.addEventListener('abort', onExternalAbort, { once: true });
       }
 
+      const requestHeaders: Record<string, string> = {
+        "Content-Type": "application/json"
+      };
+      const internalSecret =
+        typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_INTERNAL_API_SECRET
+          ? String((import.meta as any).env.VITE_INTERNAL_API_SECRET).trim()
+          : '';
+      if (internalSecret) {
+        requestHeaders["x-internal-api-secret"] = internalSecret;
+      }
+
       let response: Response;
       try {
         response = await fetch("/api/detect-food", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: requestHeaders,
           body: JSON.stringify({
             imageBase64: request.base64Data,
             mimeType: request.mimeType || "image/jpeg"
@@ -256,16 +274,26 @@ export class FoodDetectionEngine {
           // Ignore body read error and fall back to status text
         }
 
-        const fallbackMessage = response.status === 429
-          ? "Food recognition is temporarily busy. Please wait a moment and retry, or log your meal manually."
-          : response.status >= 500
-            ? "Food recognition service is temporarily unavailable. Please retry or log your meal manually."
-            : `Food recognition request failed (HTTP ${response.status}). Please retry or log your meal manually.`;
+        const fallbackMessage =
+          response.status === 429
+            ? "Too many scans right now—please wait a moment or use Quick Log."
+            : response.status === 401
+              ? "Food photo scan is temporarily unavailable—please use Quick Log."
+              : response.status === 413
+                ? "Photo is too large to analyze—please retake or use Quick Log."
+                : response.status >= 500
+                  ? "Food recognition service is temporarily unavailable—please wait a moment or use Quick Log."
+                  : `Food recognition request failed (HTTP ${response.status}). Please retry or use Quick Log.`;
 
         console.error(`[FoodDetectionEngine] Cloud inference HTTP ${response.status}:`, serverMessage || fallbackMessage);
-        const isRetryable = response.status >= 500 || response.status === 429;
+        // Only auto-retry transient 5xx responses; surface 429/401/413 immediately with calm Quick Log guidance
+        const isRetryable = response.status >= 500;
+        const userMessage =
+          response.status === 429 || response.status === 401
+            ? fallbackMessage
+            : serverMessage || fallbackMessage;
         lastError = new FoodDetectionServiceError(
-          serverMessage || fallbackMessage,
+          userMessage,
           'HTTP_ERROR',
           response.status,
           isRetryable

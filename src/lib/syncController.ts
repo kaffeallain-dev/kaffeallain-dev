@@ -22,6 +22,7 @@ import {
   getOwnerOnboardingKey 
 } from './ownerIdentity';
 import { firestoreService } from './firestoreService';
+import { safeStorageGetItem, safeStorageSetItem, safeStorageRemoveItem } from './safeStorage';
 
 export type SyncLifecycleStatus = 
   | 'idle'       // Guest mode / local only
@@ -301,11 +302,10 @@ export class SyncController {
       const ownerOnboardingKey = getOwnerOnboardingKey(targetOwnerKey);
       const legacyUserOnboardingKey = `onboarding_completed_${uid}`;
       const legacyGeneralKey = `mboafit_onboarding_${uid}`;
-      const hasUserLocalCompletion = typeof window !== 'undefined' && (
-        localStorage.getItem(ownerOnboardingKey) === 'true' ||
-        localStorage.getItem(legacyUserOnboardingKey) === 'true' ||
-        localStorage.getItem(legacyGeneralKey) === 'true'
-      );
+      const hasUserLocalCompletion =
+        safeStorageGetItem(ownerOnboardingKey) === 'true' ||
+        safeStorageGetItem(legacyUserOnboardingKey) === 'true' ||
+        safeStorageGetItem(legacyGeneralKey) === 'true';
 
       if (epoch.updatedSettings) {
         activeSettings = epoch.updatedSettings;
@@ -398,7 +398,7 @@ export class SyncController {
       const guestMeals = await this.dependencies.db.getAllConsumptions(guestKey);
       const guestCustom = await this.dependencies.db.getCustomFoods(guestKey);
       const dismissedKey = `import_dismissed_${uid}`;
-      const isDismissed = typeof window !== 'undefined' && localStorage.getItem(dismissedKey) === 'true';
+      const isDismissed = safeStorageGetItem(dismissedKey) === 'true';
       const hasGuestData = guestMeals.length > 0 || guestCustom.length > 0;
 
       if (hasGuestData && !isDismissed && cloudConsumptions.length === 0) {
@@ -590,15 +590,13 @@ export class SyncController {
 
     // Update localStorage onboarding flag
     if (s.onboardingCompleted || (s.profile as any)?.onboardingCompleted || s.profile?.primaryGoal || s.profile?.weightKg) {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(getOwnerOnboardingKey(currentOwnerKey), 'true');
-        if (identity.kind === 'user') {
-          localStorage.setItem(`onboarding_completed_${identity.uid}`, 'true');
-          localStorage.setItem(`mboafit_onboarding_${identity.uid}`, 'true');
-        } else {
-          localStorage.setItem('mboafit_onboarding_completed', 'true');
-          localStorage.setItem('dailycal_onboarding_completed', 'true');
-        }
+      safeStorageSetItem(getOwnerOnboardingKey(currentOwnerKey), 'true');
+      if (identity.kind === 'user') {
+        safeStorageSetItem(`onboarding_completed_${identity.uid}`, 'true');
+        safeStorageSetItem(`mboafit_onboarding_${identity.uid}`, 'true');
+      } else {
+        safeStorageSetItem('mboafit_onboarding_completed', 'true');
+        safeStorageSetItem('dailycal_onboarding_completed', 'true');
       }
     }
 
@@ -847,9 +845,7 @@ export class SyncController {
           await this.drainPendingWrites(targetOwnerKey);
         }
         this.state.showImportPrompt = false;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`import_dismissed_${uid}`, 'true');
-        }
+        safeStorageSetItem(`import_dismissed_${uid}`, 'true');
         await this.loadDataForOwner(targetOwnerKey, this.sessionGeneration);
         return { importedMeals: 0, importedCustomFoods: 0 };
       }
@@ -899,9 +895,7 @@ export class SyncController {
 
       // Guest originals in 'g_guest' DB are preserved untouched!
       this.state.showImportPrompt = false;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(`import_dismissed_${uid}`, 'true');
-      }
+      safeStorageSetItem(`import_dismissed_${uid}`, 'true');
 
       // Refresh view
       await this.loadDataForOwner(targetOwnerKey, this.sessionGeneration);
@@ -923,8 +917,8 @@ export class SyncController {
   public dismissImportPrompt(): void {
     this.state.showImportPrompt = false;
     this.notify();
-    if (this.activeOwner.kind === 'user' && typeof window !== 'undefined') {
-      localStorage.setItem(`import_dismissed_${this.activeOwner.uid}`, 'true');
+    if (this.activeOwner.kind === 'user') {
+      safeStorageSetItem(`import_dismissed_${this.activeOwner.uid}`, 'true');
     }
   }
 
@@ -952,15 +946,13 @@ export class SyncController {
     await this.dependencies.db.updateSettings(currentOwnerKey, defaultSettings);
     if (isStale()) return;
 
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(getOwnerOnboardingKey(currentOwnerKey));
-      if (identity.kind === 'guest') {
-        localStorage.removeItem('mboafit_onboarding_completed');
-        localStorage.removeItem('dailycal_onboarding_completed');
-      } else {
-        localStorage.removeItem(`onboarding_completed_${identity.uid}`);
-        localStorage.removeItem(`mboafit_onboarding_${identity.uid}`);
-      }
+    safeStorageRemoveItem(getOwnerOnboardingKey(currentOwnerKey));
+    if (identity.kind === 'guest') {
+      safeStorageRemoveItem('mboafit_onboarding_completed');
+      safeStorageRemoveItem('dailycal_onboarding_completed');
+    } else {
+      safeStorageRemoveItem(`onboarding_completed_${identity.uid}`);
+      safeStorageRemoveItem(`mboafit_onboarding_${identity.uid}`);
     }
 
     this.state.settings = defaultSettings;
