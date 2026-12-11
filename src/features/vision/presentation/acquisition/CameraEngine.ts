@@ -1,4 +1,5 @@
 import { ImageQualityValidator } from '../../data/processing/ImageQualityValidator';
+import { getAdaptiveCaptureProfile } from '../../../../lib/networkProfile';
 
 export interface ProcessedImageResult {
   image: string; // Base64 Data URL
@@ -8,6 +9,23 @@ export interface ProcessedImageResult {
   quality: number;
   blurScore: number;
   brightnessScore: number;
+  estimatedBytes?: number;
+  captureTier?: 'offline' | 'weak' | 'moderate' | 'good';
+}
+
+export interface CameraHardwareCapabilities {
+  torch: boolean;
+  zoom: { min: number; max: number; step: number } | null;
+  focusMode: boolean;
+}
+
+export interface LiveFrameMetrics {
+  brightness: number;
+  blurScore: number;
+  isTooDark: boolean;
+  isTooBright: boolean;
+  isBlurry: boolean;
+  isReady: boolean;
 }
 
 export interface CameraEngineOptions {
@@ -100,9 +118,25 @@ export class CameraEngine {
       throw err;
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode }
-    });
+    let stream: MediaStream;
+    try {
+      // Request crisp framing constraints first; gracefully fall back to simple facingMode on restricted devices
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 960 }
+        },
+        audio: false
+      });
+    } catch (err: any) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        throw err;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode }
+      });
+    }
 
     if (options?.signal?.aborted) {
       this.stopTracks(stream);
@@ -111,7 +145,161 @@ export class CameraEngine {
       throw err;
     }
 
+    // Attempt to enable continuous autofocus / auto-exposure when the hardware track supports it
+    await this.enableOptimalFocus(stream);
+
     return stream;
+  }
+
+  public static getTrackCapabilities(stream: MediaStream | null | undefined): CameraHardwareCapabilities {
+    const empty: CameraHardwareCapabilities = {
+      torch: false,
+      zoom: null,
+      focusMode: false
+    };
+    if (!stream || typeof stream.getVideoTracks !== 'function') return empty;
+    const track = stream.getVideoTracks()[0];
+    if (!track || typeof track.getCapabilities !== 'function') return empty;
+
+    try {
+      const caps = track.getCapabilities() as any;
+      const torch = Boolean(caps?.torch);
+      const zoom =
+        caps?.zoom &&
+        typeof caps.zoom.min === 'number' &&
+        typeof caps.zoom.max === 'number' &&
+        caps.zoom.max > caps.zoom.min
+          ? {
+              min: caps.zoom.min,
+              max: Math.min(caps.zoom.max, 4),
+              step: typeof caps.zoom.step === 'number' && caps.zoom.step > 0 ? caps.zoom.step : 0.1
+            }
+          : null;
+      const focusMode =
+        Array.isArray(caps?.focusMode) && caps.focusMode.includes('continuous');
+
+      return { torch, zoom, focusMode };
+    } catch {
+      return empty;
+    }
+  }
+
+  public static async enableOptimalFocus(stream: MediaStream | null | undefined): Promise<void> {
+    if (!stream || typeof stream.getVideoTracks !== 'function') return;
+    const track = stream.getVideoTracks()[0];
+    if (!track || typeof track.getCapabilities !== 'function' || typeof track.applyConstraints !== 'function') {
+      return;
+    }
+
+    try {
+      const caps = track.getCapabilities() as any;
+      const advanced: Record<string, any> = {};
+      if (Array.isArray(caps?.focusMode) && caps.focusMode.includes('continuous')) {
+        advanced.focusMode = 'continuous';
+      }
+      if (Array.isArray(caps?.exposureMode) && caps.exposureMode.includes('continuous')) {
+        advanced.exposureMode = 'continuous';
+      }
+      if (Object.keys(advanced).length > 0) {
+        await track.applyConstraints({ advanced: [advanced] } as any);
+      }
+    } catch {
+      // Non-fatal: device does not accept advanced focus/exposure constraints
+    }
+  }
+
+  public static async setTorch(stream: MediaStream | null | undefined, enabled: boolean): Promise<boolean> {
+    if (!stream || typeof stream.getVideoTracks !== 'function') return false;
+    const track = stream.getVideoTracks()[0];
+    if (!track || typeof track.applyConstraints !== 'function') return false;
+
+    const caps = this.getTrackCapabilities(stream);
+    if (!caps.torch) return false;
+
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: enabled }]
+      } as any);
+      return true;
+    } catch (err) {
+      console.warn('[CameraEngine] Failed to toggle torch:', err);
+      return false;
+    }
+  }
+
+  public static async setZoom(stream: MediaStream | null | undefined, zoomValue: number): Promise<boolean> {
+    if (!stream || typeof stream.getVideoTracks !== 'function') return false;
+    const track = stream.getVideoTracks()[0];
+    if (!track || typeof track.applyConstraints !== 'function') return false;
+
+    const caps = this.getTrackCapabilities(stream);
+    if (!caps.zoom) return false;
+
+    const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, zoomValue));
+    try {
+      await track.applyConstraints({
+        advanced: [{ zoom: clamped }]
+      } as any);
+      return true;
+    } catch (err) {
+      console.warn('[CameraEngine] Failed to apply zoom:', err);
+      return false;
+    }
+  }
+
+  /**
+   * Samples a lightweight 96px frame directly from the live video element to measure
+   * real-time lighting and sharpness before the user captures a meal photo.
+   */
+  public static analyzeVideoFrame(videoEl: HTMLVideoElement | null): LiveFrameMetrics | null {
+    if (
+      !videoEl ||
+      typeof document === 'undefined' ||
+      videoEl.videoWidth === 0 ||
+      videoEl.videoHeight === 0 ||
+      videoEl.readyState < 2
+    ) {
+      return null;
+    }
+
+    try {
+      const sampleWidth = 96;
+      const sampleHeight = Math.max(48, Math.round((videoEl.videoHeight / videoEl.videoWidth) * sampleWidth));
+      const canvas = document.createElement('canvas');
+      canvas.width = sampleWidth;
+      canvas.height = sampleHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+
+      ctx.drawImage(videoEl, 0, 0, sampleWidth, sampleHeight);
+      const imageData = ctx.getImageData(0, 0, sampleWidth, sampleHeight);
+
+      const brightness = ImageQualityValidator.calculateBrightness(
+        imageData.data,
+        sampleWidth,
+        sampleHeight
+      );
+      const blurScore = ImageQualityValidator.calculateBlur(
+        imageData.data,
+        sampleWidth,
+        sampleHeight
+      );
+
+      const isTooDark = brightness < 52;
+      const isTooBright = brightness > 235;
+      const isBlurry = blurScore < 65;
+
+      return {
+        brightness: Math.round(brightness),
+        blurScore: Math.round(blurScore),
+        isTooDark,
+        isTooBright,
+        isBlurry,
+        isReady: !isTooDark && !isTooBright && !isBlurry
+      };
+    } catch {
+      return null;
+    }
   }
 
   public static stopTracks(stream: MediaStream | null | undefined): void {
@@ -135,21 +323,26 @@ export class CameraEngine {
     return 'UNAVAILABLE';
   }
 
-  private static async resizeImage(dataUrl: string, targetWidth: number, compressQuality: number): Promise<{ uri: string, width: number, height: number }> {
+  private static async resizeImage(
+    dataUrl: string,
+    targetWidth: number,
+    compressQuality: number
+  ): Promise<{ uri: string; width: number; height: number }> {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const resizeRatio = targetWidth / Math.max(img.width, img.height);
-        const newWidth = Math.round(img.width * resizeRatio);
-        const newHeight = Math.round(img.height * resizeRatio);
-        
+        const maxSide = Math.max(img.width, img.height);
+        const resizeRatio = maxSide > targetWidth ? targetWidth / maxSide : 1;
+        const newWidth = Math.max(1, Math.round(img.width * resizeRatio));
+        const newHeight = Math.max(1, Math.round(img.height * resizeRatio));
+
         canvas.width = newWidth;
         canvas.height = newHeight;
-        
+
         const ctx = canvas.getContext('2d');
         if (!ctx) return reject("No canvas context");
-        
+
         ctx.drawImage(img, 0, 0, newWidth, newHeight);
         const uri = canvas.toDataURL('image/jpeg', compressQuality);
         resolve({ uri, width: newWidth, height: newHeight });
@@ -165,8 +358,9 @@ export class CameraEngine {
     height: number,
     options?: CameraEngineOptions
   ): Promise<ProcessedImageResult> {
-    const targetWidth = options?.targetWidth || 800;
-    const compressQuality = options?.compressQuality || 0.7;
+    const adaptive = getAdaptiveCaptureProfile();
+    const targetWidth = options?.targetWidth || adaptive.targetWidth;
+    const compressQuality = options?.compressQuality || adaptive.compressQuality;
     const checkQuality = options?.checkQuality ?? true;
 
     const processedImage = await this.resizeImage(dataUrl, targetWidth, compressQuality);
@@ -177,6 +371,9 @@ export class CameraEngine {
       qualityStats = await ImageQualityValidator.analyzeImage(processedImage.uri);
     }
 
+    const base64Part = processedImage.uri.split(',')[1] || '';
+    const estimatedBytes = Math.round((base64Part.length * 3) / 4);
+
     return {
       image: processedImage.uri,
       width: processedImage.width,
@@ -184,7 +381,9 @@ export class CameraEngine {
       orientation: 0,
       quality: qualityStats.quality,
       blurScore: qualityStats.blurScore,
-      brightnessScore: qualityStats.brightnessScore
+      brightnessScore: qualityStats.brightnessScore,
+      estimatedBytes,
+      captureTier: adaptive.tier
     };
   }
 
@@ -208,10 +407,10 @@ export class CameraEngine {
     canvas.height = videoEl.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error("Could not get canvas context");
-    
+
     ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 1.0);
-    
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+
     return this.processRawImage(dataUrl, canvas.width, canvas.height, options);
   }
 
@@ -225,16 +424,17 @@ export class CameraEngine {
       input.onchange = (e: Event) => {
         const file = (e.target as HTMLInputElement).files?.[0];
         if (!file) return resolve(null);
-        
+
         const reader = new FileReader();
         reader.onload = async (re) => {
           const dataUrl = re.target?.result as string;
           if (!dataUrl) return resolve(null);
-          
+
           const img = new Image();
           img.onload = async () => {
             resolve(await this.processRawImage(dataUrl, img.width, img.height, options));
           };
+          img.onerror = () => resolve(null);
           img.src = dataUrl;
         };
         reader.readAsDataURL(file);

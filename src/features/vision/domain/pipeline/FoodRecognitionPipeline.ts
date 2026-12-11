@@ -58,7 +58,12 @@ export class FoodRecognitionPipeline {
       imageWidth: image.width,
       imageHeight: image.height,
       base64Data,
-      mimeType
+      mimeType,
+      timeoutMs: config.timeoutMs,
+      maxRetries: config.maxRetries,
+      retryDelayMs: config.retryDelayMs,
+      signal: config.signal,
+      onRetry: config.onRetry
     });
 
     // 2. Initialize Matcher

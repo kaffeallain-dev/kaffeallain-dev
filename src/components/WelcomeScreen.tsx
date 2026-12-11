@@ -2,18 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
-  Camera,
-  CheckCircle2,
   Globe,
   LogIn,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
-  Utensils,
   X
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useAuth } from '../context/AuthContext';
+
+export const WELCOME_HERO_WEBP = '/assets/welcome-hero-ndole.webp';
+export const WELCOME_HERO_JPG = '/assets/welcome-hero-ndole.jpg';
+export const WELCOME_HERO_ORIGINAL_PNG =
+  '/assets/aistudio/exec-bb4b4ff8-9c32-4684-80ac-8911e9a65a97_ee5d9895.png';
 
 function usePrefersReducedMotion(): boolean {
   const motionHookPref = useReducedMotion();
@@ -55,6 +55,8 @@ export default function WelcomeScreen({
 
   const [step, setStep] = useState<'INTRO' | 'AUTH_CHOICE'>('INTRO');
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [heroSrc, setHeroSrc] = useState<string>(WELCOME_HERO_JPG);
+  const [imageLoaded, setImageLoaded] = useState<boolean>(false);
 
   const markWelcomeSeen = () => {
     if (typeof window !== 'undefined') {
@@ -83,7 +85,8 @@ export default function WelcomeScreen({
       await auth.signInWithGoogle();
       onProceedToOnboarding();
     } catch {
-      // Even if popup is cancelled in preview environment, let user continue smoothly
+      // Handled by AuthContext
+    } finally {
       setIsSigningIn(false);
     }
   };
@@ -93,41 +96,135 @@ export default function WelcomeScreen({
     onDismissToDashboard();
   };
 
-  // Gentle floating animation props that strictly respect prefers-reduced-motion
-  const plateFloatAnimation = prefersReducedMotion
-    ? {}
+  // Keyboard support: Escape returns from AUTH_CHOICE to INTRO, or dismisses replay
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (step === 'AUTH_CHOICE') {
+          setStep('INTRO');
+        } else if (isReplay) {
+          markWelcomeSeen();
+          onDismissToDashboard();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [step, isReplay, onDismissToDashboard]);
+
+  // Layered opening motion curves (static immediately when prefers-reduced-motion is active)
+  const settleEase: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+  const heroImageMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { scale: 1, y: 0, opacity: 1 } }
     : {
-        animate: { y: [0, -7, 0], rotate: [0, 1.2, 0] },
-        transition: { duration: 4.5, repeat: Infinity, ease: 'easeInOut' as const }
+        initial: { scale: 1.07, y: 8, opacity: 0.88 },
+        animate: { scale: 1, y: 0, opacity: 1 },
+        transition: { duration: 1.15, ease: settleEase }
       };
 
-  const badgeFloatLeft = prefersReducedMotion
-    ? {}
+  const overlayMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { opacity: 1 } }
     : {
-        animate: { y: [0, 5, 0] },
-        transition: { duration: 3.8, repeat: Infinity, ease: 'easeInOut' as const, delay: 0.3 }
+        initial: { opacity: 0.65 },
+        animate: { opacity: 1 },
+        transition: { duration: 0.65, ease: settleEase }
       };
 
-  const badgeFloatRight = prefersReducedMotion
-    ? {}
+  const topBarMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { opacity: 1, y: 0 } }
     : {
-        animate: { y: [0, -5, 0] },
-        transition: { duration: 4.1, repeat: Infinity, ease: 'easeInOut' as const, delay: 0.7 }
+        initial: { opacity: 0, y: -6 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.45, delay: 0.04, ease: settleEase }
+      };
+
+  const kickerMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { opacity: 1, y: 0 } }
+    : {
+        initial: { opacity: 0, y: 10 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.5, delay: 0.1, ease: settleEase }
+      };
+
+  const headlineMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { opacity: 1, y: 0 } }
+    : {
+        initial: { opacity: 0, y: 12 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.55, delay: 0.17, ease: settleEase }
+      };
+
+  const ctaMotion = prefersReducedMotion
+    ? { initial: false as const, animate: { opacity: 1, y: 0 } }
+    : {
+        initial: { opacity: 0, y: 12 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.55, delay: 0.24, ease: settleEase }
       };
 
   return (
     <div
       data-testid="welcome-screen"
       data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
-      className="h-full w-full bg-[#F7F9F4] text-slate-900 flex flex-col justify-between px-6 py-6 overflow-y-auto select-none"
+      className="relative h-full w-full bg-[#061811] text-[#FAF8F3] flex flex-col justify-between overflow-hidden select-none"
     >
-      {/* Top Bar: Brand + Language Toggle + Optional Back/Skip */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-[#064E3B] text-white flex items-center justify-center font-bold text-base shadow-2xs">
+      {/* Layer 1: Full-Bleed Editorial Hero Photograph with Gentle Opening Push-In */}
+      <div className="absolute inset-0 z-0 overflow-hidden bg-[#071D15]">
+        <motion.div
+          {...heroImageMotion}
+          data-testid="welcome-hero-motion-layer"
+          className="w-full h-full will-change-transform"
+        >
+          <picture>
+            {heroSrc === WELCOME_HERO_JPG && (
+              <source srcSet={WELCOME_HERO_WEBP} type="image/webp" />
+            )}
+            <img
+              data-testid="welcome-hero-image"
+              data-original-asset={WELCOME_HERO_ORIGINAL_PNG}
+              src={heroSrc}
+              alt={
+                lang === 'fr'
+                  ? 'Bol traditionnel camerounais de Ndolé aux crevettes grillées et plantains dorés'
+                  : 'Traditional Cameroonian bowl of Ndolé with grilled shrimp and caramelized ripe plantains'
+              }
+              referrerPolicy="no-referrer"
+              loading="eager"
+              decoding="async"
+              onLoad={() => setImageLoaded(true)}
+              onError={() => {
+                if (heroSrc !== WELCOME_HERO_ORIGINAL_PNG) {
+                  setHeroSrc(WELCOME_HERO_ORIGINAL_PNG);
+                }
+              }}
+              className="w-full h-full object-cover object-[50%_34%] sm:object-[50%_36%]"
+            />
+          </picture>
+        </motion.div>
+
+        {/* Layer 2: Measured Editorial Contrast Scrims (Deep Forest-Green & Warm Undertone) */}
+        <motion.div
+          {...overlayMotion}
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(4,18,12,0.72) 0%, rgba(4,18,12,0.18) 26%, rgba(5,22,15,0.42) 50%, rgba(5,21,15,0.92) 72%, rgba(4,16,11,0.98) 100%)'
+          }}
+        />
+      </div>
+
+      {/* Top Bar: Clean Wordmark, Language Switcher & Skip/Return Action */}
+      <motion.header
+        {...topBarMotion}
+        className="relative z-20 flex items-center justify-between gap-3 px-5 pt-5 sm:pt-7 shrink-0"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#FAF8F3]/12 backdrop-blur-md border border-[#FAF8F3]/20 text-[#FAF8F3] flex items-center justify-center font-bold text-sm tracking-tight">
             M
           </div>
-          <span className="text-lg font-bold tracking-tight text-[#064E3B]">
+          <span className="text-lg font-bold tracking-tight text-[#FAF8F3] whitespace-nowrap">
             MboaFit
           </span>
         </div>
@@ -137,9 +234,9 @@ export default function WelcomeScreen({
             type="button"
             data-testid="welcome-lang-toggle"
             onClick={() => setLanguage(lang === 'en' ? 'fr' : 'en')}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white border border-emerald-200/80 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#071F16]/70 hover:bg-[#0A291E]/85 backdrop-blur-md border border-[#FAF8F3]/20 text-xs font-semibold text-[#FAF8F3] transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F3] whitespace-nowrap shrink-0"
           >
-            <Globe className="w-3.5 h-3.5 text-emerald-700" />
+            <Globe className="w-3.5 h-3.5 text-[#A7F3D0]" />
             <span>{lang === 'en' ? 'FR' : 'EN'}</span>
           </button>
 
@@ -148,125 +245,117 @@ export default function WelcomeScreen({
             data-testid="welcome-skip-to-app-btn"
             onClick={handleQuickDismiss}
             aria-label={isReplay ? t('welcome_back_to_app') : t('welcome_skip_to_app')}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 transition-colors inline-flex items-center gap-1"
+            className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#071F16]/70 hover:bg-[#0A291E]/85 backdrop-blur-md border border-[#FAF8F3]/20 text-xs font-semibold text-[#E2ECE5] hover:text-white transition-colors inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F3] whitespace-nowrap shrink-0"
           >
             <span>{isReplay ? t('welcome_back_to_app') : t('btn_skip')}</span>
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
+      </motion.header>
 
-      {/* Center Content: Animated Local Food Platter Graphic + Editorial Copy */}
-      <div className="my-auto py-5 space-y-6">
-        {/* Gentle Animated Local Meal Illustration Container */}
-        <div
-          data-testid="welcome-animated-food-graphic"
-          className="relative mx-auto w-full max-w-[290px] h-52 rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#065F46] to-[#047857] p-5 shadow-md flex items-center justify-center overflow-hidden border border-emerald-800/40"
-        >
-          {/* Soft ambient botanical circles */}
-          <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-emerald-400/15 pointer-events-none" />
-          <div className="absolute -bottom-10 -left-10 w-28 h-28 rounded-full bg-amber-300/15 pointer-events-none" />
-
-          {/* Animated Center Plate SVG Illustration */}
-          <motion.div
-            {...plateFloatAnimation}
-            data-testid="welcome-moving-plate"
-            className="relative z-10 w-32 h-32 rounded-full bg-[#FAF8F2] shadow-lg border-4 border-emerald-200/80 flex items-center justify-center"
+      {/* Bottom Editorial Foreground Sheet: Staggered Typography & Interactive Controls */}
+      <main
+        data-image-ready={imageLoaded ? 'true' : 'pending'}
+        className="relative z-20 mt-auto px-6 pb-7 pt-10 space-y-5"
+      >
+        <div className="space-y-2.5">
+          {/* Unboxed Editorial Kicker */}
+          <motion.p
+            {...kickerMotion}
+            className="text-xs font-semibold tracking-wide text-[#D9C398]"
           >
-            <svg
-              viewBox="0 0 120 120"
-              className="w-24 h-24"
-              role="img"
-              aria-label="Traditional Cameroonian meal bowl with Ndolé, plantains, and rice and beans"
-            >
-              {/* Inner plate rim */}
-              <circle cx="60" cy="60" r="48" fill="#F3EFE6" stroke="#D6D3C9" strokeWidth="1.5" />
-              {/* Leafy green Ndolé / Eru portion */}
-              <path
-                d="M26 58 C26 36, 56 26, 66 44 C74 58, 52 74, 34 68 Z"
-                fill="#15803D"
-              />
-              <circle cx="44" cy="48" r="3.5" fill="#86EFAC" />
-              <circle cx="54" cy="54" r="3" fill="#BBF7D0" />
-              {/* Golden ripe plantain slices */}
-              <ellipse cx="78" cy="46" rx="13" ry="8" transform="rotate(24 78 46)" fill="#F59E0B" />
-              <ellipse cx="82" cy="62" rx="13" ry="8" transform="rotate(12 82 62)" fill="#D97706" />
-              {/* Warm rice & red beans portion */}
-              <path
-                d="M36 74 C46 64, 74 68, 78 84 C70 96, 44 94, 36 74 Z"
-                fill="#FFFFFF"
-              />
-              <circle cx="52" cy="79" r="3.5" fill="#991B1B" />
-              <circle cx="62" cy="83" r="3.5" fill="#7F1D1D" />
-              <circle cx="57" cy="74" r="3" fill="#B91C1C" />
-            </svg>
-          </motion.div>
-
-          {/* Gentle Floating Dish Labels */}
-          <motion.div
-            {...badgeFloatLeft}
-            className="absolute top-3.5 left-3.5 bg-[#FAF8F2]/95 text-[#064E3B] px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-xs flex items-center gap-1"
-          >
-            <Utensils className="w-3 h-3 text-emerald-700" />
-            <span>{t('welcome_dish_ndole')}</span>
-          </motion.div>
-
-          <motion.div
-            {...badgeFloatRight}
-            className="absolute bottom-3.5 right-3.5 bg-[#FAF8F2]/95 text-[#064E3B] px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-xs flex items-center gap-1"
-          >
-            <Sparkles className="w-3 h-3 text-amber-600" />
-            <span>{t('welcome_dish_rice_beans')}</span>
-          </motion.div>
-        </div>
-
-        {/* Headline & Tagline */}
-        <div className="space-y-2.5 text-center">
-          <p className="text-xs font-semibold text-emerald-800 tracking-tight">
             {t('welcome_badge')}
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#064E3B] leading-snug">
+          </motion.p>
+
+          {/* Editorial Headline */}
+          <motion.h1
+            {...headlineMotion}
+            className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[#FAF8F3] leading-[1.15]"
+            style={{ textWrap: 'balance' } as React.CSSProperties}
+          >
             {t('welcome_title')}
-          </h1>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          </motion.h1>
+
+          {/* Concise Bilingual Description */}
+          <motion.p
+            {...headlineMotion}
+            className="text-sm text-[#D5E2DA] leading-relaxed"
+          >
             {t('welcome_subtitle')}
-          </p>
+          </motion.p>
         </div>
 
         {step === 'INTRO' ? (
-          /* Value Highlights Card */
-          <div className="bg-white rounded-2xl p-4 border border-emerald-100/90 shadow-2xs space-y-2.5 text-xs text-slate-700">
-            <div className="flex items-center gap-2.5">
-              <Camera className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>{t('welcome_feature_1')}</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>{t('welcome_feature_2')}</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>{t('welcome_feature_3')}</span>
-            </div>
-          </div>
-        ) : (
-          /* Step 2 after clicking Start: Sign in with Google or Continue as Guest -> Optional Profile Setup */
-          <div
-            data-testid="welcome-auth-choice-panel"
-            className="bg-white rounded-3xl p-5 border border-emerald-200/80 shadow-xs space-y-3"
-          >
-            <p className="text-xs font-bold text-[#064E3B] text-center">
-              {t('welcome_choose_how_to_begin')}
+          <motion.div {...ctaMotion} className="space-y-3.5 pt-1">
+            {/* Quiet Unboxed Editorial Capabilities Line (Zero-Pill Discipline) */}
+            <p className="text-xs text-[#A3B8AC] leading-normal">
+              {lang === 'fr'
+                ? 'Suivi photo & manuel · Portions confirmées · Stockage local ou synchronisation cloud'
+                : 'Photo & manual logging · User-confirmed portions · Private local or cloud sync'}
             </p>
+
+            {/* Primary Start CTA */}
+            <button
+              type="button"
+              data-testid="welcome-start-btn"
+              onClick={handleStartClick}
+              className="w-full min-h-[52px] py-3.5 px-6 rounded-2xl bg-[#FAF8F3] hover:bg-[#EFECE4] active:scale-[0.99] text-[#052E1C] font-bold text-base transition-all duration-150 flex items-center justify-center gap-2 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-[#061811]"
+            >
+              <span>{t('welcome_start_btn')}</span>
+              <ArrowRight className="w-5 h-5 text-[#059669]" />
+            </button>
+
+            {isReplay && (
+              <button
+                type="button"
+                data-testid="welcome-return-btn"
+                onClick={handleQuickDismiss}
+                className="w-full min-h-[44px] py-2 text-xs font-semibold text-[#D5E2DA] hover:text-white transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F3] rounded-xl"
+              >
+                {t('welcome_back_to_app')}
+              </button>
+            )}
+          </motion.div>
+        ) : (
+          /* Step 2: Sign in with Google or Continue as Guest -> Optional Profile Setup */
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: settleEase }}
+            data-testid="welcome-auth-choice-panel"
+            className="bg-[#FAF8F3] text-slate-900 rounded-3xl p-4 sm:p-5 border border-[#E5E0D5] shadow-xl space-y-2.5 max-h-[68vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#064E3B]">
+                {t('welcome_choose_how_to_begin')}
+              </p>
+              <button
+                type="button"
+                onClick={() => setStep('INTRO')}
+                aria-label={t('btn_back')}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064E3B]"
+              >
+                {t('btn_back')}
+              </button>
+            </div>
+
+            <div
+              data-testid="welcome-auth-choice-explanation"
+              className="rounded-2xl bg-[#F2EDE2]/90 border border-[#E2DDD0] p-3 space-y-1.5 text-[11.5px] sm:text-xs text-slate-700 leading-snug"
+            >
+              <p data-testid="welcome-explain-signin">{t('welcome_auth_explain_signin')}</p>
+              <p data-testid="welcome-explain-guest">{t('welcome_auth_explain_guest')}</p>
+              <p data-testid="welcome-explain-profile">{t('welcome_auth_explain_profile')}</p>
+            </div>
 
             <button
               type="button"
               data-testid="welcome-google-signin-btn"
               disabled={isSigningIn}
               onClick={handleGoogleSignIn}
-              className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-900 font-semibold text-sm border border-slate-200 transition-colors flex items-center justify-center gap-2 shadow-2xs"
+              className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-900 font-semibold text-sm border border-slate-200/90 transition-colors flex items-center justify-center gap-2 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064E3B]"
             >
-              <LogIn className="w-4 h-4 text-emerald-700" />
+              <LogIn className="w-4 h-4 text-[#059669]" />
               <span>{t('sign_in_google')}</span>
             </button>
 
@@ -274,9 +363,9 @@ export default function WelcomeScreen({
               type="button"
               data-testid="welcome-continue-guest-btn"
               onClick={handleContinueAsGuest}
-              className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-xs"
+              className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-[#064E3B] hover:bg-[#053D2E] text-[#FAF8F3] font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4 text-[#6EE7B7]" />
               <span>{t('welcome_continue_guest')}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -285,41 +374,13 @@ export default function WelcomeScreen({
               type="button"
               data-testid="welcome-direct-home-btn"
               onClick={handleQuickDismiss}
-              className="w-full min-h-[40px] py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors text-center"
+              className="w-full min-h-[44px] py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064E3B] rounded-xl"
             >
               {isReplay ? t('welcome_back_to_app') : t('welcome_skip_to_app')}
             </button>
-          </div>
+          </motion.div>
         )}
-      </div>
-
-      {/* Bottom Action Area */}
-      <div className="space-y-2.5 shrink-0 pt-2">
-        {step === 'INTRO' && (
-          <>
-            <button
-              type="button"
-              data-testid="welcome-start-btn"
-              onClick={handleStartClick}
-              className="w-full min-h-[48px] py-3.5 px-6 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-base transition-colors flex items-center justify-center gap-2 shadow-sm"
-            >
-              <span>{t('welcome_start_btn')}</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-
-            {isReplay && (
-              <button
-                type="button"
-                data-testid="welcome-return-btn"
-                onClick={handleQuickDismiss}
-                className="w-full min-h-[42px] py-2 text-xs font-semibold text-emerald-900 hover:text-emerald-950 transition-colors text-center"
-              >
-                {t('welcome_back_to_app')}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      </main>
     </div>
   );
 }

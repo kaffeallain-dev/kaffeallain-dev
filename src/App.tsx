@@ -12,17 +12,29 @@ import { ScanningScreen } from './components/ScanningScreen';
 import { ResultsScreen } from './components/ResultsScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import WelcomeScreen from './components/WelcomeScreen';
+import { MboaArenaView } from './components/MboaArenaView';
+import { WeeklyRecapDemoView } from './components/WeeklyRecapDemoView';
+import { isRecapDemoEnabled } from './features/recapDemo/fictionalRecapDemoFixtures';
 import { FoodRecognitionPipeline } from './features/vision/domain/pipeline/FoodRecognitionPipeline';
 import { ProcessedImageResult } from './features/vision/presentation/acquisition/CameraEngine';
 import { FoodRecognitionResult } from './features/vision/domain/pipeline/FoodRecognitionPipelineTypes';
 import { MealCategory, FoodItemTemplate, ConsumptionRecord } from './types';
-import { Home, PieChart, Camera, User, Utensils, AlertCircle, CloudUpload } from 'lucide-react';
+import { Home, PieChart, Camera, User, Utensils, AlertCircle, CloudUpload, CheckCircle2, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { isScanItemReadyForLogging, getScanItemNutrition } from './features/vision/domain/pipeline/scanPortionHelpers';
 import { useI18n } from './lib/i18n';
+import { useTheme } from './lib/theme';
+import { useNetworkProfile } from './lib/networkProfile';
+import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion';
+import {
+  PendingScanItem,
+  loadPendingScans,
+  enqueuePendingScan,
+  removePendingScan
+} from './features/vision/data/pendingScanQueue';
 
 type Tab = 'Home' | 'Meals' | 'Analytics' | 'Settings';
-type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY';
+type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA';
 
 function MainApp() {
   const { 
@@ -40,6 +52,9 @@ function MainApp() {
     retrySync
   } = useData();
   const { t } = useI18n();
+  const { theme, isDark } = useTheme();
+  const network = useNetworkProfile();
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const [currentTab, setCurrentTab] = useState<Tab>('Home');
   const [viewState, setViewState] = useState<ViewState>('DASHBOARD');
@@ -51,8 +66,20 @@ function MainApp() {
   const [capturedImage, setCapturedImage] = useState<ProcessedImageResult | null>(null);
   const [recognitionResult, setRecognitionResult] = useState<FoodRecognitionResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [scanRetryStatus, setScanRetryStatus] = useState<{ attempt: number; maxAttempts: number } | null>(null);
+  const [activePendingScanId, setActivePendingScanId] = useState<string | null>(null);
+  const [pendingScans, setPendingScans] = useState<PendingScanItem[]>([]);
+  const [mealLoggedToast, setMealLoggedToast] = useState(false);
 
   const isDeliberateReopenRef = useRef(false);
+  const scanAbortControllerRef = useRef<AbortController | null>(null);
+
+  const activeOwnerId = settings.id || 'guest';
+
+  // Sync owner-scoped pending meal photos on account switch (strict guest/account isolation)
+  useEffect(() => {
+    setPendingScans(loadPendingScans(activeOwnerId));
+  }, [activeOwnerId]);
 
   // Reliable welcome & onboarding check: first-visit welcome, returning-user bypass, and explicit replay
   useEffect(() => {
@@ -131,11 +158,45 @@ function MainApp() {
 
   const handleStartScan = () => {
     setScanError(null);
+    setScanRetryStatus(null);
+    setActivePendingScanId(null);
     setViewState('CAMERA');
   };
 
-  const handleImageCaptured = async (image: ProcessedImageResult) => {
+  const handleQueueOfflinePhoto = (image: ProcessedImageResult) => {
+    enqueuePendingScan(activeOwnerId, image);
+    setPendingScans(loadPendingScans(activeOwnerId));
+  };
+
+  const handleRemovePendingScan = (id: string) => {
+    const nextQueue = removePendingScan(activeOwnerId, id);
+    setPendingScans(nextQueue);
+  };
+
+  const handleCancelScanAndQueue = () => {
+    if (scanAbortControllerRef.current) {
+      scanAbortControllerRef.current.abort();
+      scanAbortControllerRef.current = null;
+    }
+    setScanRetryStatus(null);
+    if (capturedImage && !activePendingScanId) {
+      handleQueueOfflinePhoto(capturedImage);
+    }
+    setActivePendingScanId(null);
+    setViewState('DASHBOARD');
+  };
+
+  const handleImageCaptured = async (image: ProcessedImageResult, pendingId?: string) => {
+    if (scanAbortControllerRef.current) {
+      scanAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    scanAbortControllerRef.current = controller;
+
     setCapturedImage(image);
+    setActivePendingScanId(pendingId || null);
+    setScanRetryStatus(null);
+    setScanError(null);
     setViewState('SCANNING');
     
     try {
@@ -214,16 +275,41 @@ function MainApp() {
       const result = await FoodRecognitionPipeline.process(image, {
         userProfile,
         foodIndex,
-        fetchFoodKnowledgeById
+        fetchFoodKnowledgeById,
+        timeoutMs: network.captureProfile.timeoutMs,
+        maxRetries: network.captureProfile.maxRetries,
+        retryDelayMs: network.captureProfile.retryDelayMs,
+        signal: controller.signal,
+        onRetry: (attempt, maxAttempts) => {
+          setScanRetryStatus({ attempt, maxAttempts });
+        }
       });
 
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      if (pendingId) {
+        setPendingScans(removePendingScan(activeOwnerId, pendingId));
+      }
+
+      setScanRetryStatus(null);
+      setActivePendingScanId(null);
       setScanError(null);
       setRecognitionResult(result);
       setViewState('RESULTS');
     } catch (error: any) {
-      console.error("Pipeline failed", error);
+      if (controller.signal.aborted) {
+        return;
+      }
+      console.warn("Pipeline failed", error);
+      setScanRetryStatus(null);
       setScanError(error?.message || t('recognition_error_desc'));
       setViewState('CAMERA');
+    } finally {
+      if (scanAbortControllerRef.current === controller) {
+        scanAbortControllerRef.current = null;
+      }
     }
   };
 
@@ -277,13 +363,28 @@ function MainApp() {
     setViewState('DASHBOARD');
     setCapturedImage(null);
     setRecognitionResult(null);
+    setMealLoggedToast(true);
+    setTimeout(() => setMealLoggedToast(false), 2400);
   };
 
   return (
-    <div className="flex justify-center items-center h-screen bg-gray-100 sm:p-4">
-      <div className="w-full h-full sm:w-[400px] sm:h-[800px] bg-white sm:rounded-[40px] sm:shadow-2xl overflow-hidden relative flex flex-col sm:border-[8px] sm:border-gray-900">
-        
-        <div className="flex-1 overflow-hidden relative bg-gray-50 flex flex-col">
+    <div
+      data-testid="app-shell"
+      data-theme={theme}
+      className={`flex justify-center items-center h-screen sm:p-4 transition-colors duration-200 ${
+        isDark ? 'dark bg-[#040B08] text-emerald-50' : 'bg-gray-100 text-gray-900'
+      }`}
+    >
+      <div
+        className={`w-full h-full sm:w-[400px] sm:h-[800px] sm:rounded-[40px] sm:shadow-2xl overflow-hidden relative flex flex-col sm:border-[8px] transition-colors duration-200 ${
+          isDark ? 'bg-[#0D1F18] sm:border-emerald-950' : 'bg-white sm:border-gray-900'
+        }`}
+      >
+        <div
+          className={`flex-1 overflow-hidden relative flex flex-col transition-colors duration-200 ${
+            isDark ? 'bg-[#07130F]' : 'bg-gray-50'
+          }`}
+        >
           {/* Explicit Consent Local Data Import Banner */}
           {showImportPrompt && viewState === 'DASHBOARD' && (
             <div className="bg-emerald-900 text-white p-3 mx-3 mt-2 rounded-2xl shadow-lg border border-emerald-700/50 flex flex-col gap-2 relative z-30 animate-in fade-in slide-in-from-top-2">
@@ -402,85 +503,182 @@ function MainApp() {
               )}
 
               {viewState === 'DASHBOARD' && (
-                <motion.div key="dashboard" className="absolute inset-0 flex flex-col" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+                <motion.div
+                  key="dashboard"
+                  className="absolute inset-0 flex flex-col"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                >
                   <div className="flex-1 overflow-y-auto pb-safe">
-                    {currentTab === 'Home' && (
-                      <DashboardView 
-                        onLogFood={(meal, food, record) => {
-                          const validFood = (food && typeof food === 'object' && 'name' in food && typeof food.name === 'string' && food.name.trim().length > 0) ? food : null;
-                          const validRecord = (record && typeof record === 'object' && 'name' in record && typeof record.name === 'string' && record.name.trim().length > 0) ? record : null;
-                          setLogMealContext({ meal, food: validFood, record: validRecord });
-                          setCurrentTab('Meals');
-                        }} 
-                        onOpenSettings={() => setCurrentTab('Settings')}
-                        onOpenOnboarding={handleOpenOnboarding}
-                        onStartScan={handleStartScan}
-                      />
-                    )}
-                    {currentTab === 'Meals' && (
-                      <LogFoodView 
-                        initialMeal={logMealContext.meal} 
-                        initialFood={logMealContext.food} 
-                        initialRecord={logMealContext.record} 
-                        onBack={() => setCurrentTab('Home')} 
-                      />
-                    )}
-                    {currentTab === 'Analytics' && (
-                      <AnalyticsView 
-                        onLogFood={(food) => {
-                          const validFood = (food && typeof food === 'object' && 'name' in food && typeof food.name === 'string' && food.name.trim().length > 0) ? food : null;
-                          setLogMealContext({ meal: 'Snacks', food: validFood, record: null });
-                          setCurrentTab('Meals');
-                        }} 
-                      />
-                    )}
-                    {currentTab === 'Settings' && (
-                      <SettingsView 
-                        onOpenOnboarding={handleOpenOnboarding} 
-                        onOpenWelcome={handleOpenWelcome}
-                      />
-                    )}
+                    <AnimatePresence mode="wait">
+                      {currentTab === 'Home' && (
+                        <motion.div
+                          key="tab-home"
+                          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <DashboardView 
+                            onLogFood={(meal, food, record) => {
+                              const validFood = (food && typeof food === 'object' && 'name' in food && typeof food.name === 'string' && food.name.trim().length > 0) ? food : null;
+                              const validRecord = (record && typeof record === 'object' && 'name' in record && typeof record.name === 'string' && record.name.trim().length > 0) ? record : null;
+                              setLogMealContext({ meal, food: validFood, record: validRecord });
+                              setCurrentTab('Meals');
+                            }} 
+                            onOpenSettings={() => setCurrentTab('Settings')}
+                            onOpenOnboarding={handleOpenOnboarding}
+                            onStartScan={handleStartScan}
+                            onOpenArena={() => setViewState('ARENA')}
+                            pendingScans={pendingScans}
+                            isOnline={network.isOnline}
+                            onAnalyzePendingScan={(item) => handleImageCaptured(item.image, item.id)}
+                            onRemovePendingScan={handleRemovePendingScan}
+                          />
+                        </motion.div>
+                      )}
+                      {currentTab === 'Meals' && (
+                        <motion.div
+                          key="tab-meals"
+                          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <LogFoodView 
+                            initialMeal={logMealContext.meal} 
+                            initialFood={logMealContext.food} 
+                            initialRecord={logMealContext.record} 
+                            onBack={() => setCurrentTab('Home')} 
+                          />
+                        </motion.div>
+                      )}
+                      {currentTab === 'Analytics' && (
+                        <motion.div
+                          key="tab-analytics"
+                          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <AnalyticsView 
+                            onLogFood={(food) => {
+                              const validFood = (food && typeof food === 'object' && 'name' in food && typeof food.name === 'string' && food.name.trim().length > 0) ? food : null;
+                              setLogMealContext({ meal: 'Snacks', food: validFood, record: null });
+                              setCurrentTab('Meals');
+                            }} 
+                          />
+                        </motion.div>
+                      )}
+                      {currentTab === 'Settings' && (
+                        <motion.div
+                          key="tab-settings"
+                          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        >
+                          <SettingsView 
+                            onOpenOnboarding={handleOpenOnboarding} 
+                            onOpenWelcome={handleOpenWelcome}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
+
+                  {/* Meal Logged Confirmation Toast */}
+                  <AnimatePresence>
+                    {mealLoggedToast && (
+                      <motion.div
+                        role="status"
+                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute bottom-28 left-1/2 -translate-x-1/2 z-30 bg-emerald-900 text-white px-4 py-2.5 rounded-2xl shadow-lg border border-emerald-700/60 flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                        <span className="text-xs font-semibold">{t('meal_logged_toast')}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {/* Bottom Navigation */}
                   <div className="bg-white border-t border-gray-100 h-20 flex justify-around items-center px-4 sm:px-6 pb-2 relative z-10 shrink-0">
                     <button 
+                      type="button"
                       onClick={() => setCurrentTab('Home')} 
-                      className={`p-2 flex flex-col items-center min-w-0 ${currentTab === 'Home' ? 'text-emerald-600' : 'text-gray-400'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${currentTab === 'Home' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                       <Home size={22} />
                       <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_home')}</span>
+                      {currentTab === 'Home' && (
+                        <motion.span
+                          layoutId={prefersReducedMotion ? undefined : 'activeNavBar'}
+                          className="absolute bottom-0.5 w-5 h-0.5 rounded-full bg-emerald-600"
+                          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                        />
+                      )}
                     </button>
                     <button 
+                      type="button"
                       onClick={() => { setLogMealContext({ meal: 'Snacks', food: null, record: null }); setCurrentTab('Meals'); }} 
-                      className={`p-2 flex flex-col items-center mr-6 sm:mr-8 min-w-0 ${currentTab === 'Meals' ? 'text-emerald-600' : 'text-gray-400 hover:text-emerald-600'} transition-colors`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center mr-6 sm:mr-8 min-w-0 active:scale-95 transition-all ${currentTab === 'Meals' ? 'text-emerald-600' : 'text-gray-400 hover:text-emerald-600'}`}
                     >
                       <Utensils size={22} />
-                      <span className="text-[10px] mt-1 truncate max-w-[64px]">{t('nav_meals')}</span>
+                      <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_meals')}</span>
+                      {currentTab === 'Meals' && (
+                        <motion.span
+                          layoutId={prefersReducedMotion ? undefined : 'activeNavBar'}
+                          className="absolute bottom-0.5 w-5 h-0.5 rounded-full bg-emerald-600"
+                          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                        />
+                      )}
                     </button>
                     <button 
+                      type="button"
                       onClick={() => setCurrentTab('Analytics')} 
-                      className={`p-2 flex flex-col items-center ml-6 sm:ml-8 min-w-0 ${currentTab === 'Analytics' ? 'text-emerald-600' : 'text-gray-400'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center ml-6 sm:ml-8 min-w-0 active:scale-95 transition-all ${currentTab === 'Analytics' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                       <PieChart size={22} />
-                      <span className="text-[10px] mt-1 truncate max-w-[64px]">{t('nav_insights')}</span>
+                      <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_insights')}</span>
+                      {currentTab === 'Analytics' && (
+                        <motion.span
+                          layoutId={prefersReducedMotion ? undefined : 'activeNavBar'}
+                          className="absolute bottom-0.5 w-5 h-0.5 rounded-full bg-emerald-600"
+                          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                        />
+                      )}
                     </button>
                     <button 
+                      type="button"
                       onClick={() => setCurrentTab('Settings')} 
-                      className={`p-2 flex flex-col items-center min-w-0 ${currentTab === 'Settings' ? 'text-emerald-600' : 'text-gray-400'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${currentTab === 'Settings' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                       <User size={22} />
-                      <span className="text-[10px] mt-1 truncate max-w-[64px]">{t('nav_profile')}</span>
+                      <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_profile')}</span>
+                      {currentTab === 'Settings' && (
+                        <motion.span
+                          layoutId={prefersReducedMotion ? undefined : 'activeNavBar'}
+                          className="absolute bottom-0.5 w-5 h-0.5 rounded-full bg-emerald-600"
+                          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                        />
+                      )}
                     </button>
                   </div>
                   
                   {/* Floating Scan Button */}
                   <div className="absolute bottom-[60px] left-1/2 -translate-x-1/2 z-20">
                     <motion.button 
-                      whileTap={{ scale: 0.9 }}
+                      type="button"
+                      whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
+                      transition={{ duration: 0.15 }}
                       onClick={handleStartScan}
                       aria-label={t('scan_photo')}
-                      className="bg-emerald-600 text-white p-4 rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-white"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-white transition-colors"
                     >
                       <Camera size={26} className="fill-emerald-600" />
                     </motion.button>
@@ -489,25 +687,58 @@ function MainApp() {
               )}
 
               {viewState === 'CAMERA' && (
-                <motion.div key="camera" className="absolute inset-0 z-50 bg-black" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}>
+                <motion.div
+                  key="camera"
+                  className="absolute inset-0 z-50 bg-black"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+                >
                   <CameraScreen 
-                    onCapture={handleImageCaptured} 
+                    onCapture={(img) => handleImageCaptured(img)} 
                     onClose={() => setViewState('DASHBOARD')} 
                     onManualEntry={() => {
                       setViewState('DASHBOARD');
                       setLogMealContext({ meal: 'Lunch', food: null, record: null });
                       setCurrentTab('Meals');
                     }}
+                    onQueueOfflinePhoto={handleQueueOfflinePhoto}
+                    onBarcodeDetected={() => {
+                      setViewState('DASHBOARD');
+                      setLogMealContext({ meal: 'Snacks', food: null, record: null });
+                      setCurrentTab('Meals');
+                    }}
+                    pendingCount={pendingScans.length}
                   />
                 </motion.div>
               )}
               {viewState === 'SCANNING' && (
-                <motion.div key="scanning" className="absolute inset-0 z-50 bg-gray-900" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
-                  <ScanningScreen image={capturedImage} />
+                <motion.div
+                  key="scanning"
+                  className="absolute inset-0 z-50 bg-gray-900"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                >
+                  <ScanningScreen
+                    image={capturedImage}
+                    retryStatus={scanRetryStatus}
+                    isCompactNetwork={network.captureProfile.isCompactMode}
+                    onCancelAndSaveForLater={handleCancelScanAndQueue}
+                  />
                 </motion.div>
               )}
               {viewState === 'RESULTS' && recognitionResult && (
-                <motion.div key="results" className="absolute inset-0 z-50 bg-white" initial={{x:'100%'}} animate={{x:0}} exit={{x:'-100%'}}>
+                <motion.div
+                  key="results"
+                  className="absolute inset-0 z-50 bg-white"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { x: '-100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
+                >
                   <ResultsScreen 
                     result={recognitionResult} 
                     onConfirm={handleResultsConfirmed} 
@@ -522,11 +753,40 @@ function MainApp() {
                 </motion.div>
               )}
               {viewState === 'SUMMARY' && recognitionResult && (
-                <motion.div key="summary" className="absolute inset-0 z-50 bg-gray-50" initial={{x:'100%'}} animate={{x:0}} exit={{x:'-100%'}}>
+                <motion.div
+                  key="summary"
+                  className="absolute inset-0 z-50 bg-gray-50"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { x: '-100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
+                >
                   <SummaryScreen 
                     result={recognitionResult} 
                     onSave={handleSaveMeal} 
                     onBack={() => setViewState('RESULTS')} 
+                  />
+                </motion.div>
+              )}
+              {viewState === 'ARENA' && (
+                <motion.div
+                  key="arena"
+                  className="absolute inset-0 z-50 bg-[#0B1F18]"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <MboaArenaView
+                    ownerId={activeOwnerId}
+                    todayMeals={selectedDateConsumptions}
+                    allMeals={allConsumptions}
+                    onClose={() => setViewState('DASHBOARD')}
+                    onLogMealShortcut={() => {
+                      setViewState('DASHBOARD');
+                      setLogMealContext({ meal: 'Lunch', food: null, record: null });
+                      setCurrentTab('Meals');
+                    }}
                   />
                 </motion.div>
               )}
@@ -579,13 +839,31 @@ function MainApp() {
                   </button>
                 </div>
                 {capturedImage && (
-                  <button
-                    type="button"
-                    onClick={() => setScanError(null)}
-                    className="w-full text-xs font-semibold text-gray-500 hover:text-gray-700 py-1 text-center"
-                  >
-                    {t('retry_photo')}
-                  </button>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                    <button
+                      type="button"
+                      data-testid="scan-error-save-later-btn"
+                      onClick={() => {
+                        if (!activePendingScanId) {
+                          handleQueueOfflinePhoto(capturedImage);
+                        }
+                        setScanError(null);
+                        setActivePendingScanId(null);
+                        setViewState('DASHBOARD');
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 py-1.5"
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{t('scan_save_for_later_btn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScanError(null)}
+                      className="text-xs font-semibold text-gray-500 hover:text-gray-700 py-1.5"
+                    >
+                      {t('retry_photo')}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -600,6 +878,23 @@ function MainApp() {
 }
 
 export default function App() {
+  const [showRecapDemo, setShowRecapDemo] = useState<boolean>(() => isRecapDemoEnabled());
+
+  if (showRecapDemo) {
+    return (
+      <WeeklyRecapDemoView
+        onExit={() => {
+          if (typeof window !== 'undefined' && window.history?.replaceState) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('recapDemo');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+          }
+          setShowRecapDemo(false);
+        }}
+      />
+    );
+  }
+
   return (
     <AuthProvider>
       <DataProvider>

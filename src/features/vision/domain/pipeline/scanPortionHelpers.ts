@@ -8,6 +8,200 @@ import {
 } from '../../../../lib/nutritionScaling';
 
 /**
+ * Explicit mapping of composite/combo dishes in the MboaFit catalogue to their
+ * constituent component IDs so composite dishes and their components cannot be counted together.
+ */
+export const COMPOSITE_COMPONENT_MAP: Record<string, string[]> = {
+  cp2: ['st15', 'sp11'], // Rice and Stew -> Rice (White, Boiled), Tomato Stew
+  cp9: ['st15'], // Rice and Beans -> Rice (White, Boiled) (+ beans via token check)
+  cp11: ['sp2', 'st1'], // Eru and Water Fufu -> Eru, Water Fufu
+  cp12: ['sp1', 'td5', 'st10', 'st11'], // Ndole and Plantain -> Ndolé, Ndole with Meat, Plantains
+  td5: ['sp1'], // Ndole with Meat -> Ndolé
+  cp6: ['st10', 'st11'], // Beans and Plantain -> Plantains
+  bf4: ['sf5'], // Puff Puff and Beans -> Puff Puff
+  cp18: ['bf2', 'sf5'], // Pap and Puff Puff -> Pap, Puff Puff
+  cp16: ['bf10', 'bf11'], // Beans and Bread (Haricot-Pain) -> Baguette, Butter Bread
+  bf1: ['bf10', 'bf7', 'bf8', 'pr10'], // Bread and Omelette -> Baguette, Eggs
+  bf5: ['bf10'], // Tea and Bread -> Baguette
+  bf9: ['bf10'], // Hot Chocolate and Bread -> Baguette
+  bf13: ['bf10', 'pr11'], // Sardine and Bread -> Baguette, Canned Sardines
+  cp21: ['fr6', 'bf10'], // Avocado and Bread -> Avocado, Baguette
+  cp1: ['bf7', 'bf8', 'pr10'], // Indomie and Egg -> Eggs
+  cp5: ['sp11'], // Spaghetti and Stew -> Tomato Stew
+  cp8: ['st14', 'bf7', 'bf8', 'pr10'], // Mashed Potatoes and Eggs -> Irish Potatoes, Eggs
+  cp10: ['st4', 'sf9', 'sn2'], // Garri and Groundnut -> Garri, Groundnuts
+  sf4: ['st10', 'st11', 'fr9'], // Roasted Plantain with Plum -> Plantains, African Plum
+  cp17: ['bf7', 'bf8', 'pr10'], // Spaghetti Omelette -> Eggs
+  'comp-gari-eru': ['st4', 'sp2'] // Gari & Eru -> Garri, Eru
+};
+
+export interface CompositeComponentConflict {
+  compositeId: string;
+  compositeName: string;
+  componentId: string;
+  componentName: string;
+}
+
+function normalizeBaseToken(name: string): string {
+  return (name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractCompositeClauses(name: string): string[] {
+  const cleaned = normalizeBaseToken(name);
+  if (!/\b(and|with|et|avec)\b|&/.test(cleaned)) return [];
+  return cleaned
+    .split(/\s*(?:\band\b|\bwith\b|\bet\b|\bavec\b|&)\s*/i)
+    .map(part => part.trim())
+    .filter(part => part.length >= 3);
+}
+
+function isDirectComponentOfComposite(
+  composite: FoodItemTemplate,
+  component: FoodItemTemplate
+): boolean {
+  if (!composite || !component || composite.id === component.id) return false;
+
+  const mappedComponents = COMPOSITE_COMPONENT_MAP[composite.id];
+  if (mappedComponents && mappedComponents.includes(component.id)) {
+    return true;
+  }
+
+  // Dynamic check for any composite / combo dish with explicit "and"/"with"/"&" clauses
+  const clauses = extractCompositeClauses(composite.name);
+  if (clauses.length < 2) return false;
+
+  // Component itself should not be another multi-part combo unless explicitly mapped above
+  if (extractCompositeClauses(component.name).length >= 2) return false;
+
+  const compBase = normalizeBaseToken(component.name);
+  const compAliases = (component.aliases || []).map(normalizeBaseToken);
+  const compTokens = [compBase, ...compAliases].filter(t => t.length >= 3);
+
+  return clauses.some(clause =>
+    compTokens.some(token => {
+      if (token === clause) return true;
+      // Match singular/plural base (e.g., "plantain" vs "plantains", "egg" vs "eggs", "stew" vs "tomato stew")
+      const singularClause = clause.endsWith('s') ? clause.slice(0, -1) : clause;
+      const singularToken = token.endsWith('s') ? token.slice(0, -1) : token;
+      if (singularClause === singularToken && singularClause.length >= 3) return true;
+      if (token.endsWith(` ${clause}`) || token.startsWith(`${clause} `)) return true;
+      return false;
+    })
+  );
+}
+
+/**
+ * Checks whether selecting `candidateId` conflicts with any food ID already in `otherFoodIds`
+ * by combining a composite dish and one of its components (preventing double counting).
+ */
+export function findCompositeComponentConflict(
+  candidateId: string,
+  otherFoodIds: string[],
+  catalog: FoodItemTemplate[]
+): CompositeComponentConflict | null {
+  const candidate = catalog.find(f => f.id === candidateId);
+  if (!candidate) return null;
+
+  for (const otherId of otherFoodIds) {
+    if (!otherId || otherId === candidateId) continue;
+    const other = catalog.find(f => f.id === otherId);
+    if (!other) continue;
+
+    if (isDirectComponentOfComposite(candidate, other)) {
+      return {
+        compositeId: candidate.id,
+        compositeName: candidate.name,
+        componentId: other.id,
+        componentName: other.name
+      };
+    }
+    if (isDirectComponentOfComposite(other, candidate)) {
+      return {
+        compositeId: other.id,
+        compositeName: other.name,
+        componentId: candidate.id,
+        componentName: candidate.name
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Finds all composite-vs-component overlap conflicts across currently matched scan items.
+ */
+export function findCompositeConflictsInItems(
+  items: RecognizedItemDetails[],
+  catalog: FoodItemTemplate[]
+): Array<CompositeComponentConflict & { indexA: number; indexB: number }> {
+  const conflicts: Array<CompositeComponentConflict & { indexA: number; indexB: number }> = [];
+  for (let i = 0; i < items.length; i++) {
+    const idA = items[i]?.nutritionStatus === 'matched' ? items[i]?.foodKnowledge?.id : null;
+    if (!idA) continue;
+    for (let j = i + 1; j < items.length; j++) {
+      const idB = items[j]?.nutritionStatus === 'matched' ? items[j]?.foodKnowledge?.id : null;
+      if (!idB) continue;
+      const conflict = findCompositeComponentConflict(idA, [idB], catalog);
+      if (conflict) {
+        conflicts.push({ ...conflict, indexA: i, indexB: j });
+      }
+    }
+  }
+  return conflicts;
+}
+
+/**
+ * Determines whether a recognized scan item is a strong, unambiguous canonical catalogue match
+ * eligible for immediate preselection in scan review (still requiring explicit portion confirmation
+ * and explicit save, and never inferring grams from a photo).
+ */
+export function isStrongUnambiguousCanonicalMatch(
+  item: RecognizedItemDetails,
+  allItems: RecognizedItemDetails[],
+  catalog: FoodItemTemplate[]
+): { isStrong: boolean; catalogFood: FoodItemTemplate | null } {
+  if (!item || !item.match) return { isStrong: false, catalogFood: null };
+  if (item.match.decision !== 'HIGH_CONFIDENCE') return { isStrong: false, catalogFood: null };
+  if (!item.match.foodKnowledgeId) return { isStrong: false, catalogFood: null };
+
+  const isCanonicalMatchType =
+    item.match.matchType === 'EXACT_NAME' || item.match.matchType === 'EXACT_ALIAS';
+  if (!isCanonicalMatchType) return { isStrong: false, catalogFood: null };
+
+  const visionConfidence = item.detectionConfidence ?? item.match.visionConfidence ?? 0;
+  const matchConfidence = item.match.matchConfidence ?? 0;
+  if (visionConfidence < 0.85 || matchConfidence < 0.8) {
+    return { isStrong: false, catalogFood: null };
+  }
+
+  const catalogFood = catalog.find(f => f.id === item.match.foodKnowledgeId) || null;
+  if (!catalogFood) return { isStrong: false, catalogFood: null };
+
+  // Do NOT auto-preselect if another detected item on the same plate could form a composite/component overlap
+  // (e.g. separate "white rice" + "stewed beans", or "rice and stew" + "white rice").
+  const otherCandidateIds = allItems
+    .filter(other => other !== item)
+    .flatMap(other => [
+      other.match?.foodKnowledgeId,
+      ...(other.match?.fallbackSuggestions || []).map(s => s.foodKnowledgeId)
+    ])
+    .filter((id): id is string => Boolean(id));
+
+  if (findCompositeComponentConflict(catalogFood.id, otherCandidateIds, catalog)) {
+    return { isStrong: false, catalogFood: null };
+  }
+
+  return { isStrong: true, catalogFood };
+}
+
+/**
  * Converts a MboaFit catalogue FoodItemTemplate into the FoodKnowledge shape
  * used by the vision/recommendation pipeline while preserving its documented serving basis.
  */

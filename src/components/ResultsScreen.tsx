@@ -17,7 +17,10 @@ import { PortionEstimationEngine } from '../features/vision/domain/estimation/Po
 import {
   mapCatalogFoodToKnowledge,
   isScanItemReadyForLogging,
-  findRelatedCatalogComponents
+  findRelatedCatalogComponents,
+  isStrongUnambiguousCanonicalMatch,
+  findCompositeComponentConflict,
+  findCompositeConflictsInItems
 } from '../features/vision/domain/pipeline/scanPortionHelpers';
 import { motion } from 'motion/react';
 import { commonFoods as foodDatabase } from '../data/foodDatabase';
@@ -46,40 +49,91 @@ interface ItemUiState {
   splitSelectedIds: string[];
   touchedGrams: boolean;
   touchedRefGrams: boolean;
+  isPreselected: boolean;
+  conflictMessage: string | null;
+  conflictCompositeId: string | null;
+  conflictCompositeName: string | null;
 }
 
-function createInitialUiState(item: RecognizedItemDetails): ItemUiState {
+function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolean = false, prefilledGrams: number | null = null): ItemUiState {
   const existingWeight = item.estimatedPortion.estimatedWeight;
   const existingRef = item.estimatedPortion.referenceServingGrams;
+  const draft =
+    existingWeight !== null && existingWeight > 0
+      ? String(existingWeight)
+      : prefilledGrams !== null && prefilledGrams > 0
+        ? String(prefilledGrams)
+        : '';
   return {
-    gramsDraft: existingWeight !== null && existingWeight > 0 ? String(existingWeight) : '',
+    gramsDraft: draft,
     refGramsDraft: existingRef !== null && existingRef !== undefined && existingRef > 0 ? String(existingRef) : '',
-    selectedPreset: item.estimatedPortion.selectedPreset || 'custom',
+    selectedPreset: item.estimatedPortion.selectedPreset || (prefilledGrams ? 'regular' : 'custom'),
     pickerMode: 'none',
     pickerQuery: '',
     splitSelectedIds: [],
     touchedGrams: false,
-    touchedRefGrams: false
+    touchedRefGrams: false,
+    isPreselected,
+    conflictMessage: null,
+    conflictCompositeId: null,
+    conflictCompositeName: null
   };
 }
 
 export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Props) {
   const { t } = useI18n();
 
-  const [items, setItems] = useState<RecognizedItemDetails[]>(() =>
-    result.items.map(item => ({
-      ...item,
-      match: {
-        ...item.match,
-        fallbackSuggestions: [...(item.match.fallbackSuggestions || [])]
-      },
-      estimatedPortion: { ...item.estimatedPortion }
-    }))
-  );
+  const initialReview = useMemo(() => {
+    const nextItems: RecognizedItemDetails[] = [];
+    const nextUiStates: ItemUiState[] = [];
 
-  const [uiStates, setUiStates] = useState<ItemUiState[]>(() =>
-    result.items.map(createInitialUiState)
-  );
+    for (const rawItem of result.items) {
+      const cloned: RecognizedItemDetails = {
+        ...rawItem,
+        match: {
+          ...rawItem.match,
+          fallbackSuggestions: [...(rawItem.match.fallbackSuggestions || [])]
+        },
+        estimatedPortion: { ...rawItem.estimatedPortion }
+      };
+
+      const strongCheck = isStrongUnambiguousCanonicalMatch(rawItem, result.items, foodDatabase);
+      if (strongCheck.isStrong && strongCheck.catalogFood) {
+        const catalogFood = strongCheck.catalogFood;
+        const documentedGrams = parseServingGrams(catalogFood.servingSizeText);
+        // Preselect ONLY strong unambiguous canonical catalogue match and show portion selector immediately
+        // with editable catalogue serving estimate where documented. NEVER infer grams from photo.
+        cloned.foodKnowledge = mapCatalogFoodToKnowledge(catalogFood);
+        cloned.nutritionStatus = 'matched';
+        cloned.match = {
+          ...cloned.match,
+          foodKnowledgeId: catalogFood.id,
+          matchedName: catalogFood.name
+        };
+        cloned.estimatedPortion = {
+          estimatedWeight: null,
+          confidence: 0,
+          portionConfidenceLevel: 'unmeasured',
+          baseServingGrams: documentedGrams,
+          referenceServingGrams: null,
+          isConfirmed: false,
+          selectedPreset: documentedGrams ? 'regular' : 'custom',
+          portionDescription: t('scan_portion_unmeasured'),
+          errorMargin: null
+        };
+        nextItems.push(cloned);
+        nextUiStates.push(createInitialUiState(cloned, true, documentedGrams));
+      } else {
+        nextItems.push(cloned);
+        nextUiStates.push(createInitialUiState(cloned, false, null));
+      }
+    }
+
+    return { nextItems, nextUiStates };
+  }, [result.items]);
+
+  const [items, setItems] = useState<RecognizedItemDetails[]>(() => initialReview.nextItems);
+  const [uiStates, setUiStates] = useState<ItemUiState[]>(() => initialReview.nextUiStates);
 
   const updateUiState = (index: number, patch: Partial<ItemUiState>) => {
     setUiStates(prev => {
@@ -92,6 +146,23 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
   const handleCandidateSelection = (index: number, foodKnowledgeId: string) => {
     const knowledge = foodDatabase.find(f => f.id === foodKnowledgeId);
     if (!knowledge) return;
+
+    // Prevent counting a composite dish and any of its components together across review items
+    const otherMatchedIds = items
+      .filter((it, i) => i !== index && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
+      .map(it => it.foodKnowledge!.id);
+    const conflict = findCompositeComponentConflict(foodKnowledgeId, otherMatchedIds, foodDatabase);
+    if (conflict) {
+      updateUiState(index, {
+        conflictMessage: t('scan_composite_conflict_error', {
+          composite: conflict.compositeName,
+          component: conflict.componentName
+        }),
+        conflictCompositeId: conflict.compositeId,
+        conflictCompositeName: conflict.compositeName
+      });
+      return;
+    }
 
     const mappedKnowledge = mapCatalogFoodToKnowledge(knowledge);
     const documentedGrams = parseServingGrams(knowledge.servingSizeText);
@@ -134,8 +205,88 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
       pickerQuery: '',
       splitSelectedIds: [],
       touchedGrams: false,
-      touchedRefGrams: false
+      touchedRefGrams: false,
+      isPreselected: false,
+      conflictMessage: null,
+      conflictCompositeId: null,
+      conflictCompositeName: null
     });
+  };
+
+  const handleUseCompositeOnly = (index: number, compositeId: string) => {
+    const compositeFood = foodDatabase.find(f => f.id === compositeId);
+    if (!compositeFood) return;
+
+    const mappedKnowledge = mapCatalogFoodToKnowledge(compositeFood);
+    const documentedGrams = parseServingGrams(compositeFood.servingSizeText);
+
+    // Keep items that do NOT conflict with the chosen composite dish, replacing `index` with the composite dish
+    const survivingIndices: number[] = [];
+    items.forEach((it, i) => {
+      if (i === index) {
+        survivingIndices.push(i);
+        return;
+      }
+      const matchedId = it.nutritionStatus === 'matched' ? it.foodKnowledge?.id : it.match.foodKnowledgeId;
+      if (matchedId && findCompositeComponentConflict(compositeId, [matchedId], foodDatabase)) {
+        return; // Drop overlapping component card to prevent double counting
+      }
+      survivingIndices.push(i);
+    });
+
+    const nextItems: RecognizedItemDetails[] = survivingIndices.map(i => {
+      if (i !== index) return items[i];
+      const current = items[i];
+      return {
+        ...current,
+        foodKnowledge: mappedKnowledge,
+        nutritionStatus: 'matched',
+        estimatedPortion: {
+          estimatedWeight: null,
+          confidence: 0,
+          portionConfidenceLevel: 'unmeasured',
+          baseServingGrams: documentedGrams,
+          referenceServingGrams: null,
+          isConfirmed: false,
+          selectedPreset: documentedGrams ? 'regular' : 'custom',
+          portionDescription: t('scan_portion_unmeasured'),
+          errorMargin: null
+        },
+        match: {
+          ...current.match,
+          foodKnowledgeId: compositeFood.id,
+          matchedName: compositeFood.name
+        }
+      };
+    });
+
+    const nextUiStates: ItemUiState[] = survivingIndices.map(i => {
+      if (i !== index) {
+        return {
+          ...uiStates[i],
+          conflictMessage: null,
+          conflictCompositeId: null,
+          conflictCompositeName: null
+        };
+      }
+      return {
+        gramsDraft: documentedGrams ? String(documentedGrams) : '',
+        refGramsDraft: '',
+        selectedPreset: documentedGrams ? 'regular' : 'custom',
+        pickerMode: 'none',
+        pickerQuery: '',
+        splitSelectedIds: [],
+        touchedGrams: false,
+        touchedRefGrams: false,
+        isPreselected: false,
+        conflictMessage: null,
+        conflictCompositeId: null,
+        conflictCompositeName: null
+      };
+    });
+
+    setItems(nextItems);
+    setUiStates(nextUiStates);
   };
 
   const handleUnconfirmFood = (index: number) => {
@@ -155,7 +306,11 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
       selectedPreset: 'custom',
       pickerMode: 'none',
       touchedGrams: false,
-      touchedRefGrams: false
+      touchedRefGrams: false,
+      isPreselected: false,
+      conflictMessage: null,
+      conflictCompositeId: null,
+      conflictCompositeName: null
     });
   };
 
@@ -280,10 +435,43 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
     const ui = uiStates[index];
     if (!ui) return;
     const exists = ui.splitSelectedIds.includes(foodId);
-    const nextIds = exists
-      ? ui.splitSelectedIds.filter(id => id !== foodId)
-      : [...ui.splitSelectedIds, foodId];
-    updateUiState(index, { splitSelectedIds: nextIds });
+    if (exists) {
+      updateUiState(index, {
+        splitSelectedIds: ui.splitSelectedIds.filter(id => id !== foodId),
+        conflictMessage: null,
+        conflictCompositeId: null,
+        conflictCompositeName: null
+      });
+      return;
+    }
+
+    // Prevent selecting a composite dish together with any of its components
+    const otherMatchedIds = items
+      .filter((it, i) => i !== index && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
+      .map(it => it.foodKnowledge!.id);
+    const conflict = findCompositeComponentConflict(
+      foodId,
+      [...ui.splitSelectedIds, ...otherMatchedIds],
+      foodDatabase
+    );
+    if (conflict) {
+      updateUiState(index, {
+        conflictMessage: t('scan_composite_conflict_error', {
+          composite: conflict.compositeName,
+          component: conflict.componentName
+        }),
+        conflictCompositeId: conflict.compositeId,
+        conflictCompositeName: conflict.compositeName
+      });
+      return;
+    }
+
+    updateUiState(index, {
+      splitSelectedIds: [...ui.splitSelectedIds, foodId],
+      conflictMessage: null,
+      conflictCompositeId: null,
+      conflictCompositeName: null
+    });
   };
 
   const handleReplaceWithComponents = (index: number) => {
@@ -343,7 +531,11 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
         pickerQuery: '',
         splitSelectedIds: [],
         touchedGrams: false,
-        touchedRefGrams: false
+        touchedRefGrams: false,
+        isPreselected: false,
+        conflictMessage: null,
+        conflictCompositeId: null,
+        conflictCompositeName: null
       };
     });
 
@@ -360,7 +552,13 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
     ]);
   };
 
+  const compositeConflicts = useMemo(
+    () => findCompositeConflictsInItems(items, foodDatabase),
+    [items]
+  );
+
   const handleConfirm = () => {
+    if (compositeConflicts.length > 0) return;
     const confirmedOnly = items.filter(isScanItemReadyForLogging);
     if (confirmedOnly.length === 0) return;
     onConfirm({ ...result, items });
@@ -370,7 +568,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
   const hasNoItems = items.length === 0;
   const readyCount = items.filter(isScanItemReadyForLogging).length;
   const unconfirmedCount = items.length - readyCount;
-  const canProceed = readyCount > 0;
+  const canProceed = readyCount > 0 && compositeConflicts.length === 0;
 
   const formatIdentityConfidence = (conf?: number) => {
     if (conf === undefined || !Number.isFinite(conf)) return t('scan_conf_unknown');
@@ -536,8 +734,13 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                     ) : (
                       <>
                         <CheckCircle size={14} className="text-emerald-600 shrink-0" />
-                        <span className="text-xs font-semibold text-emerald-700">
-                          {t('scan_food_confirmed', { name: item.foodKnowledge?.name || '' })}
+                        <span
+                          data-testid={`scan-matched-label-${idx}`}
+                          className="text-xs font-semibold text-emerald-700"
+                        >
+                          {ui.isPreselected
+                            ? t('scan_preselected_match', { name: item.foodKnowledge?.name || '' })
+                            : t('scan_food_confirmed', { name: item.foodKnowledge?.name || '' })}
                         </span>
                         <button
                           type="button"
@@ -563,9 +766,35 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                 )}
               </div>
 
-              {/* STEP 1: Confirm Food Identity (when not yet matched) */}
+              {/* Composite vs Component Conflict Alert */}
+              {ui.conflictMessage && (
+                <div
+                  data-testid={`scan-composite-conflict-${idx}`}
+                  role="alert"
+                  className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 space-y-2"
+                >
+                  <p className="text-xs text-amber-900 font-medium leading-snug">
+                    {ui.conflictMessage}
+                  </p>
+                  {ui.conflictCompositeId && ui.conflictCompositeName && ui.pickerMode !== 'split' && (
+                    <button
+                      type="button"
+                      data-testid={`scan-use-composite-only-${idx}`}
+                      onClick={() => handleUseCompositeOnly(idx, ui.conflictCompositeId!)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                    >
+                      {t('scan_switch_to_composite_only', { composite: ui.conflictCompositeName })}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* STEP 1: Compact Chooser for Ambiguous / Unknown / Overlapping Items */}
               {!isFoodMatched && (
-                <div className="pt-2.5 border-t border-gray-100 space-y-2.5">
+                <div
+                  data-testid={`scan-compact-chooser-${idx}`}
+                  className="pt-2.5 border-t border-gray-100 space-y-2.5"
+                >
                   {hasAnySuggestions ? (
                     <>
                       <p className="text-xs text-amber-700 font-medium">
@@ -580,7 +809,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                           <button
                             type="button"
                             onClick={() => handleCandidateSelection(idx, primarySuggestion.foodKnowledgeId)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-full text-xs font-semibold text-white transition-colors inline-flex items-center gap-1"
+                            className="min-h-[36px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-xl text-xs font-semibold text-white transition-colors inline-flex items-center gap-1"
                           >
                             <Check size={13} />
                             {t('scan_confirm_food_btn', { name: primarySuggestion.name })}
@@ -591,7 +820,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                             type="button"
                             key={suggestion.foodKnowledgeId}
                             onClick={() => handleCandidateSelection(idx, suggestion.foodKnowledgeId)}
-                            className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-full text-xs font-semibold text-gray-700 transition-colors"
+                            className="min-h-[36px] px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-semibold text-gray-700 transition-colors"
                           >
                             {suggestion.name}
                           </button>
@@ -599,9 +828,25 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-amber-700 font-medium leading-relaxed">
-                      {t('scan_unknown_mixed_notice')}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-xs text-amber-700 font-medium leading-relaxed">
+                        {t('scan_unknown_mixed_notice')}
+                      </p>
+                      {relatedComponents.matches.length > 0 && ui.pickerMode === 'none' && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {relatedComponents.matches.slice(0, 4).map(food => (
+                            <button
+                              type="button"
+                              key={food.id}
+                              onClick={() => handleCandidateSelection(idx, food.id)}
+                              className="min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold border border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100 transition-colors"
+                            >
+                              {food.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* Explicit actions for unknown / mixed dishes: Choose match OR Split into components */}
@@ -967,7 +1212,12 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
 
       {/* Footer Actions */}
       <div className="p-5 pb-10 bg-white border-t border-gray-100 flex flex-col space-y-3 shrink-0">
-        {!canProceed && !hasNoItems && !hasLowQuality && (
+        {compositeConflicts.length > 0 && (
+          <p data-testid="scan-footer-composite-conflict" className="text-center text-amber-700 text-xs font-semibold" role="alert">
+            {t('scan_composite_conflict_footer')}
+          </p>
+        )}
+        {compositeConflicts.length === 0 && !canProceed && !hasNoItems && !hasLowQuality && (
           <p className="text-center text-amber-700 text-xs font-medium">
             {t('scan_confirm_both_prompt')}
           </p>

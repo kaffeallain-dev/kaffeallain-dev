@@ -91,8 +91,9 @@ export class FoodDetectionEngine {
   }
 
   /**
-   * Runs cloud-based vision AI via the server proxy (/api/detect-food).
-   * Throws FoodDetectionServiceError on any network failure, non-2xx HTTP status, or invalid payload.
+   * Runs cloud-based vision AI via the server proxy (/api/detect-food) with timeout
+   * and bounded automatic retries for transient weak-network/5xx/429 failures.
+   * Throws FoodDetectionServiceError on any persistent network failure, non-2xx HTTP status, or invalid payload.
    */
   private static async runCloudInference(request: FoodDetectionRequest): Promise<DetectedFood[]> {
     if (!request.base64Data) {
@@ -104,114 +105,240 @@ export class FoodDetectionEngine {
       );
     }
 
-    let response: Response;
-    try {
-      response = await fetch("/api/detect-food", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          imageBase64: request.base64Data,
-          mimeType: request.mimeType || "image/jpeg"
-        })
-      });
-    } catch (error) {
-      console.error("[FoodDetectionEngine] Cloud inference network error:", error);
-      throw new FoodDetectionServiceError(
-        "Could not connect to the food recognition service. Please check your connection and retry, or log your meal manually.",
+    const timeoutMs =
+      typeof request.timeoutMs === 'number' && request.timeoutMs > 0 ? request.timeoutMs : 45000;
+    const maxRetries =
+      typeof request.maxRetries === 'number' && request.maxRetries >= 0 ? Math.min(3, request.maxRetries) : 1;
+    const baseRetryDelayMs =
+      typeof request.retryDelayMs === 'number' && request.retryDelayMs >= 0 ? request.retryDelayMs : 120;
+    const totalAttempts = maxRetries + 1;
+
+    let lastError: FoodDetectionServiceError | null = null;
+
+    for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+      if (request.signal?.aborted) {
+        throw new FoodDetectionServiceError(
+          "Food analysis was cancelled. You can retry or save the photo for later.",
+          'NETWORK_ERROR',
+          undefined,
+          true
+        );
+      }
+
+      if (attempt > 1) {
+        request.onRetry?.(attempt, totalAttempts);
+        const delayMs = baseRetryDelayMs * Math.pow(2, attempt - 2);
+        if (delayMs > 0) {
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, delayMs);
+            if (request.signal) {
+              const onAbort = () => {
+                clearTimeout(timer);
+                reject(
+                  new FoodDetectionServiceError(
+                    "Food analysis was cancelled.",
+                    'NETWORK_ERROR',
+                    undefined,
+                    true
+                  )
+                );
+              };
+              if (request.signal.aborted) {
+                onAbort();
+              } else {
+                request.signal.addEventListener('abort', onAbort, { once: true });
+              }
+            }
+          });
+        }
+      }
+
+      const attemptController = new AbortController();
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        attemptController.abort(new Error(`Food detection request timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+
+      const onExternalAbort = () => attemptController.abort(new Error('Food detection cancelled by user'));
+      if (request.signal) {
+        if (request.signal.aborted) {
+          clearTimeout(timeoutId);
+          throw new FoodDetectionServiceError(
+            "Food analysis was cancelled.",
+            'NETWORK_ERROR',
+            undefined,
+            true
+          );
+        }
+        request.signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+
+      let response: Response;
+      try {
+        response = await fetch("/api/detect-food", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            imageBase64: request.base64Data,
+            mimeType: request.mimeType || "image/jpeg"
+          }),
+          signal: attemptController.signal
+        });
+      } catch (error) {
+        clearTimeout(timeoutId);
+        if (request.signal) {
+          request.signal.removeEventListener('abort', onExternalAbort);
+        }
+
+        if (request.signal?.aborted) {
+          throw new FoodDetectionServiceError(
+            "Food analysis was cancelled.",
+            'NETWORK_ERROR',
+            undefined,
+            true
+          );
+        }
+
+        const isAbortError =
+          timedOut ||
+          (error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted')));
+
+        if (isAbortError) {
+          console.warn(
+            `[FoodDetectionEngine] Cloud inference attempt ${attempt}/${totalAttempts} timed out after ${timeoutMs}ms.`
+          );
+        } else if (attempt < totalAttempts) {
+          console.warn(`[FoodDetectionEngine] Cloud inference attempt ${attempt}/${totalAttempts} failed; retrying.`, error);
+        } else {
+          console.warn("[FoodDetectionEngine] Cloud inference network error:", error);
+        }
+
+        lastError = new FoodDetectionServiceError(
+          timedOut || isAbortError
+            ? "Connection timed out on a slow network. You can retry or save the photo to analyze when signal improves."
+            : "Could not connect to the food recognition service. Please check your connection and retry, or log your meal manually.",
+          'NETWORK_ERROR',
+          undefined,
+          true
+        );
+
+        if (attempt < totalAttempts) {
+          continue;
+        }
+        throw lastError;
+      } finally {
+        clearTimeout(timeoutId);
+        if (request.signal) {
+          request.signal.removeEventListener('abort', onExternalAbort);
+        }
+      }
+
+      if (!response.ok) {
+        let serverMessage = "";
+        try {
+          const rawText = await response.text();
+          if (rawText) {
+            try {
+              const parsed = JSON.parse(rawText);
+              if (typeof parsed?.error === "string" && parsed.error.trim().length > 0) {
+                serverMessage = parsed.error.trim();
+              } else {
+                serverMessage = rawText.trim();
+              }
+            } catch {
+              serverMessage = rawText.trim();
+            }
+          }
+        } catch {
+          // Ignore body read error and fall back to status text
+        }
+
+        const fallbackMessage = response.status === 429
+          ? "Food recognition is temporarily busy. Please wait a moment and retry, or log your meal manually."
+          : response.status >= 500
+            ? "Food recognition service is temporarily unavailable. Please retry or log your meal manually."
+            : `Food recognition request failed (HTTP ${response.status}). Please retry or log your meal manually.`;
+
+        console.error(`[FoodDetectionEngine] Cloud inference HTTP ${response.status}:`, serverMessage || fallbackMessage);
+        const isRetryable = response.status >= 500 || response.status === 429;
+        lastError = new FoodDetectionServiceError(
+          serverMessage || fallbackMessage,
+          'HTTP_ERROR',
+          response.status,
+          isRetryable
+        );
+
+        if (isRetryable && attempt < totalAttempts) {
+          continue;
+        }
+        throw lastError;
+      }
+
+      let result: any;
+      try {
+        result = await response.json();
+      } catch (error) {
+        console.error("[FoodDetectionEngine] Failed to parse cloud inference JSON:", error);
+        throw new FoodDetectionServiceError(
+          "Food recognition returned an invalid response. Please retry or log your meal manually.",
+          'INVALID_RESPONSE',
+          response.status,
+          true
+        );
+      }
+
+      if (!result || !Array.isArray(result.foods)) {
+        console.error("[FoodDetectionEngine] Unexpected cloud inference payload:", result);
+        throw new FoodDetectionServiceError(
+          "Food recognition returned an unexpected response format. Please retry or log your meal manually.",
+          'INVALID_RESPONSE',
+          response.status,
+          true
+        );
+      }
+
+      const imgW = request.imageWidth > 0 ? request.imageWidth : 640;
+      const imgH = request.imageHeight > 0 ? request.imageHeight : 640;
+
+      return result.foods
+        .filter((food: any) => food && typeof food.detectedName === "string" && food.detectedName.trim().length > 0)
+        .map((food: any, idx: number) => {
+          const rawConf = typeof food.confidence === "number" && Number.isFinite(food.confidence)
+            ? food.confidence
+            : 0.5;
+          const confidence = Math.max(0, Math.min(1, rawConf));
+
+          const rawArea = typeof food.estimatedAreaPercentage === "number" && Number.isFinite(food.estimatedAreaPercentage)
+            ? Math.max(0.05, Math.min(0.85, food.estimatedAreaPercentage))
+            : 0.25;
+          const scale = Math.sqrt(rawArea);
+          const boxW = Math.round(imgW * scale);
+          const boxH = Math.round(imgH * scale);
+
+          return {
+            detectionId: `cloud-${idx}`,
+            foodName: food.detectedName.trim(),
+            confidence,
+            boundingBox: { xMin: 0, yMin: 0, xMax: boxW, yMax: boxH },
+            portion: null,
+            estimatedWeight: null,
+            isUnknown: confidence < this.CONFIDENCE_THRESHOLD,
+            category: typeof food.category === "string" ? food.category : undefined
+          };
+        });
+    }
+
+    throw (
+      lastError ||
+      new FoodDetectionServiceError(
+        "Could not connect to the food recognition service. Please retry or log your meal manually.",
         'NETWORK_ERROR',
         undefined,
         true
-      );
-    }
-
-    if (!response.ok) {
-      let serverMessage = "";
-      try {
-        const rawText = await response.text();
-        if (rawText) {
-          try {
-            const parsed = JSON.parse(rawText);
-            if (typeof parsed?.error === "string" && parsed.error.trim().length > 0) {
-              serverMessage = parsed.error.trim();
-            } else {
-              serverMessage = rawText.trim();
-            }
-          } catch {
-            serverMessage = rawText.trim();
-          }
-        }
-      } catch {
-        // Ignore body read error and fall back to status text
-      }
-
-      const fallbackMessage = response.status === 429
-        ? "Food recognition is temporarily busy. Please wait a moment and retry, or log your meal manually."
-        : response.status >= 500
-          ? "Food recognition service is temporarily unavailable. Please retry or log your meal manually."
-          : `Food recognition request failed (HTTP ${response.status}). Please retry or log your meal manually.`;
-
-      console.error(`[FoodDetectionEngine] Cloud inference HTTP ${response.status}:`, serverMessage || fallbackMessage);
-      throw new FoodDetectionServiceError(
-        serverMessage || fallbackMessage,
-        'HTTP_ERROR',
-        response.status,
-        response.status >= 500 || response.status === 429
-      );
-    }
-
-    let result: any;
-    try {
-      result = await response.json();
-    } catch (error) {
-      console.error("[FoodDetectionEngine] Failed to parse cloud inference JSON:", error);
-      throw new FoodDetectionServiceError(
-        "Food recognition returned an invalid response. Please retry or log your meal manually.",
-        'INVALID_RESPONSE',
-        response.status,
-        true
-      );
-    }
-
-    if (!result || !Array.isArray(result.foods)) {
-      console.error("[FoodDetectionEngine] Unexpected cloud inference payload:", result);
-      throw new FoodDetectionServiceError(
-        "Food recognition returned an unexpected response format. Please retry or log your meal manually.",
-        'INVALID_RESPONSE',
-        response.status,
-        true
-      );
-    }
-
-    const imgW = request.imageWidth > 0 ? request.imageWidth : 640;
-    const imgH = request.imageHeight > 0 ? request.imageHeight : 640;
-
-    return result.foods
-      .filter((food: any) => food && typeof food.detectedName === "string" && food.detectedName.trim().length > 0)
-      .map((food: any, idx: number) => {
-        const rawConf = typeof food.confidence === "number" && Number.isFinite(food.confidence)
-          ? food.confidence
-          : 0.5;
-        const confidence = Math.max(0, Math.min(1, rawConf));
-
-        const rawArea = typeof food.estimatedAreaPercentage === "number" && Number.isFinite(food.estimatedAreaPercentage)
-          ? Math.max(0.05, Math.min(0.85, food.estimatedAreaPercentage))
-          : 0.25;
-        const scale = Math.sqrt(rawArea);
-        const boxW = Math.round(imgW * scale);
-        const boxH = Math.round(imgH * scale);
-
-        return {
-          detectionId: `cloud-${idx}`,
-          foodName: food.detectedName.trim(),
-          confidence,
-          boundingBox: { xMin: 0, yMin: 0, xMax: boxW, yMax: boxH },
-          portion: null,
-          estimatedWeight: null,
-          isUnknown: confidence < this.CONFIDENCE_THRESHOLD,
-          category: typeof food.category === "string" ? food.category : undefined
-        };
-      });
+      )
+    );
   }
 }

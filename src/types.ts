@@ -14,7 +14,9 @@ export type FoodCategory =
   | 'Protein Sources'
   | 'Custom'
   | 'International'
-  | 'Other';
+  | 'Logged Food'
+  | 'Other'
+  | string;
 
 export type FoodType = 'Individual' | 'Combo' | 'Uncertain' | 'Duplicate';
 
@@ -97,6 +99,7 @@ export interface UserSettings {
   profile?: UserProfile;
   onboardingCompleted?: boolean;
   language?: 'en' | 'fr';
+  theme?: 'light' | 'dark';
   verifiedOwnerUid?: string;
 }
 

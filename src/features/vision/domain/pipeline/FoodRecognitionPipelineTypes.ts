@@ -14,6 +14,11 @@ export interface FoodRecognitionConfig {
    * object from an ID returned by the matching engine.
    */
   fetchFoodKnowledgeById: (id: string) => Promise<FoodKnowledge | null>;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
+  signal?: AbortSignal;
+  onRetry?: (attempt: number, maxAttempts: number) => void;
 }
 
 import { FoodIntelligenceResult } from '../intelligence/FoodIntelligenceTypes';

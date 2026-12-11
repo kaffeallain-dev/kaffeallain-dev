@@ -22,6 +22,11 @@ export interface FoodDetectionRequest {
   imageHeight: number;
   base64Data?: string; // Optional for cloud fallback
   mimeType?: string;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
+  signal?: AbortSignal;
+  onRetry?: (attempt: number, maxAttempts: number) => void;
 }
 
 export interface FoodDetectionResponse {

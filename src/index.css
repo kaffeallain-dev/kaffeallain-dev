@@ -1,7 +1,129 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
+:root {
+  --mboa-bg-canvas: #F7F9F5;
+  --mboa-bg-surface: #FFFFFF;
+  --mboa-bg-subtle: #F9FAFB;
+  --mboa-border: #E5E7EB;
+  --mboa-text-primary: #111827;
+  --mboa-text-secondary: #4B5563;
+  --mboa-brand-primary: #059669;
+  --mboa-brand-forest: #064E3B;
+  --mboa-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html.dark {
+  color-scheme: dark;
+  --mboa-bg-canvas: #07130F;
+  --mboa-bg-surface: #0D1F18;
+  --mboa-bg-subtle: #132A21;
+  --mboa-border: #1E3A2F;
+  --mboa-text-primary: #ECFDF5;
+  --mboa-text-secondary: #A7F3D0;
+  --mboa-brand-primary: #10B981;
+  --mboa-brand-forest: #064E3B;
+}
+
+/* Global MboaFit Forest-Emerald Dark Mode Theme Mapping */
+html.dark body {
+  background-color: var(--mboa-bg-canvas);
+  color: var(--mboa-text-primary);
+}
+
+html.dark .bg-\[\#F7F9F5\],
+html.dark .bg-\[\#F7F9F4\],
+html.dark .bg-gray-50,
+html.dark .bg-slate-50 {
+  background-color: var(--mboa-bg-canvas) !important;
+}
+
+html.dark .bg-white {
+  background-color: var(--mboa-bg-surface) !important;
+}
+
+html.dark .bg-gray-100,
+html.dark .bg-slate-100 {
+  background-color: var(--mboa-bg-subtle) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/60 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .border-gray-50,
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80 {
+  border-color: var(--mboa-border) !important;
+}
+
+html.dark .border-emerald-100,
+html.dark .border-emerald-100\/80,
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/70,
+html.dark .border-emerald-200\/80 {
+  border-color: rgba(16, 185, 129, 0.28) !important;
+}
+
+html.dark .divide-gray-50 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--mboa-border) !important;
+}
+
+html.dark .text-gray-900,
+html.dark .text-slate-900,
+html.dark .text-gray-800,
+html.dark .text-slate-800 {
+  color: #F0FDF4 !important;
+}
+
+html.dark .text-gray-700,
+html.dark .text-slate-700,
+html.dark .text-gray-600,
+html.dark .text-slate-600 {
+  color: #CBD5E1 !important;
+}
+
+html.dark .text-gray-500,
+html.dark .text-slate-500,
+html.dark .text-gray-400 {
+  color: #94A3B8 !important;
+}
+
+html.dark .text-\[\#064E3B\],
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6EE7B7 !important;
+}

@@ -7,7 +7,6 @@ import {
 import { NutritionEngine } from '../../../nutrition/domain/engine/NutritionEngine';
 import { RecommendationEngine } from '../engine/RecommendationEngine';
 import { FoodConditionAI } from '../coach/FoodConditionAI';
-import { AiCoachEngine } from '../coach/AiCoachEngine';
 import { GoalCompatibilityRating } from '../../../../nutrition/knowledge/types/FoodKnowledge';
 
 export class VisionMealIntegrationPipeline {
@@ -36,9 +35,6 @@ export class VisionMealIntegrationPipeline {
     // 5. Calculate Daily Progress
     const dailyIntakeProgress = RecommendationEngine.calculateDailyProgress(totals, userProfile);
 
-    // 6. Generate AI Coaching Tips
-    const coachingTips = AiCoachEngine.selectCoachingTips(items, userProfile, 3);
-
     return {
       totals,
       healthScore,
@@ -47,7 +43,7 @@ export class VisionMealIntegrationPipeline {
       alternatives,
       warnings,
       dailyIntakeProgress,
-      coachingTips
+      coachingTips: []
     };
   }
 

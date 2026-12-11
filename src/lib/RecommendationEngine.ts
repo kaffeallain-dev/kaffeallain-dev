@@ -1,3 +1,4 @@
+import { format, subDays } from 'date-fns';
 import { ConsumptionRecord, UserProfile, FoodItemTemplate } from '../types';
 import { commonFoods } from '../data/foodDatabase';
 import { NutritionKnowledgeRepository } from '../nutrition/knowledge';
@@ -62,6 +63,54 @@ export interface DailySummaryResult {
   goalProgress: string;
 }
 
+export type InsightTimeWindow = '7d' | 'today' | '14d';
+
+export type InsightInformationStatus =
+  | 'empty'
+  | 'unknown_ingredients'
+  | 'insufficient_days'
+  | 'sufficient';
+
+export interface WeeklyInsightNextStep {
+  food: FoodItemTemplate;
+  reason: string;
+  servingBasis: string;
+  isCatalogueBacked: boolean;
+  alternatives: FoodItemTemplate[];
+}
+
+export interface WeeklyInsightResult {
+  timeWindow: InsightTimeWindow;
+  windowDays: number;
+  windowLabel: string;
+  loggedMealsCount: number;
+  loggedDaysCount: number;
+  unloggedDaysCount: number;
+  matchedMealsCount: number;
+  unknownIngredientMealsCount: number;
+  knownVegetableMealsCount: number;
+  knownFriedMealsCount: number;
+  totalCalories: number;
+  totalProtein: number;
+  totalCarbs: number;
+  totalFat: number;
+  avgLoggedDayCalories: number | null;
+  avgLoggedDayProtein: number | null;
+  avgLoggedDayCarbs: number | null;
+  avgLoggedDayFat: number | null;
+  explicitGoal: UserProfile['primaryGoal'] | null;
+  translatedGoal: string | null;
+  dailyGoal: number;
+  informationStatus: InsightInformationStatus;
+  isSufficientForRecommendation: boolean;
+  denominatorText: string;
+  headline: string;
+  summary: string;
+  missingInfoText: string | null;
+  whyAmISeeingThis: string[];
+  optionalNextStep: WeeklyInsightNextStep | null;
+}
+
 export class RecommendationEngine {
   static generate(
     profile: UserProfile | undefined,
@@ -69,7 +118,7 @@ export class RecommendationEngine {
     weeklyLogs: ConsumptionRecord[],
     dailyGoal: number
   ): RecommendationObject {
-    const goal = profile?.primaryGoal || 'Eat Healthier';
+    const goal = profile?.primaryGoal || '';
     const confidence = this.calculateConfidence(profile, currentDayLogs);
 
     const mealAnalysis = this.analyzeMeals(currentDayLogs, goal);
@@ -93,7 +142,40 @@ export class RecommendationEngine {
     };
   }
 
+  static isKnownCatalogueFood(
+    food: FoodItemTemplate | ConsumptionRecord | null | undefined,
+    availableFoods: FoodItemTemplate[] = commonFoods
+  ): { isKnown: boolean; knowledge: any; matchedTemplate?: FoodItemTemplate } {
+    if (!food || typeof food !== 'object' || !food.name || typeof food.name !== 'string' || !food.name.trim()) {
+      return { isKnown: false, knowledge: undefined, matchedTemplate: undefined };
+    }
+    const anyFood = food as any;
+    if (
+      anyFood.isCustom === true ||
+      (typeof anyFood.id === 'string' && anyFood.id.startsWith('custom-')) ||
+      (typeof anyFood.foodId === 'string' && anyFood.foodId.startsWith('custom-'))
+    ) {
+      return { isKnown: false, knowledge: undefined, matchedTemplate: undefined };
+    }
+
+    const catalog = availableFoods && availableFoods.length > 0 ? availableFoods : commonFoods;
+    const cleanName = food.name.toLowerCase().trim();
+    const matchedTemplate = catalog.find(f => {
+      if (!f || !f.name) return false;
+      if (anyFood.id && f.id === anyFood.id) return true;
+      if (anyFood.foodId && f.id === anyFood.foodId) return true;
+      if (f.name.toLowerCase().trim() === cleanName) return true;
+      if (Array.isArray(f.aliases) && f.aliases.some(a => a.toLowerCase().trim() === cleanName)) return true;
+      return false;
+    });
+
+    const knowledge = NutritionKnowledgeRepository.searchFood(food.name);
+    const isKnown = Boolean(matchedTemplate || knowledge);
+    return { isKnown, knowledge, matchedTemplate };
+  }
+
   static analyzeFood(food: FoodItemTemplate | ConsumptionRecord | null | undefined): FoodAnalysisResult {
+    // Preserve crash-resistance fallback for invalid or synthetic event inputs
     if (!food || typeof food !== 'object' || !food.name || typeof food.name !== 'string' || !food.name.trim()) {
       return {
         bestFor: [],
@@ -107,40 +189,46 @@ export class RecommendationEngine {
       };
     }
 
-    const knowledge = NutritionKnowledgeRepository.searchFood(food.name);
+    const { isKnown, knowledge, matchedTemplate } = this.isKnownCatalogueFood(food);
+
+    // Do NOT fabricate qualitative judgments, health scores, or daily frequency for unknown or custom foods
+    if (!isKnown) {
+      return {
+        bestFor: [],
+        goodSourceOf: [],
+        potentialConcerns: [],
+        recommendedFrequency: '',
+        betterAlternative: 'None',
+        suggestedPairing: 'None',
+        healthScore: 0,
+        satietyScore: 0
+      };
+    }
     
     if (knowledge) {
       return {
         bestFor: knowledge.foodIntelligence?.bestFor || [],
         goodSourceOf: knowledge.foodIntelligence?.goodSourceOf || [],
         potentialConcerns: knowledge.foodIntelligence?.concerns || [],
-        recommendedFrequency: knowledge.foodIntelligence?.recommendedFrequency || 'Daily',
+        recommendedFrequency: knowledge.foodIntelligence?.recommendedFrequency || '',
         betterAlternative: knowledge.foodRelationships?.betterAlternatives?.[0] || 'None',
-        suggestedPairing: knowledge.foodRelationships?.suggestedPairings?.[0] || 'Water',
-        healthScore: knowledge.scores?.healthScore || 80,
-        satietyScore: knowledge.scores?.satietyScore || 50
+        suggestedPairing: knowledge.foodRelationships?.suggestedPairings?.[0] || 'None',
+        healthScore: knowledge.scores?.healthScore || 0,
+        satietyScore: knowledge.scores?.satietyScore || 0
       };
     }
 
-    // Fallback for foods not in the knowledge base yet
-    let richFood: any = food;
-    if (!richFood.bestFor) {
-       const foodName = (food.name || '').toLowerCase();
-       const matched = commonFoods.find(f => f?.name && f.name.toLowerCase() === foodName);
-       if (matched && matched.bestFor) {
-           richFood = matched;
-       }
-    }
+    const richFood: any = matchedTemplate || food;
 
     return {
       bestFor: richFood.bestFor || [],
       goodSourceOf: richFood.goodSourceOf || [],
       potentialConcerns: richFood.concerns || [],
-      recommendedFrequency: richFood.frequency || 'Daily',
+      recommendedFrequency: richFood.frequency || '',
       betterAlternative: richFood.alternatives ? richFood.alternatives[0] : 'None',
-      suggestedPairing: richFood.pairings ? richFood.pairings[0] : 'Water',
-      healthScore: richFood.healthScore || 80,
-      satietyScore: richFood.satietyScore || 50
+      suggestedPairing: richFood.pairings ? richFood.pairings[0] : 'None',
+      healthScore: richFood.healthScore || 0,
+      satietyScore: richFood.satietyScore || 0
     };
   }
 
@@ -175,6 +263,9 @@ export class RecommendationEngine {
     availableFoods: FoodItemTemplate[] = commonFoods
   ): FoodItemTemplate | undefined {
     if (!log || typeof log !== 'object') return undefined;
+    if ((log as any).isCustom === true || (typeof log.foodId === 'string' && log.foodId.startsWith('custom-'))) {
+      return undefined;
+    }
     const catalog = (availableFoods && availableFoods.length > 0) ? availableFoods : commonFoods;
 
     if (log.foodId && !log.foodId.startsWith('custom-')) {
@@ -244,17 +335,14 @@ export class RecommendationEngine {
           name.includes('beignet') ||
           name.includes('frit');
         if (isFried) knownFriedMealsCount++;
-      } else {
-        unclassifiedItems.push(log);
-        // Even for custom items, if the user explicitly named a known vegetable/plant in the title, count it as present,
-        // but NEVER infer absence from custom/unclassified items.
-        if (this.isKnownVegetableOrPlantFood(log)) {
-          knownVegetableMealsCount++;
-        }
-      }
 
-      if (name.includes('coke') || name.includes('soda') || name.includes('fanta') || name.includes('sweet drink')) {
-        knownSugaryDrinksCount++;
+        if (name.includes('coke') || name.includes('soda') || name.includes('fanta') || name.includes('sweet drink')) {
+          knownSugaryDrinksCount++;
+        }
+      } else {
+        // Treat unknown/custom foods strictly as unknown ingredients: do not infer vegetable presence or absence,
+        // and do not fabricate preparation or qualitative judgments.
+        unclassifiedItems.push(log);
       }
     }
 
@@ -292,7 +380,7 @@ export class RecommendationEngine {
     currentDayLogs: ConsumptionRecord[],
     weeklyLogs: ConsumptionRecord[],
     availableFoods: FoodItemTemplate[],
-    options?: { optionOffset?: number; dailyGoal?: number }
+    options?: { optionOffset?: number; dailyGoal?: number; lang?: 'en' | 'fr' }
   ): { 
     food: FoodItemTemplate; 
     reason: string;
@@ -302,25 +390,34 @@ export class RecommendationEngine {
     isCatalogueBacked: boolean;
     servingBasis: string;
   } {
-    const goal = profile?.primaryGoal || 'Eat Healthier';
+    const explicitGoal = profile?.primaryGoal || null;
+    const lang = options?.lang || 'en';
     const safeDayLogs = (currentDayLogs || []).filter(l => l && typeof l === 'object');
     const safeWeeklyLogs = (weeklyLogs || []).filter(l => l && typeof l === 'object');
+    const activeWindowLogs = safeDayLogs.length > 0 ? safeDayLogs : safeWeeklyLogs;
     const recentLogs = [...safeDayLogs, ...safeWeeklyLogs];
     const dailyGoal = options?.dailyGoal || 2000;
 
-    const classification = this.classifyLoggedMeals(safeDayLogs, availableFoods);
-    const todayCalories = safeDayLogs.reduce((sum, l) => sum + (Number(l.calories) || 0), 0);
-    const todayProtein = safeDayLogs.reduce((sum, l) => sum + (Number(l.protein) || 0), 0);
-    const remainingCalories = Math.max(0, dailyGoal - todayCalories);
-
-    const needsMoreVegetables = classification.vegetablePresenceState === 'NONE_LOGGED_YET';
-    const highFried = classification.knownFriedMealsCount > 0;
-    const lowProtein = safeDayLogs.length > 0 && todayProtein < 35;
-
-    const todayLoggedNames = new Set(
-      safeDayLogs.map(l => (l.name || '').toLowerCase().trim()).filter(Boolean)
+    const classification = this.classifyLoggedMeals(activeWindowLogs, availableFoods);
+    const loggedDaysSet = new Set(
+      activeWindowLogs
+        .filter(l => typeof l.timestamp === 'number' && Number.isFinite(l.timestamp))
+        .map(l => format(new Date(l.timestamp), 'yyyy-MM-dd'))
     );
-    const todayLoggedIds = new Set(
+    const activeDaysCount = Math.max(1, loggedDaysSet.size);
+    const avgCalories = activeWindowLogs.reduce((sum, l) => sum + (Number(l.calories) || 0), 0) / activeDaysCount;
+    const avgProtein = activeWindowLogs.reduce((sum, l) => sum + (Number(l.protein) || 0), 0) / activeDaysCount;
+    const remainingCalories = Math.max(0, dailyGoal - avgCalories);
+
+    const needsMoreVegetables =
+      classification.matchedCount >= 2 && classification.knownVegetableMealsCount === 0;
+    const highFried = classification.knownFriedMealsCount > 0;
+    const lowProtein = classification.matchedCount > 0 && avgProtein < 40;
+
+    const activeLoggedNames = new Set(
+      activeWindowLogs.map(l => (l.name || '').toLowerCase().trim()).filter(Boolean)
+    );
+    const activeLoggedIds = new Set(
       classification.matchedItems.map(m => m.template.id)
     );
     const recentFoodNames = recentLogs.slice(0, 10).map(l => (l.name || '').toLowerCase().trim()).filter(Boolean);
@@ -342,7 +439,10 @@ export class RecommendationEngine {
       const fallbackCatalogueItem = commonFoods[0];
       return {
         food: fallbackCatalogueItem,
-        reason: 'Suggested from the MboaFit catalogue as a balanced local dish.',
+        reason:
+          lang === 'fr'
+            ? 'Suggéré à partir du catalogue MboaFit comme plat local équilibré.'
+            : 'Suggested from the MboaFit catalogue as a balanced local dish.',
         confidence: 'Low',
         actionType: 'New Meal',
         alternatives: commonFoods.slice(1, 4),
@@ -350,6 +450,19 @@ export class RecommendationEngine {
         servingBasis: fallbackCatalogueItem.servingSizeText || '1 serving'
       };
     }
+
+    const translateGoalLabel = (g: string | null) => {
+      if (!g) return '';
+      if (lang === 'fr') {
+        if (g === 'Lose Weight') return 'perdre du poids';
+        if (g === 'Build Muscle') return 'prendre du muscle';
+        if (g === 'Gain Weight') return 'prendre du poids';
+        if (g === 'Maintain Weight') return 'maintenir votre poids';
+        if (g === 'Eat Healthier') return 'manger plus équilibré';
+        return g.toLowerCase();
+      }
+      return g.toLowerCase();
+    };
 
     const scoredCandidates: Array<{
       food: FoodItemTemplate;
@@ -390,7 +503,6 @@ export class RecommendationEngine {
         name.includes('boiled') ||
         (!isFried && authCalories <= 550 && authFat <= 22);
 
-      // Avoid recommending drinks/snacks as a primary meal idea unless calories remaining are very small
       const isDrinkOrLightSnack =
         food.category === 'Drinks' ||
         (food.category === 'Snacks' && authCalories < 220);
@@ -398,8 +510,7 @@ export class RecommendationEngine {
         score -= 25;
       }
 
-      // Calorie fit based on remaining daily calories (prevents locking onto a heavy 780 kcal meal like Eru & Water Fufu)
-      if (safeDayLogs.length > 0) {
+      if (activeWindowLogs.length > 0) {
         if (remainingCalories > 0) {
           if (authCalories <= remainingCalories && authCalories >= Math.min(250, remainingCalories * 0.35)) {
             score += 18;
@@ -407,12 +518,10 @@ export class RecommendationEngine {
             score -= 25;
           }
         } else {
-          // User already reached target; prefer lighter options
           if (authCalories <= 350) score += 15;
           else if (authCalories >= 600) score -= 25;
         }
       } else {
-        // When no meals logged yet, prefer moderate everyday staples (350 - 600 kcal) over 780 kcal heavy dishes
         if (authCalories >= 320 && authCalories <= 600) {
           score += 16;
         } else if (authCalories > 700) {
@@ -420,36 +529,81 @@ export class RecommendationEngine {
         }
       }
 
-      // Goal alignment
-      const compatibility = this.evaluateGoalCompatibility(food, goal);
-      if (compatibility.level === 'Excellent') score += 12;
-      else if (compatibility.level === 'Poor') score -= 20;
+      // Goal alignment ONLY when an explicit goal was selected by the user
+      if (explicitGoal) {
+        const compatibility = this.evaluateGoalCompatibility(food, explicitGoal);
+        if (compatibility.level === 'Excellent') score += 16;
+        else if (compatibility.level === 'Poor') score -= 22;
 
-      // Contextual fit with today's logged meals
-      let reason = `Offers ${authProtein}g protein and ~${authCalories} kcal per ${food.servingSizeText || 'serving'} from the MboaFit catalogue.`;
+        if (explicitGoal === 'Build Muscle' && isHighProtein) score += 20;
+        if (explicitGoal === 'Lose Weight' && isLighterPrep && !isFried && authCalories <= 500) score += 18;
+        if (explicitGoal === 'Gain Weight' && authCalories >= 480 && authProtein >= 15) score += 18;
+      }
+
+      const servingText = food.servingSizeText || (lang === 'fr' ? '1 portion' : '1 serving');
+      const goalClause = explicitGoal
+        ? lang === 'fr'
+          ? ` pour accompagner votre objectif (${translateGoalLabel(explicitGoal)})`
+          : ` toward your ${translateGoalLabel(explicitGoal)} goal`
+        : '';
+
+      let reason =
+        lang === 'fr'
+          ? `Apporte ~${authProtein}g de protéines et ~${authCalories} kcal par ${servingText} (estimation du catalogue)${goalClause}.`
+          : `Offers ~${authProtein}g protein and ~${authCalories} kcal per ${servingText} (catalogue estimate)${goalClause}.`;
       let candidateAction: "New Meal" | "Add Side" | "Swap Ingredient" | "Modify Preparation" = "New Meal";
 
-      if (highFried && isLighterPrep && !isFried) {
+      if (explicitGoal === 'Build Muscle' && isHighProtein) {
+        score += 14;
+        reason =
+          lang === 'fr'
+            ? `Vos repas enregistrés apportent en moyenne ~${Math.round(avgProtein)}g de protéines/jour ; ${food.name} ajoute ~${authProtein}g de protéines et ~${authCalories} kcal par ${servingText} (estimation catalogue) pour votre objectif (${translateGoalLabel(explicitGoal)}).`
+            : `Your logged meals average ~${Math.round(avgProtein)}g protein/day; ${food.name} adds ~${authProtein}g protein and ~${authCalories} kcal per ${servingText} (catalogue estimate) toward your ${translateGoalLabel(explicitGoal)} goal.`;
+        candidateAction = "New Meal";
+      } else if (explicitGoal === 'Lose Weight' && isLighterPrep && !isFried) {
+        score += 14;
+        reason =
+          lang === 'fr'
+            ? `Option locale rassasiante (~${authCalories} kcal, ~${authProtein}g de protéines par ${servingText}, estimation catalogue) adaptée à votre objectif (${translateGoalLabel(explicitGoal)}).`
+            : `A satisfying local option (~${authCalories} kcal, ~${authProtein}g protein per ${servingText}, catalogue estimate) aligned with your ${translateGoalLabel(explicitGoal)} goal.`;
+        candidateAction = "New Meal";
+      } else if (explicitGoal === 'Gain Weight' && authCalories >= 450) {
+        score += 14;
+        reason =
+          lang === 'fr'
+            ? `Plat traditionnel dense en énergie (~${authCalories} kcal, ~${authProtein}g de protéines par ${servingText}, estimation catalogue) pour votre objectif (${translateGoalLabel(explicitGoal)}).`
+            : `An energy-dense traditional dish (~${authCalories} kcal, ~${authProtein}g protein per ${servingText}, catalogue estimate) supporting your ${translateGoalLabel(explicitGoal)} goal.`;
+        candidateAction = "New Meal";
+      } else if (highFried && isLighterPrep && !isFried) {
         score += 22;
-        reason = `Since today's log includes a fried item, this ${food.preparationMethod ? food.preparationMethod.toLowerCase() : 'lighter'} dish (~${authCalories} kcal) offers a gentler balance.`;
+        reason =
+          lang === 'fr'
+            ? `Comme vos entrées récentes incluent ${classification.knownFriedMealsCount} préparation(s) frite(s), ce plat (~${authCalories} kcal par ${servingText}, estimation catalogue) offre une alternative plus légère${goalClause}.`
+            : `Since your recent catalogue logs include ${classification.knownFriedMealsCount} fried item(s), this lighter preparation (~${authCalories} kcal per ${servingText}, catalogue estimate) offers a gentle balance${goalClause}.`;
         candidateAction = "Modify Preparation";
       } else if (lowProtein && isHighProtein) {
         score += 20;
-        reason = `Your logged meals today total ${Math.round(todayProtein)}g protein so far; ${food.name} adds ~${authProtein}g protein per ${food.servingSizeText || 'serving'}.`;
+        reason =
+          lang === 'fr'
+            ? `Vos repas enregistrés totalisent ~${Math.round(avgProtein)}g de protéines/jour ; ${food.name} apporte ~${authProtein}g de protéines par ${servingText} (estimation catalogue)${goalClause}.`
+            : `Your logged meals average ~${Math.round(avgProtein)}g protein/day; ${food.name} adds ~${authProtein}g protein per ${servingText} (catalogue estimate)${goalClause}.`;
         candidateAction = "New Meal";
       } else if (needsMoreVegetables && isVegetableOrLegumeRich) {
         score += 16;
-        reason = `Adds leafy greens, vegetables, or legumes (~${authCalories} kcal, ${authProtein}g protein) to complement today's logged meals.`;
+        reason =
+          lang === 'fr'
+            ? `Ajoute des feuilles traditionnelles, légumes ou légumineuses (~${authCalories} kcal, ~${authProtein}g de protéines par ${servingText}, estimation catalogue) pour compléter vos repas enregistrés${goalClause}.`
+            : `Adds traditional leafy greens, vegetables, or legumes (~${authCalories} kcal, ~${authProtein}g protein per ${servingText}, catalogue estimate) to complement your logged meals${goalClause}.`;
         candidateAction = "New Meal";
       } else if (isHighProtein && isFiberRich) {
         score += 14;
-        reason = `Combines protein (${authProtein}g) and fiber in a single traditional dish (~${authCalories} kcal per ${food.servingSizeText || 'serving'}).`;
-      } else if (compatibility.level === 'Excellent' && compatibility.reason) {
-        reason = `${compatibility.reason} (~${authCalories} kcal per ${food.servingSizeText || 'serving'}).`;
+        reason =
+          lang === 'fr'
+            ? `Combine protéines (~${authProtein}g) et fibres dans un plat local (~${authCalories} kcal par ${servingText}, estimation catalogue)${goalClause}.`
+            : `Combines protein (~${authProtein}g) and fiber in a traditional dish (~${authCalories} kcal per ${servingText}, catalogue estimate)${goalClause}.`;
       }
 
-      // Strong penalty if already logged today so suggestions adapt immediately when meals change
-      if (todayLoggedIds.has(food.id) || todayLoggedNames.has(name)) {
+      if (activeLoggedIds.has(food.id) || activeLoggedNames.has(name)) {
         score -= 60;
       } else if (recentFoodNames.includes(name)) {
         score -= 12;
@@ -468,7 +622,6 @@ export class RecommendationEngine {
       return a.food.calories - b.food.calories;
     });
 
-    // Top distinct candidates pool so user can cycle or see diverse suggestions
     const topPool = scoredCandidates.slice(0, Math.min(6, scoredCandidates.length));
     const requestedOffset = Math.max(0, options?.optionOffset ?? 0);
     const chosenIndex = topPool.length > 0 ? (requestedOffset % topPool.length) : 0;
@@ -497,7 +650,375 @@ export class RecommendationEngine {
     };
   }
 
+  /**
+   * Builds a concise, evidence-grounded insight for the active user's confirmed logged meals,
+   * selected time window ('7d' | 'today' | '14d'), and explicitly supplied goal (when present).
+   * - Treats unlogged days as unknown (never 0 kcal).
+   * - Treats unknown/custom ingredients as unknown (never 0 vegetables or fabricated quality).
+   * - Withholds confident recommendations when data is empty, unknown-only, or has too few logged days.
+   * - Never displays goal-specific text when the user has not chosen a goal.
+   */
+  static buildWeeklyInsight(
+    allConsumptions: ConsumptionRecord[],
+    profile: UserProfile | undefined,
+    dailyGoalInput?: number,
+    availableFoods: FoodItemTemplate[] = commonFoods,
+    options?: {
+      timeWindow?: InsightTimeWindow;
+      lang?: 'en' | 'fr';
+      now?: number;
+      optionOffset?: number;
+    }
+  ): WeeklyInsightResult {
+    const timeWindow: InsightTimeWindow = options?.timeWindow || '7d';
+    const lang: 'en' | 'fr' = options?.lang || 'en';
+    const nowTs = options?.now ?? Date.now();
+    const windowDays = timeWindow === 'today' ? 1 : timeWindow === '14d' ? 14 : 7;
+    const dailyGoal = Number.isFinite(dailyGoalInput) && (dailyGoalInput as number) > 0 ? Math.round(dailyGoalInput as number) : 2000;
+
+    const windowLabel =
+      lang === 'fr'
+        ? timeWindow === 'today'
+          ? 'Aujourd’hui'
+          : timeWindow === '14d'
+          ? '14 derniers jours'
+          : '7 derniers jours'
+        : timeWindow === 'today'
+        ? 'Today'
+        : timeWindow === '14d'
+        ? 'Last 14 days'
+        : 'Last 7 days';
+
+    const validDateStrs = new Set(
+      Array.from({ length: windowDays }, (_, i) =>
+        format(subDays(new Date(nowTs), i), 'yyyy-MM-dd')
+      )
+    );
+
+    const safeConsumptions = (allConsumptions || []).filter(
+      c =>
+        c &&
+        typeof c === 'object' &&
+        typeof c.name === 'string' &&
+        c.name.trim().length > 0 &&
+        typeof c.timestamp === 'number' &&
+        Number.isFinite(c.timestamp)
+    );
+
+    const windowLogs = safeConsumptions.filter(c =>
+      validDateStrs.has(format(new Date(c.timestamp), 'yyyy-MM-dd'))
+    );
+
+    const loggedMealsCount = windowLogs.length;
+    const loggedDaysSet = new Set(
+      windowLogs.map(c => format(new Date(c.timestamp), 'yyyy-MM-dd'))
+    );
+    const loggedDaysCount = loggedDaysSet.size;
+    const unloggedDaysCount = Math.max(0, windowDays - loggedDaysCount);
+
+    const classification = this.classifyLoggedMeals(windowLogs, availableFoods);
+    const matchedMealsCount = classification.matchedCount;
+    const unknownIngredientMealsCount = classification.unclassifiedCount;
+    const knownVegetableMealsCount = classification.knownVegetableMealsCount;
+    const knownFriedMealsCount = classification.knownFriedMealsCount;
+
+    const totalCalories = Math.round(windowLogs.reduce((s, c) => s + (Number(c.calories) || 0), 0));
+    const totalProtein = Math.round(windowLogs.reduce((s, c) => s + (Number(c.protein) || 0), 0));
+    const totalCarbs = Math.round(windowLogs.reduce((s, c) => s + (Number(c.carbs) || 0), 0));
+    const totalFat = Math.round(windowLogs.reduce((s, c) => s + (Number(c.fat) || 0), 0));
+
+    // Unlogged days are treated as UNKNOWN, never 0 kcal
+    const avgLoggedDayCalories = loggedDaysCount > 0 ? Math.round(totalCalories / loggedDaysCount) : null;
+    const avgLoggedDayProtein = loggedDaysCount > 0 ? Math.round(totalProtein / loggedDaysCount) : null;
+    const avgLoggedDayCarbs = loggedDaysCount > 0 ? Math.round(totalCarbs / loggedDaysCount) : null;
+    const avgLoggedDayFat = loggedDaysCount > 0 ? Math.round(totalFat / loggedDaysCount) : null;
+
+    const explicitGoal: UserProfile['primaryGoal'] | null =
+      profile?.primaryGoal && typeof profile.primaryGoal === 'string' && profile.primaryGoal.trim()
+        ? profile.primaryGoal
+        : null;
+
+    const translateGoal = (g: UserProfile['primaryGoal'] | null): string | null => {
+      if (!g) return null;
+      if (lang === 'fr') {
+        if (g === 'Lose Weight') return 'Perdre du poids';
+        if (g === 'Build Muscle') return 'Prendre du muscle';
+        if (g === 'Gain Weight') return 'Prendre du poids';
+        if (g === 'Maintain Weight') return 'Maintenir le poids';
+        if (g === 'Eat Healthier') return 'Manger plus sainement';
+      }
+      return g;
+    };
+    const translatedGoal = translateGoal(explicitGoal);
+
+    const minDaysRequired = windowDays === 1 ? 1 : 3;
+    const minMatchedRequired = windowDays === 1 ? 1 : 2;
+
+    let informationStatus: InsightInformationStatus;
+    if (loggedMealsCount === 0) {
+      informationStatus = 'empty';
+    } else if (matchedMealsCount === 0) {
+      informationStatus = 'unknown_ingredients';
+    } else if (loggedDaysCount < minDaysRequired || matchedMealsCount < minMatchedRequired) {
+      informationStatus = 'insufficient_days';
+    } else {
+      informationStatus = 'sufficient';
+    }
+
+    const isSufficientForRecommendation = informationStatus === 'sufficient';
+
+    const denominatorText =
+      lang === 'fr'
+        ? `${windowLabel} · ${loggedMealsCount} repas enregistré${loggedMealsCount > 1 ? 's' : ''} sur ${loggedDaysCount}/${windowDays} jour${windowDays > 1 ? 's' : ''} · ${matchedMealsCount}/${loggedMealsCount} associé${matchedMealsCount > 1 ? 's' : ''} au catalogue${
+            unloggedDaysCount > 0
+              ? ` · ${unloggedDaysCount} jour${unloggedDaysCount > 1 ? 's' : ''} non enregistré${unloggedDaysCount > 1 ? 's' : ''} (inconnu)`
+              : ''
+          }`
+        : `${windowLabel} · ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'meal' : 'meals'} across ${loggedDaysCount}/${windowDays} ${windowDays === 1 ? 'day' : 'days'} · ${matchedMealsCount}/${loggedMealsCount} catalogue-matched${
+            unloggedDaysCount > 0
+              ? ` · ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day' : 'days'} unknown`
+              : ''
+          }`;
+
+    let headline = '';
+    let summary = '';
+    let missingInfoText: string | null = null;
+    const whyAmISeeingThis: string[] = [];
+    let optionalNextStep: WeeklyInsightNextStep | null = null;
+
+    if (informationStatus === 'empty') {
+      if (lang === 'fr') {
+        headline = `Aucun repas confirmé sur la période (${windowLabel.toLowerCase()})`;
+        summary = `0 repas enregistré sur 0/${windowDays} jour(s). Les ${unloggedDaysCount} jour(s) sans saisie sont traités comme inconnus et non comme 0 kcal.`;
+        missingInfoText =
+          windowDays === 1
+            ? `Information manquante : aucun repas confirmé n’est enregistré aujourd’hui. Enregistrez un repas pour afficher vos totaux basés sur les entrées enregistrées.`
+            : `Information manquante : aucun repas confirmé n’est enregistré sur ces ${windowDays} jours. Les jours non enregistrés restent inconnus ; enregistrez des repas pour voir vos tendances basées sur les entrées saisies.`;
+        whyAmISeeingThis.push(
+          `Dénominateur : 0 repas confirmé sur 0/${windowDays} jour(s) (${unloggedDaysCount} jour(s) non enregistré(s) traités comme inconnus, jamais comme 0 kcal).`,
+          `Les bilans résument uniquement les entrées enregistrées ; les jours et repas non enregistrés restent inconnus.`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Objectif choisi : ${translatedGoal}. Cette vue résume uniquement les entrées enregistrées sans comparaison à un objectif calorique quotidien.`
+          );
+        }
+      } else {
+        headline = `No confirmed meals logged in ${windowLabel.toLowerCase()}`;
+        summary = `0 logged meals across 0/${windowDays} ${windowDays === 1 ? 'day' : 'days'}. All ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown rather than 0 kcal.`;
+        missingInfoText =
+          windowDays === 1
+            ? `Missing information: No confirmed meals are logged today. Log a meal to view totals based on your logged entries.`
+            : `Missing information: No confirmed meals are logged across these ${windowDays} days. Unlogged days remain unknown; log meals to view totals and trends based on your logged entries.`;
+        whyAmISeeingThis.push(
+          `Denominator: 0 confirmed meals across 0/${windowDays} ${windowDays === 1 ? 'day' : 'days'} (${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day' : 'days'} treated as unknown, not 0 kcal).`,
+          `Insights summarizes logged entries only; unlogged days and meals remain unknown.`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Selected goal: ${translatedGoal}. Insights summarizes logged entries only without daily calorie target comparisons.`
+          );
+        }
+      }
+    } else if (informationStatus === 'unknown_ingredients') {
+      if (lang === 'fr') {
+        headline = `~${avgLoggedDayCalories} kcal/jour enregistré sur ${loggedDaysCount}/${windowDays} jour(s) (ingrédients inconnus)`;
+        summary = `Basé sur ${loggedMealsCount} entrée(s) enregistrée(s) (~${avgLoggedDayProtein}g protéines, ~${avgLoggedDayCarbs}g glucides, ~${avgLoggedDayFat}g lipides par jour enregistré), 0/${loggedMealsCount} plat est associé au catalogue. Les ingrédients et tout repas non enregistré restent inconnus — jamais traités comme zéro.`;
+        missingInfoText = `Information manquante : ${unknownIngredientMealsCount}/${loggedMealsCount} entrée(s) sont personnalisées ou non classées sans liste d’ingrédients documentée${
+          unloggedDaysCount > 0 ? `, et ${unloggedDaysCount} jour(s) sur ${windowDays} ne sont pas enregistrés (inconnus)` : ''
+        }. Les totaux affichés reflètent uniquement les entrées enregistrées.`;
+        whyAmISeeingThis.push(
+          `Dénominateur : ${loggedMealsCount} repas confirmé(s) sur ${loggedDaysCount}/${windowDays} jour(s) (~${avgLoggedDayCalories} kcal/jour enregistré).${
+            unloggedDaysCount > 0 ? ` Les ${unloggedDaysCount} jour(s) non enregistré(s) sont traités comme inconnus, non 0 kcal.` : ''
+          }`,
+          `Ingrédients : 0/${loggedMealsCount} repas associé au catalogue (${unknownIngredientMealsCount} entrée(s) à ingrédients inconnus). MboaFit ne suppose pas l’absence de légumes et le nombre d’entrées n’établit pas une journée complète.`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Objectif choisi : ${translatedGoal}. Cette vue résume uniquement les entrées enregistrées sans comparaison à un objectif calorique quotidien.`
+          );
+        }
+      } else {
+        headline = `~${avgLoggedDayCalories} kcal/logged day across ${loggedDaysCount}/${windowDays} ${windowDays === 1 ? 'day' : 'days'} (ingredients unknown)`;
+        summary = `Based on ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'entry' : 'entries'} (~${avgLoggedDayProtein}g protein, ~${avgLoggedDayCarbs}g carbs, ~${avgLoggedDayFat}g fat per logged day), 0/${loggedMealsCount} matched the catalogue. Unknown ingredients and any unlogged meals remain unknown—never zero.`;
+        missingInfoText = `Missing information: All ${unknownIngredientMealsCount} logged ${unknownIngredientMealsCount === 1 ? 'entry is a' : 'entries are'} custom or unmatched food without documented ingredients${
+          unloggedDaysCount > 0 ? `, and ${unloggedDaysCount} of ${windowDays} days are unlogged (unknown)` : ''
+        }. Displayed totals reflect logged entries only.`;
+        whyAmISeeingThis.push(
+          `Denominator: ${loggedMealsCount} confirmed ${loggedMealsCount === 1 ? 'meal' : 'meals'} on ${loggedDaysCount}/${windowDays} ${windowDays === 1 ? 'day' : 'days'} (~${avgLoggedDayCalories} kcal/logged day).${
+            unloggedDaysCount > 0 ? ` The ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown, not 0 kcal.` : ''
+          }`,
+          `Ingredients: 0/${loggedMealsCount} meals matched the MboaFit catalogue (${unknownIngredientMealsCount} with unknown ingredients). MboaFit does not infer missing vegetables, and entry counts do not establish full-day completeness.`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Selected goal: ${translatedGoal}. Insights summarizes logged entries only without daily calorie target comparisons.`
+          );
+        }
+      }
+    } else if (informationStatus === 'insufficient_days') {
+      if (lang === 'fr') {
+        headline = `Résumé des saisies · ~${avgLoggedDayCalories} kcal/jour enregistré (${loggedDaysCount}/${windowDays} jours)`;
+        summary = `Basé sur ${loggedMealsCount} entrée(s) enregistrée(s) sur ${loggedDaysCount}/${windowDays} jours (~${avgLoggedDayProtein}g protéines/jour enregistré ; ${matchedMealsCount}/${loggedMealsCount} associés au catalogue). Les ${unloggedDaysCount} jour(s) non enregistré(s) restent inconnus, non 0 kcal.`;
+        missingInfoText = `Information manquante : ${unloggedDaysCount} jour(s) sur ${windowDays} ne comportent aucune saisie (inconnus). Les totaux et moyennes reflètent uniquement les ${loggedMealsCount} entrée(s) enregistrée(s) et ne supposent pas que les journées sont complètes.`;
+        whyAmISeeingThis.push(
+          `Dénominateur : ${loggedMealsCount} repas confirmé(s) sur ${loggedDaysCount}/${windowDays} jours (~${avgLoggedDayCalories} kcal et ~${avgLoggedDayProtein}g protéines par jour enregistré). Les ${unloggedDaysCount} jour(s) sans saisie sont traités comme inconnus.`,
+          `Couverture catalogue : ${matchedMealsCount}/${loggedMealsCount} repas associés au catalogue (${knownVegetableMealsCount} avec légumes/légumineuses documentés, ${knownFriedMealsCount} frits).${
+            unknownIngredientMealsCount > 0 ? ` ${unknownIngredientMealsCount} entrée personnalisée a des ingrédients inconnus.` : ''
+          }`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Objectif choisi : ${translatedGoal}. Cette vue résume uniquement les entrées enregistrées sans comparaison à un objectif calorique quotidien.`
+          );
+        }
+      } else {
+        headline = `Logged summary · ~${avgLoggedDayCalories} kcal/logged day (${loggedDaysCount}/${windowDays} days)`;
+        summary = `Based on ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'entry' : 'entries'} across ${loggedDaysCount}/${windowDays} days (~${avgLoggedDayProtein}g protein/logged day; ${matchedMealsCount}/${loggedMealsCount} catalogue-matched). The ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown, not 0 kcal.`;
+        missingInfoText = `Missing information: ${unloggedDaysCount} of ${windowDays} days have no logged entries (unknown). Totals and averages reflect the ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'entry' : 'entries'} only and do not establish full-day completeness.`;
+        whyAmISeeingThis.push(
+          `Denominator: ${loggedMealsCount} confirmed ${loggedMealsCount === 1 ? 'meal' : 'meals'} on ${loggedDaysCount}/${windowDays} days (~${avgLoggedDayCalories} kcal and ~${avgLoggedDayProtein}g protein per logged day). The ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown, not 0 kcal.`,
+          `Catalogue evidence: ${matchedMealsCount}/${loggedMealsCount} meals matched the catalogue (${knownVegetableMealsCount} with documented vegetables/legumes, ${knownFriedMealsCount} fried).${
+            unknownIngredientMealsCount > 0 ? ` ${unknownIngredientMealsCount} custom/unmatched entry has unknown ingredients.` : ''
+          }`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Selected goal: ${translatedGoal}. Insights summarizes logged entries only without daily calorie target comparisons.`
+          );
+        }
+      }
+    } else {
+      // LOGGED ENTRIES WITH CATALOGUE MATCHES (NEVER ASSUMES FULL-DAY COMPLETENESS OR COMPARES DAILY CALORIE TARGETS)
+      const mealNames = Array.from(new Set(windowLogs.map(m => m.name).filter(Boolean)));
+      const mealPreview =
+        mealNames.length <= 2
+          ? mealNames.join(' & ')
+          : `${mealNames.slice(0, 2).join(', ')} +${mealNames.length - 2}`;
+
+      const rec = this.getContextualRecommendation(
+        profile,
+        windowDays === 1 ? windowLogs : [],
+        windowLogs,
+        availableFoods,
+        { optionOffset: options?.optionOffset ?? 0, dailyGoal, lang }
+      );
+
+      optionalNextStep = {
+        food: rec.food,
+        reason: rec.reason,
+        servingBasis: rec.servingBasis,
+        isCatalogueBacked: rec.isCatalogueBacked,
+        alternatives: rec.alternatives
+      };
+
+      const goalHeadlineSuffix =
+        explicitGoal && translatedGoal
+          ? ` · ${translatedGoal}`
+          : '';
+
+      if (lang === 'fr') {
+        headline =
+          windowDays === 1
+            ? `~${totalCalories} kcal et ~${totalProtein}g de protéines enregistrés aujourd’hui (${loggedMealsCount} repas)${goalHeadlineSuffix}`
+            : `~${avgLoggedDayCalories} kcal et ~${avgLoggedDayProtein}g de protéines/jour enregistré (${loggedDaysCount}/${windowDays} jours)${goalHeadlineSuffix}`;
+
+        const unknownClauseFr =
+          unknownIngredientMealsCount > 0
+            ? ` ${unknownIngredientMealsCount} entrée(s) hors catalogue ont des ingrédients inconnus (non comptées comme absence de légumes).`
+            : '';
+        const unloggedClauseFr =
+          unloggedDaysCount > 0
+            ? ` Les ${unloggedDaysCount} jour(s) non enregistré(s) sont traités comme inconnus, non 0 kcal.`
+            : ' Tout repas non enregistré reste inconnu.';
+
+        summary = `Basé uniquement sur ${loggedMealsCount} entrée(s) enregistrée(s) (${mealPreview}) : ${knownVegetableMealsCount}/${matchedMealsCount} plat(s) du catalogue incluent des légumes, feuilles ou légumineuses et ${knownFriedMealsCount}/${matchedMealsCount} sont frits. Le nombre de repas ou de jours enregistrés n’établit pas une saisie complète.${unknownClauseFr}${unloggedClauseFr}`;
+
+        whyAmISeeingThis.push(
+          `Dénominateur : ${loggedMealsCount} repas confirmé(s) sur ${loggedDaysCount}/${windowDays} jour(s) (~${avgLoggedDayCalories} kcal, ~${avgLoggedDayProtein}g P, ~${avgLoggedDayCarbs}g G, ~${avgLoggedDayFat}g L par jour enregistré).${
+            unloggedDaysCount > 0 ? ` Les ${unloggedDaysCount} jour(s) sans saisie sont traités comme inconnus, jamais comme 0 kcal.` : ''
+          }`,
+          `Preuves du catalogue : ${matchedMealsCount}/${loggedMealsCount} repas associés au catalogue (${knownVegetableMealsCount} avec légumes/légumineuses documentés, ${knownFriedMealsCount} frits). Les chiffres reflètent uniquement les entrées enregistrées.${
+            unknownIngredientMealsCount > 0
+              ? ` ${unknownIngredientMealsCount} entrée personnalisée a des ingrédients inconnus (aucun jugement qualitatif inventé).`
+              : ''
+          }`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Objectif choisi : ${translatedGoal}. Cette vue résume uniquement les entrées enregistrées sans comparaison à un objectif calorique quotidien.`
+          );
+        }
+      } else {
+        headline =
+          windowDays === 1
+            ? `~${totalCalories} kcal & ~${totalProtein}g protein logged today (${loggedMealsCount} ${loggedMealsCount === 1 ? 'meal' : 'meals'})${goalHeadlineSuffix}`
+            : `~${avgLoggedDayCalories} kcal & ~${avgLoggedDayProtein}g protein/logged day (${loggedDaysCount}/${windowDays} days)${goalHeadlineSuffix}`;
+
+        const unknownClauseEn =
+          unknownIngredientMealsCount > 0
+            ? ` ${unknownIngredientMealsCount} unmatched ${unknownIngredientMealsCount === 1 ? 'entry has' : 'entries have'} unknown ingredients (never treated as missing vegetables).`
+            : '';
+        const unloggedClauseEn =
+          unloggedDaysCount > 0
+            ? ` The ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown, not 0 kcal.`
+            : ' Any unlogged meals remain unknown.';
+
+        summary = `Based only on ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'entry' : 'entries'} (${mealPreview}): ${knownVegetableMealsCount} of ${matchedMealsCount} catalogue-matched ${matchedMealsCount === 1 ? 'dish includes' : 'dishes include'} documented vegetables, leafy greens, or legumes, and ${knownFriedMealsCount} of ${matchedMealsCount} ${knownFriedMealsCount === 1 ? 'uses' : 'use'} fried preparation. Counts of meals or logged days do not establish full-day completeness.${unknownClauseEn}${unloggedClauseEn}`;
+
+        whyAmISeeingThis.push(
+          `Denominator: ${loggedMealsCount} confirmed ${loggedMealsCount === 1 ? 'meal' : 'meals'} across ${loggedDaysCount}/${windowDays} ${windowDays === 1 ? 'day' : 'days'} (~${avgLoggedDayCalories} kcal, ~${avgLoggedDayProtein}g P, ~${avgLoggedDayCarbs}g C, ~${avgLoggedDayFat}g F per logged day).${
+            unloggedDaysCount > 0 ? ` The ${unloggedDaysCount} unlogged ${unloggedDaysCount === 1 ? 'day is' : 'days are'} treated as unknown, not 0 kcal.` : ''
+          }`,
+          `Catalogue evidence: ${matchedMealsCount} of ${loggedMealsCount} logged ${loggedMealsCount === 1 ? 'meal' : 'meals'} matched the catalogue (${knownVegetableMealsCount} with documented vegetables/legumes, ${knownFriedMealsCount} fried). Totals reflect logged entries only.${
+            unknownIngredientMealsCount > 0
+              ? ` ${unknownIngredientMealsCount} custom/unmatched entry has unknown ingredients and receives no fabricated quality judgment.`
+              : ''
+          }`
+        );
+        if (explicitGoal && translatedGoal) {
+          whyAmISeeingThis.push(
+            `Selected goal: ${translatedGoal}. Insights summarizes logged entries only without daily calorie target comparisons.`
+          );
+        }
+      }
+    }
+
+    return {
+      timeWindow,
+      windowDays,
+      windowLabel,
+      loggedMealsCount,
+      loggedDaysCount,
+      unloggedDaysCount,
+      matchedMealsCount,
+      unknownIngredientMealsCount,
+      knownVegetableMealsCount,
+      knownFriedMealsCount,
+      totalCalories,
+      totalProtein,
+      totalCarbs,
+      totalFat,
+      avgLoggedDayCalories,
+      avgLoggedDayProtein,
+      avgLoggedDayCarbs,
+      avgLoggedDayFat,
+      explicitGoal,
+      translatedGoal,
+      dailyGoal,
+      informationStatus,
+      isSufficientForRecommendation,
+      denominatorText,
+      headline,
+      summary,
+      missingInfoText,
+      whyAmISeeingThis,
+      optionalNextStep
+    };
+  }
+
   static evaluateGoalCompatibility(food: FoodItemTemplate | ConsumptionRecord | null | undefined, goal?: string | null) {
+    // Preserve crash-resistance fallback for invalid or synthetic event inputs
     if (!food || typeof food !== 'object' || !food.name || typeof food.name !== 'string' || !food.name.trim()) {
       return {
         level: 'Moderate',
@@ -505,8 +1026,25 @@ export class RecommendationEngine {
       };
     }
 
-    const currentGoal = goal || 'Eat Healthier';
-    const knowledge = NutritionKnowledgeRepository.searchFood(food.name);
+    const { isKnown, knowledge, matchedTemplate } = this.isKnownCatalogueFood(food);
+
+    // Prevent fabricated or unsupported qualitative judgments about unknown or custom foods
+    if (!isKnown) {
+      return {
+        level: 'Unknown',
+        reason: 'Ingredients and preparation are not documented in the MboaFit catalogue, so no qualitative judgment is made.'
+      };
+    }
+
+    // Do NOT fabricate goal-specific judgments when the user has not chosen a goal
+    if (!goal || typeof goal !== 'string' || !goal.trim()) {
+      return {
+        level: 'None',
+        reason: 'No personal goal selected.'
+      };
+    }
+
+    const currentGoal = goal.trim();
     
     if (knowledge && knowledge.goalCompatibility) {
        let goalKey: keyof typeof knowledge.goalCompatibility | undefined;
@@ -521,14 +1059,7 @@ export class RecommendationEngine {
        }
     }
 
-    let richFood: any = food;
-    if (!richFood.goalCompatibility) {
-       const foodName = food.name.toLowerCase();
-       const matched = commonFoods.find(f => f?.name && f.name.toLowerCase() === foodName);
-       if (matched && matched.goalCompatibility) {
-           richFood = matched;
-       }
-    }
+    const richFood: any = matchedTemplate || food;
 
     if (richFood.goalCompatibility && richFood.goalCompatibility[currentGoal]) {
        return richFood.goalCompatibility[currentGoal];
@@ -536,42 +1067,39 @@ export class RecommendationEngine {
 
     const analysis = this.analyzeFood(food);
     let level = 'Moderate';
-    let reason = 'Can be enjoyed in moderation.';
+    let reason = 'Can be enjoyed as part of a varied diet.';
     
     if (currentGoal === 'Lose Weight') {
       if (analysis.healthScore >= 80 && analysis.satietyScore >= 60) {
         level = 'Excellent';
-        reason = 'Low in calorie density and keeps you full.';
-      } else if (analysis.healthScore < 60) {
+        reason = 'Moderate energy density and helps with satiety.';
+      } else if (analysis.healthScore > 0 && analysis.healthScore < 60) {
         level = 'Poor';
-        reason = 'High in calories and may slow down weight loss.';
+        reason = 'Higher in energy density per serving.';
       }
     } else if (currentGoal === 'Build Muscle') {
-      if (analysis.goodSourceOf.includes('Protein')) {
+      if (analysis.goodSourceOf.includes('Protein') || (richFood.protein && richFood.protein >= 18)) {
         level = 'Excellent';
-        reason = 'Provides essential amino acids for muscle repair.';
+        reason = 'Provides protein to support muscle maintenance and growth.';
       } else if (analysis.goodSourceOf.includes('Carbohydrates')) {
         level = 'Moderate';
-        reason = 'Provides necessary energy for workouts.';
+        reason = 'Provides carbohydrates for training energy.';
       }
     } else if (currentGoal === 'Gain Weight') {
-      if (analysis.bestFor.includes('Weight Gain')) {
+      if (analysis.bestFor.includes('Weight Gain') || (richFood.calories && richFood.calories >= 500)) {
         level = 'Excellent';
-        reason = 'Helps you easily reach your calorie surplus.';
+        reason = 'Energy-dense dish that helps increase daily calorie intake.';
       } else {
         level = 'Moderate';
-        reason = 'Good for nutrients, but low in total energy.';
+        reason = 'Contributes nutrients with moderate total energy.';
       }
-    } else {
+    } else if (currentGoal === 'Eat Healthier' || currentGoal === 'Maintain Weight') {
       if (analysis.healthScore >= 80) {
          level = 'Excellent';
-         reason = 'Rich in nutrients and supports overall health.';
-      } else if (analysis.healthScore < 60) {
-         level = 'Moderate';
-         reason = 'Enjoy occasionally, but focus on whole foods.';
+         reason = 'Balanced nutrient profile from the MboaFit catalogue.';
       } else {
-         level = 'Excellent';
-         reason = 'Provides good energy for daily activities.';
+         level = 'Moderate';
+         reason = 'Fits into a balanced weekly rotation.';
       }
     }
     
@@ -583,55 +1111,65 @@ export class RecommendationEngine {
     currentDayLogs: ConsumptionRecord[],
     dailyGoal: number
   ): DailySummaryResult {
-    const goal = profile?.primaryGoal || 'Eat Healthier';
+    const explicitGoal = profile?.primaryGoal || null;
     const safeLogs = (currentDayLogs || []).filter(c => c && typeof c === 'object');
     const cals = safeLogs.reduce((sum, c) => sum + (c.calories || 0), 0);
     const protein = safeLogs.reduce((sum, c) => sum + (c.protein || 0), 0);
-    const nutritionScore = this.calculateOverallScore(safeLogs, dailyGoal, goal);
+    const classification = this.classifyLoggedMeals(safeLogs);
+    const nutritionScore = this.calculateOverallScore(safeLogs, dailyGoal, explicitGoal || '');
     
-    let biggestSuccess = "You successfully logged your meals today.";
-    if (protein > 50) biggestSuccess = "Excellent protein intake today, supporting muscle maintenance and satiety.";
-    else if (cals <= dailyGoal && goal === 'Lose Weight') biggestSuccess = "You stayed within your calorie target.";
-    else if (cals > dailyGoal * 0.8 && goal === 'Gain Weight') biggestSuccess = "Great job reaching a calorie surplus.";
+    let biggestSuccess = "You logged your meals today.";
+    if (protein > 50) biggestSuccess = "Solid estimated protein intake logged today.";
+    else if (cals <= dailyGoal && explicitGoal === 'Lose Weight') biggestSuccess = "Logged intake is within your daily calorie reference.";
+    else if (cals > dailyGoal * 0.8 && explicitGoal === 'Gain Weight') biggestSuccess = "Logged intake is approaching your calorie surplus reference.";
     
-    let improvement = "Aim for a more balanced macronutrient profile.";
-    let dailyFocus = "Keep aiming for a colorful plate with a good mix of carbohydrates, protein, and fresh foods.";
-    let goalProgress = "On Track";
+    let improvement = "Keep logging confirmed portions to track your weekly balance.";
+    let dailyFocus = "";
+    let goalProgress = explicitGoal ? "In Progress" : "Logged";
     
     if (safeLogs.length === 0) {
-      biggestSuccess = "Taking the first step by opening the app.";
-      improvement = "You haven't logged any meals today.";
-      dailyFocus = "Start logging your meals to receive personalized coaching. Even small snacks matter!";
+      biggestSuccess = "Ready when you are.";
+      improvement = "No meals logged yet today.";
+      dailyFocus = "";
       goalProgress = "Waiting for data";
+    } else if (classification.matchedCount === 0) {
+      // Unknown ingredients only — do not make unsupported food-group or goal claims
+      improvement = "Logged entries are custom or unclassified.";
+      dailyFocus = "Your estimated calories and macros are recorded. Match dishes to the MboaFit catalogue when possible to see ingredient-based suggestions.";
+      goalProgress = "Partial Data";
     } else {
-      if (goal === 'Lose Weight' && cals > dailyGoal) {
-        improvement = "Calorie target exceeded.";
-        dailyFocus = "You've exceeded your daily energy goal. Tomorrow is a new day—small improvements lead to sustainable weight loss.";
-        goalProgress = "Slightly Over Target";
-      } else if (goal === 'Lose Weight') {
-        improvement = "Include more fiber in your diet.";
-        dailyFocus = "Add one serving of vegetables or a piece of fruit today to boost your fiber intake.";
-        goalProgress = "Supports Weight Loss";
-      } else if (goal === 'Build Muscle') {
-        if (protein < 50) {
-           improvement = "Protein intake is too low for optimal muscle synthesis.";
-           dailyFocus = "Today's meals were a little low in protein. Adding beans, eggs, fish, or chicken tomorrow would create a better balance.";
-           goalProgress = "Needs More Protein";
+      if (explicitGoal === 'Lose Weight') {
+        if (cals > dailyGoal) {
+          improvement = "Above daily energy reference.";
+          dailyFocus = `Today's logged meals total ~${Math.round(cals)} kcal vs. your ~${dailyGoal} kcal reference. If you're hungry later, a lighter steamed or grilled dish can help balance the week.`;
+          goalProgress = "Above Reference";
+        } else if (classification.knownVegetableMealsCount === 0 && classification.matchedCount >= 2) {
+          improvement = "Optional fiber boost.";
+          dailyFocus = "Across your catalogue-matched meals today, no leafy vegetable dish is logged yet. Adding a vegetable side or sauce is one optional way to add fiber.";
+          goalProgress = "Supports Weight Loss";
+        }
+      } else if (explicitGoal === 'Build Muscle') {
+        if (protein < 45) {
+           improvement = "Optional protein addition.";
+           dailyFocus = `Today's logged meals provide ~${Math.round(protein)}g estimated protein so far. Beans, fish, eggs, or chicken are easy local options if you want more protein.`;
+           goalProgress = "Building Protein";
         } else {
-           improvement = "Ensure you are getting enough rest to complement your diet.";
-           dailyFocus = "Great consistency so far. Make sure you're pairing your workouts with enough protein and carbs for recovery.";
+           improvement = "Steady protein logged.";
+           dailyFocus = `You've logged ~${Math.round(protein)}g estimated protein across ${safeLogs.length} meals today toward your muscle-building goal.`;
            goalProgress = "Supports Muscle Building";
         }
-      } else if (goal === 'Gain Weight') {
+      } else if (explicitGoal === 'Gain Weight') {
         if (cals < dailyGoal * 0.8) {
-           improvement = "Calorie intake is too low for weight gain.";
-           dailyFocus = "Add some healthy fats like groundnuts or avocado to easily increase your energy intake.";
-           goalProgress = "Needs More Calories";
+           improvement = "Energy intake below target.";
+           dailyFocus = `You've logged ~${Math.round(cals)} kcal so far today toward your ~${dailyGoal} kcal reference. Energy-dense local staples like groundnut sauces, avocado, or plantain can help add calories.`;
+           goalProgress = "Building Surplus";
         } else {
-           improvement = "Focus on nutrient-dense foods, not just empty calories.";
-           dailyFocus = "You're building healthy weight. Keep fueling your body with whole foods.";
+           improvement = "Steady energy intake.";
+           dailyFocus = `You've logged ~${Math.round(cals)} kcal across ${safeLogs.length} meals today toward your weight-gain goal.`;
            goalProgress = "Supports Weight Gain";
         }
+      } else if (classification.knownVegetableMealsCount === 0 && classification.matchedCount >= 2) {
+        dailyFocus = "Across your catalogue-matched meals today, no vegetable or leafy dish is logged yet. A traditional leafy sauce or side is one optional addition.";
       }
     }
     

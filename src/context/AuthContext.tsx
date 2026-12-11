@@ -69,11 +69,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, provider);
     } catch (err: any) {
-      console.error('Google sign in error:', err);
-      // Don't show error if user simply closed the popup
-      if (err.code !== 'auth/popup-closed-by-user') {
-        setError(err.message || 'Failed to sign in with Google');
+      if (
+        err?.code === 'auth/popup-closed-by-user' ||
+        err?.code === 'auth/cancelled-popup-request'
+      ) {
+        return;
       }
+      console.warn('Google sign in error:', err);
+      setError(err?.message || 'Failed to sign in with Google');
     }
   };
 

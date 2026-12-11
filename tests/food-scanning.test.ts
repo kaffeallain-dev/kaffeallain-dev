@@ -551,25 +551,21 @@ test('10. Rendered ResultsScreen blocks View Analysis until BOTH food and valid 
     assert.ok(container.textContent?.includes('Not measured from photo'), 'Must label portion as unmeasured from photo');
     assert.ok(container.textContent?.includes('kitchen scale'), 'Must inform user a kitchen scale gives best accuracy');
 
-    // View Analysis disabled before food confirmation
-    const viewBtnBeforeFood = getButtons().find(b => b.textContent?.includes('View Analysis'))!;
-    assert.equal(viewBtnBeforeFood.disabled, true);
+    // Strong unambiguous canonical match ("rice and beans" -> "Rice and Beans") is preselected immediately
+    assert.ok(
+      container.querySelector('[data-testid="scan-matched-label-0"]')?.textContent?.includes('Rice and Beans'),
+      'Strong unambiguous canonical match Rice and Beans must be preselected immediately'
+    );
 
-    // Step 1: Confirm food identity
-    const confirmFoodBtn = getButtons().find(b => b.textContent?.includes('Confirm Rice and Beans'))!;
-    await act(async () => {
-      confirmFoodBtn.click();
-    });
-
-    // Food confirmed, but portion NOT confirmed yet -> View Analysis MUST STILL be disabled!
+    // Food preselected, but portion NOT confirmed yet -> View Analysis MUST STILL be disabled!
     const viewBtnBeforePortion = getButtons().find(b => b.textContent?.includes('View Analysis'))!;
     assert.equal(
       viewBtnBeforePortion.disabled,
       true,
-      'View Analysis must remain disabled after food confirmation until portion is also confirmed'
+      'View Analysis must remain disabled after food preselection until portion is explicitly confirmed'
     );
 
-    // Documented serving estimates (150g / 300g / 450g) are shown and labelled as estimates
+    // Documented serving estimates (150g / 300g / 450g) are shown immediately and labelled as estimates
     assert.ok(container.textContent?.includes('~150g'), 'Small estimate (0.5x = 150g) must appear');
     assert.ok(container.textContent?.includes('~300g'), 'Regular estimate (1x = 300g) must appear');
     assert.ok(container.textContent?.includes('~450g'), 'Large estimate (1.5x = 450g) must appear');
@@ -771,12 +767,11 @@ test('12. Rendered ResultsScreen for matched food with missing serving weight (2
 
     const getButtons = () => Array.from(container.querySelectorAll('button')) as HTMLButtonElement[];
 
-    // Confirm Fried Eggs
-    const confirmEggsBtn = getButtons().find(b => b.textContent?.includes('Confirm Fried Eggs'))!;
-    assert.ok(confirmEggsBtn, 'Confirm Fried Eggs button must be rendered');
-    await act(async () => {
-      confirmEggsBtn.click();
-    });
+    // Strong unambiguous canonical match ("Fried Eggs" -> "Fried Eggs") is preselected immediately
+    assert.ok(
+      container.querySelector('[data-testid="scan-matched-label-0"]')?.textContent?.includes('Fried Eggs'),
+      'Strong unambiguous canonical match Fried Eggs must be preselected immediately'
+    );
 
     // No default grams invented (input value must be blank "") and no Small/Regular/Large gram presets
     const gramsInput = container.querySelector('input[id="scan-grams-0"]') as HTMLInputElement;

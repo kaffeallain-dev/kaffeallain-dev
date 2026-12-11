@@ -1,10 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { MealCategory, FoodItemTemplate, CustomFoodTemplate, ConsumptionRecord } from '../types';
 import { commonFoods } from '../data/foodDatabase';
 import { getCompositeMeals } from '../data/compositeMeals';
-import { Search, ChevronLeft, Check, Plus, Save, Zap, Target } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Search, ChevronLeft, Check, Plus, Save, Zap, Target, Clock, X } from 'lucide-react';
 import { RecommendationEngine } from '../lib/RecommendationEngine';
 import {
   PortionPreset,
@@ -15,10 +14,17 @@ import {
   isValidServingMultiplier
 } from '../lib/nutritionScaling';
 import { useI18n } from '../lib/i18n';
-import { parseCustomFoodDraft, hasCatalogueGuidance } from '../lib/manualFood';
+import {
+  parseCustomFoodDraft,
+  hasCatalogueGuidance,
+  getRecentFoodsFromHistory,
+  searchCatalogueFoods,
+  normalizeFoodSearchText,
+  describeFoodServingBasis
+} from '../lib/manualFood';
 
 export default function LogFoodView({ initialMeal, initialFood, initialRecord, onBack }: { initialMeal: MealCategory, initialFood?: FoodItemTemplate | null, initialRecord?: ConsumptionRecord | null, onBack: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { settings, addConsumption, updateConsumption, customFoods, allConsumptions, addCustomFood } = useData();
   const [mealCategory, setMealCategory] = useState<MealCategory>(() => {
     if (initialRecord) return initialRecord.mealCategory;
@@ -37,8 +43,9 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
 
   const [selectedFood, setSelectedFood] = useState<FoodItemTemplate | null>(() => {
     if (initialRecord && typeof initialRecord === 'object' && typeof initialRecord.name === 'string' && initialRecord.name.trim().length > 0) {
+      const normInitial = normalizeFoodSearchText(initialRecord.name);
       const match = [...customFoods, ...commonFoods, ...getCompositeMeals()].find(
-        f => (f.id && f.id === initialRecord.foodId) || ((f.name || '').toLowerCase() === initialRecord.name.toLowerCase())
+        f => (f.id && f.id === initialRecord.foodId) || (normalizeFoodSearchText(f.name) === normInitial)
       );
       if (match) {
         return match;
@@ -102,6 +109,16 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
     else setCustomGramsInput('');
     setCustomInputMode('servings');
   };
+
+  const prevInitialFoodIdRef = useRef<string | undefined>(initialFood?.id);
+  useEffect(() => {
+    if (initialFood && initialFood.id !== prevInitialFoodIdRef.current) {
+      prevInitialFoodIdRef.current = initialFood.id;
+      handleSelectFood(initialFood);
+    } else if (!initialFood) {
+      prevInitialFoodIdRef.current = undefined;
+    }
+  }, [initialFood]);
 
   const activeCustomInput = customInputMode === 'grams' ? customGramsInput : servings;
   const effectiveMultiplier = useMemo(() => {
@@ -194,66 +211,36 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
   const [customServingSize, setCustomServingSize] = useState(t('manual_default_serving'));
   const customDraft = parseCustomFoodDraft({ name: customName, calories: customCals, protein: customProtein, carbs: customCarbs, fat: customFat, servingSizeText: customServingSize });
 
+  const prevOwnerIdRef = useRef(settings.id);
+  useEffect(() => {
+    if (prevOwnerIdRef.current !== settings.id) {
+      prevOwnerIdRef.current = settings.id;
+      setSelectedFood(null);
+      setSearchQuery('');
+      setIsCreatingCustom(false);
+      setCustomName('');
+      setCustomCals('');
+      setCustomProtein('');
+      setCustomCarbs('');
+      setCustomFat('');
+    }
+  }, [settings.id]);
+
   const recentFoods = useMemo(() => {
-    if (searchQuery) return [];
-    const counts = allConsumptions.reduce((acc, curr) => {
-      acc[curr.name] = (acc[curr.name] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-    const sortedNames = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 5);
-    return sortedNames.map(name => allAvailableFoods.find(f => f.name === name)).filter(Boolean) as FoodItemTemplate[];
+    if (searchQuery.trim()) return [];
+    return getRecentFoodsFromHistory(allConsumptions, allAvailableFoods, 6);
   }, [allConsumptions, allAvailableFoods, searchQuery]);
 
   const quickLogFoods = useMemo(() => {
-    if (searchQuery) return [];
-    return allAvailableFoods.filter(f => f.popularity === 'Very Common').slice(0, 25);
-  }, [allAvailableFoods, searchQuery]);
+    if (searchQuery.trim()) return [];
+    const recentIdSet = new Set(recentFoods.map(f => f.id));
+    return allAvailableFoods
+      .filter(f => f.popularity === 'Very Common' && !recentIdSet.has(f.id))
+      .slice(0, 25);
+  }, [allAvailableFoods, recentFoods, searchQuery]);
 
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    const query = searchQuery.toLowerCase();
-    const queryWords = query.split(/[\s,&+]+/).filter(w => w !== 'and' && w !== 'with' && w.length > 1);
-    
-    return allAvailableFoods.filter(f => {
-      if (!f || typeof f !== 'object' || typeof f.name !== 'string' || !f.name.trim()) return false;
-      const matchExactName = f.name.toLowerCase().includes(query);
-      const matchExactAlias = Array.isArray(f.aliases) && f.aliases.some(a => a && typeof a === 'string' && a.toLowerCase().includes(query));
-      if (matchExactName || matchExactAlias) return true;
-      
-      if (queryWords.length > 1) {
-         const nameAndAliases = [f.name, ...(Array.isArray(f.aliases) ? f.aliases : [])].filter(s => typeof s === 'string').map(s => s.toLowerCase());
-         const matchesAnyString = nameAndAliases.some(str => 
-             queryWords.every(qw => str.includes(qw))
-         );
-         if (matchesAnyString) return true;
-      }
-      return false;
-    }).sort((a, b) => {
-      if (queryWords.length > 1) {
-         const aIsCombo = (a as any).isComposite || a.foodType === 'Combo';
-         const bIsCombo = (b as any).isComposite || b.foodType === 'Combo';
-         if (aIsCombo && !bIsCombo) return -1;
-         if (!aIsCombo && bIsCombo) return 1;
-      }
-      // Sort by popularity first
-      const popOrder: Record<string, number> = { 'Very Common': 0, 'Common': 1, 'Occasional': 2, 'Rare': 3 };
-      const popA = popOrder[a.popularity || 'Rare'] ?? 3;
-      const popB = popOrder[b.popularity || 'Rare'] ?? 3;
-      if (popA !== popB) return popA - popB;
-
-      // Sort Frequently Eaten by Students/Campus Meals higher
-      const catOrder = (cat?: string) => {
-        if (cat === 'Frequently Eaten by Students') return 0;
-        if (cat === 'Campus Meals') return 1;
-        if (cat === 'International') return 3;
-        return 2;
-      };
-      const catA = catOrder(a.category);
-      const catB = catOrder(b.category);
-      if (catA !== catB) return catA - catB;
-
-      return 0;
-    }).slice(0, 30);
+    return searchCatalogueFoods(searchQuery, allAvailableFoods, 30);
   }, [searchQuery, allAvailableFoods]);
 
   const handleLogFood = async () => {
@@ -405,6 +392,7 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
     const scaledServingDesc = effectiveMultiplier !== null
       ? formatServingDescription(selectedFood.servingSizeText, effectiveMultiplier, baseGrams)
       : selectedFood.servingSizeText || '1 serving';
+    const servingBasisInfo = describeFoodServingBasis(selectedFood, lang);
 
     return (
       <div className="max-w-md mx-auto w-full bg-white min-h-screen pb-32">
@@ -424,7 +412,7 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
           <h1 className="text-xl font-bold text-gray-900">{initialRecord ? t('manual_edit_meal') : t('manual_add_food')}</h1>
         </header>
 
-        <div className="p-6 space-y-8">
+        <div className="p-6 space-y-6">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-1 uppercase tracking-tight">{selectedFood.name}</h2>
             {((selectedFood as any).isComposite || selectedFood.foodType === 'Combo') && (selectedFood as any).components && (
@@ -432,11 +420,29 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
                 {(selectedFood as any).components.join(' served with ')}
               </p>
             )}
-            <p className={`font-medium text-sm inline-block px-3 py-1 rounded-lg mb-4 mt-1 ${
+            <p className={`font-medium text-sm inline-block px-3 py-1 rounded-lg mb-3 mt-1 ${
               isValidPortion ? 'text-emerald-700 bg-emerald-50' : 'text-red-700 bg-red-50'
             }`}>
-              {isValidPortion ? `~${totalCals} kcal · ${scaledServingDesc}` : t('manual_valid_portion')}
+              {isValidPortion
+                ? t('manual_estimated_for_portion', { portion: scaledServingDesc, kcal: totalCals })
+                : t('manual_valid_portion')}
             </p>
+
+            {/* Recorded Serving Basis & Source Transparency Card */}
+            <div
+              data-testid="food-serving-basis-card"
+              className="mb-5 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5 space-y-1"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                {t('manual_serving_basis_title')}
+              </p>
+              <p data-testid="food-serving-basis-text" className="text-xs font-semibold text-gray-900">
+                {servingBasisInfo.basisLine}
+              </p>
+              <p data-testid="food-source-transparency-note" className="text-xs text-gray-600 leading-relaxed">
+                {servingBasisInfo.sourceNote}
+              </p>
+            </div>
             
             {(() => {
               const userGoal = settings.profile?.primaryGoal;
@@ -456,22 +462,25 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
               const intel = RecommendationEngine.analyzeFood(selectedFood);
               
               const formatGoal = (g: string) => {
-                if (g === 'Lose Weight') return 'WEIGHT LOSS';
-                if (g === 'Build Muscle') return 'MUSCLE BUILDING';
-                if (g === 'Gain Weight') return 'WEIGHT GAIN';
-                return 'GENERAL HEALTH';
+                if (g === 'Lose Weight') return t('goal_lose_weight').toUpperCase();
+                if (g === 'Build Muscle') return t('goal_build_muscle').toUpperCase();
+                if (g === 'Gain Weight') return t('goal_gain_weight').toUpperCase();
+                if (g === 'Maintain Weight') return t('goal_maintain_weight').toUpperCase();
+                return t('goal_eat_healthier').toUpperCase();
               };
               
-              const levelText = `${comp.level.toUpperCase()} FOR`;
+              const levelText = lang === 'fr'
+                ? `${comp.level === 'Excellent' ? 'EXCELLENT' : comp.level === 'Moderate' ? 'MODÉRÉ' : 'LIMITÉ'} POUR`
+                : `${comp.level.toUpperCase()} FOR`;
               
               const getIntelSections = () => {
                   const sections = [];
                   
                   if (intel.bestFor && intel.bestFor.length > 0) {
-                    sections.push({ id: 'bestFor', title: 'Best For', type: 'tags', data: intel.bestFor });
+                    sections.push({ id: 'bestFor', title: t('manual_best_for'), type: 'tags', data: intel.bestFor });
                   }
                   if (intel.goodSourceOf && intel.goodSourceOf.length > 0) {
-                    sections.push({ id: 'goodSourceOf', title: 'Good Source Of', type: 'tags', data: intel.goodSourceOf });
+                    sections.push({ id: 'goodSourceOf', title: t('manual_good_source_of'), type: 'tags', data: intel.goodSourceOf });
                   }
                   
                   const makeItBetter = [];
@@ -482,15 +491,15 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
                     makeItBetter.push(selectedFood.preparationNotes);
                   }
                   if (makeItBetter.length > 0) {
-                    sections.push({ id: 'makeItBetter', title: 'Make It Better', type: 'text', data: makeItBetter.join(' • '), color: 'text-emerald-600' });
+                    sections.push({ id: 'makeItBetter', title: t('manual_make_it_better'), type: 'text', data: makeItBetter.join(' • '), color: 'text-emerald-600' });
                   }
                   
                   if (intel.suggestedPairing && intel.suggestedPairing !== 'None') {
-                    sections.push({ id: 'pairing', title: 'Pairing', type: 'text', data: intel.suggestedPairing, color: 'text-blue-600' });
+                    sections.push({ id: 'pairing', title: t('manual_pairing'), type: 'text', data: intel.suggestedPairing, color: 'text-blue-600' });
                   }
                   
                   if (intel.potentialConcerns && intel.potentialConcerns.length > 0) {
-                    sections.push({ id: 'concerns', title: 'Potential Concerns', type: 'text', data: intel.potentialConcerns.join(', '), color: 'text-amber-600' });
+                    sections.push({ id: 'concerns', title: t('manual_potential_concerns'), type: 'text', data: intel.potentialConcerns.join(', '), color: 'text-amber-600' });
                   }
                   
                   if (userGoal === 'Lose Weight') {
@@ -536,7 +545,7 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
                   
                   {hasIntel && (
                     <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-                      <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-emerald-500" /> Food Intelligence</h3>
+                      <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-emerald-500" /> {t('manual_catalogue_notes_title')}</h3>
                       
                       <div className="grid grid-cols-1 gap-y-4 text-sm">
                         {sections.map(sec => (
@@ -558,7 +567,7 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
                         
                         {intel.recommendedFrequency && (
                           <div className="flex justify-between items-center bg-white p-3 rounded-lg border border-gray-100 shadow-sm mt-1">
-                            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Frequency</span>
+                            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('manual_frequency')}</span>
                             <span className={`text-xs font-bold px-2 py-1 rounded-md ${
                               intel.recommendedFrequency === 'Daily' ? 'bg-emerald-100 text-emerald-700' :
                               intel.recommendedFrequency === 'Occasional' ? 'bg-blue-100 text-blue-700' :
@@ -572,22 +581,25 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
                 </div>
               );
             })()}
-
-            
           </div>
 
-          <div className="grid grid-cols-3 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-100">
-            <div className="text-center">
-              <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('protein')}</p>
-              <p className="font-bold text-gray-900">{totalProt}g</p>
-            </div>
-            <div className="text-center border-l border-r border-gray-200">
-              <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('carbs')}</p>
-              <p className="font-bold text-gray-900">{totalCarb}g</p>
-            </div>
-            <div className="text-center">
-              <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('fat')}</p>
-              <p className="font-bold text-gray-900">{totalFat}g</p>
+          <div data-testid="food-macros-estimates" className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2.5">
+            <p className="text-xs font-bold text-gray-600 uppercase tracking-wider text-center">
+              {t('manual_estimated_macros_for', { portion: scaledServingDesc })}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="text-center">
+                <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('protein')}</p>
+                <p className="font-bold text-gray-900">~{totalProt}g</p>
+              </div>
+              <div className="text-center border-l border-r border-gray-200">
+                <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('carbs')}</p>
+                <p className="font-bold text-gray-900">~{totalCarb}g</p>
+              </div>
+              <div className="text-center">
+                <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">{t('fat')}</p>
+                <p className="font-bold text-gray-900">~{totalFat}g</p>
+              </div>
             </div>
           </div>
 
@@ -788,9 +800,9 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
 
           <div className="pt-6">
             <div className="flex justify-between items-end mb-4">
-              <span className="text-gray-500 font-medium">{t('calories')}</span>
+              <span className="text-gray-500 font-medium">{t('manual_estimated_calories')}</span>
               <span className="text-3xl font-bold text-gray-900">
-                {isValidPortion ? `~${scaledNutrients.calories}` : '—'}
+                {isValidPortion ? `~${scaledNutrients.calories} kcal` : '—'}
               </span>
             </div>
             <button
@@ -828,54 +840,115 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
       </header>
 
       <div className="p-6 flex-1 flex flex-col">
-        <div className="relative mb-6">
+        <div className="relative mb-3">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="h-5 w-5 text-gray-400" />
           </div>
           <input
             type="text"
+            aria-label={t('search_food')}
             placeholder={t('search_food')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-11 pr-4 py-4 bg-gray-50 border border-gray-200 rounded-2xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
+            className="w-full pl-11 pr-11 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-colors"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              data-testid="clear-search-btn"
+              aria-label={t('manual_clear_search')}
+              onClick={() => setSearchQuery('')}
+              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-700"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+
+        <div className="mb-5 flex items-center justify-end">
+          <button
+            type="button"
+            data-testid="open-custom-food-btn"
+            onClick={() => {
+              setCustomName(searchQuery.trim());
+              setIsCreatingCustom(true);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50/80 hover:bg-emerald-100 border border-emerald-200/70 px-3 py-2 rounded-xl transition-colors min-h-[38px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t('manual_create_custom')}
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto -mx-6 px-6">
-          {!searchQuery && recentFoods.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Recently Logged</h3>
-              <ul className="space-y-2">
-                {recentFoods.map(food => (
-                  <li key={`recent-${food.id}`}>
-                    <button
-                      onClick={() => handleSelectFood(food)}
-                      className="w-full flex justify-between items-center p-4 bg-gray-50 rounded-xl hover:bg-emerald-50 transition-colors text-left border border-transparent hover:border-emerald-100"
-                    >
-                      <div className="flex-1 pr-4">
-                        <p className="font-semibold text-gray-900">{food.name}</p>
-                        <p className="text-sm text-gray-500 mt-0.5">{food.servingSizeText} &middot; ~{food.calories} kcal</p>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {!searchQuery.trim() && (
+            <section
+              data-testid="recent-foods-section"
+              aria-label={t('manual_recent_foods')}
+              className="mb-6"
+            >
+              <div className="flex items-baseline justify-between gap-2 mb-2.5">
+                <h3 className="text-xs font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  {t('manual_recent_foods')}
+                </h3>
+                <span className="text-[11px] text-gray-400">
+                  {t('manual_recent_foods_hint')}
+                </span>
+              </div>
+
+              {recentFoods.length > 0 ? (
+                <ul className="space-y-2">
+                  {recentFoods.map(food => (
+                    <li key={`recent-${food.id}`}>
+                      <button
+                        type="button"
+                        data-testid="recent-food-item"
+                        onClick={() => handleSelectFood(food)}
+                        className="w-full flex justify-between items-center p-3.5 bg-emerald-50/50 rounded-xl hover:bg-emerald-50 transition-colors text-left border border-emerald-100/80 hover:border-emerald-200 min-h-[56px]"
+                      >
+                        <div className="flex-1 pr-3 min-w-0">
+                          <p className="font-semibold text-gray-900 truncate">{food.name}</p>
+                          <p className="text-xs text-gray-500 mt-0.5 truncate">
+                            {food.servingSizeText} &middot; ~{food.calories} kcal
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold text-emerald-700 shrink-0">
+                          {t('portion_size')} &rarr;
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div
+                  data-testid="recent-foods-empty"
+                  className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-500"
+                >
+                  {t('manual_recent_empty')}
+                </div>
+              )}
+            </section>
           )}
 
-          {!searchQuery && quickLogFoods.length > 0 && (
+          {!searchQuery.trim() && quickLogFoods.length > 0 && (
             <div className="mb-6">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">{t('quick_add')}</h3>
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                {t('quick_add')}
+              </h3>
               <ul className="space-y-2">
                 {quickLogFoods.map(food => (
                   <li key={`quick-${food.id}`}>
                     <button
+                      type="button"
                       onClick={() => handleSelectFood(food)}
-                      className="w-full flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl hover:border-amber-200 hover:bg-amber-50 transition-colors text-left shadow-sm"
+                      className="w-full flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl hover:border-amber-200 hover:bg-amber-50 transition-colors text-left shadow-sm min-h-[56px]"
                     >
-                      <div className="flex-1 pr-4">
-                        <p className="font-semibold text-gray-900">{food.name}</p>
-                        <p className="text-sm text-gray-500 mt-0.5">{food.servingSizeText} &middot; ~{food.calories} kcal</p>
+                      <div className="flex-1 pr-4 min-w-0">
+                        <p className="font-semibold text-gray-900 truncate">{food.name}</p>
+                        <p className="text-sm text-gray-500 mt-0.5 truncate">
+                          {food.servingSizeText} &middot; ~{food.calories} kcal
+                        </p>
                       </div>
                     </button>
                   </li>
@@ -884,22 +957,24 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
             </div>
           )}
 
-          {!searchQuery && recentFoods.length === 0 && quickLogFoods.length === 0 && (
-            <div className="text-center py-10 opacity-60">
+          {!searchQuery.trim() && recentFoods.length === 0 && quickLogFoods.length === 0 && (
+            <div className="text-center py-8 opacity-60">
               <p className="text-gray-500">{t('manual_search_hint')}</p>
             </div>
           )}
 
-          {searchQuery && searchResults.length === 0 && (
-            <div className="text-center py-10">
+          {searchQuery.trim() && searchResults.length === 0 && (
+            <div data-testid="no-search-results" className="text-center py-10">
               <h3 className="text-lg font-bold text-gray-900 mb-2">{t('manual_no_matching_food')}</h3>
               <p className="text-gray-500 mb-6">{t('manual_try_name')}</p>
-              <button 
+              <button
+                type="button"
+                data-testid="empty-create-custom-btn"
                 onClick={() => {
-                  setCustomName(searchQuery);
+                  setCustomName(searchQuery.trim());
                   setIsCreatingCustom(true);
                 }}
-                className="text-emerald-600 font-semibold hover:text-emerald-700 flex items-center justify-center gap-1 mx-auto bg-emerald-50 px-4 py-2 rounded-xl"
+                className="text-emerald-600 font-semibold hover:text-emerald-700 flex items-center justify-center gap-1 mx-auto bg-emerald-50 px-4 py-2.5 rounded-xl min-h-[44px]"
               >
                 <Plus className="w-4 h-4" />
                 {t('manual_create_custom')}
@@ -907,44 +982,49 @@ export default function LogFoodView({ initialMeal, initialFood, initialRecord, o
             </div>
           )}
 
-          {searchQuery && searchResults.length > 0 && (
+          {searchQuery.trim() && searchResults.length > 0 && (
             <div className="space-y-6 pb-10">
               {Array.from(new Set(searchResults.map(f => f.category || 'Other'))).map(cat => {
                 const group = searchResults.filter(f => (f.category || 'Other') === cat);
                 if (group.length === 0) return null;
                 return (
                   <div key={cat}>
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
+                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2.5">
                       {cat}
                     </h3>
                     <ul className="space-y-2">
                       {group.map(food => {
-                        const isCombo = (food as any).isComposite || food.foodType === 'Combo';
+                        const isCombo = (food as FoodItemTemplate & { isComposite?: boolean }).isComposite || food.foodType === 'Combo';
                         return (
-                        <li key={food.id}>
-                          <button
-                            onClick={() => handleSelectFood(food)}
-                            className="w-full flex justify-between items-center p-4 bg-gray-50 rounded-xl hover:bg-emerald-50 transition-colors text-left group"
-                          >
-                            <div className="flex-1 pr-4">
-                              <p className="font-semibold text-gray-900 group-hover:text-emerald-900 flex items-center gap-2">
-                                {food.name}
-                                {isCombo && (
-                                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded shrink-0">
-                                    Combo
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-sm text-gray-500 group-hover:text-emerald-600 mt-0.5">{food.servingSizeText} &middot; ~{food.calories} kcal</p>
-                            </div>
-                            {food.category === 'Local' && (
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md shrink-0">
-                                Local
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      )})}
+                          <li key={food.id}>
+                            <button
+                              type="button"
+                              data-testid="search-result-item"
+                              onClick={() => handleSelectFood(food)}
+                              className="w-full flex justify-between items-center p-4 bg-gray-50 rounded-xl hover:bg-emerald-50 transition-colors text-left group min-h-[56px]"
+                            >
+                              <div className="flex-1 pr-4 min-w-0">
+                                <p className="font-semibold text-gray-900 group-hover:text-emerald-900 flex items-center gap-2 flex-wrap">
+                                  <span>{food.name}</span>
+                                  {isCombo && (
+                                    <span className="text-[9px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded shrink-0">
+                                      Combo
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="text-sm text-gray-500 group-hover:text-emerald-600 mt-0.5 truncate">
+                                  {food.servingSizeText} &middot; ~{food.calories} kcal
+                                </p>
+                              </div>
+                              {food.category === 'Local' && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md shrink-0">
+                                  Local
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 );

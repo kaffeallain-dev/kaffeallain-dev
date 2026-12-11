@@ -23,10 +23,19 @@ import {
   FileJson, 
   FileSpreadsheet, 
   AlertCircle,
-  Upload
+  Upload,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { UserProfile } from '../types';
-import { calculateDailyTarget, getProfileCompletion, isProfileSufficientForTarget } from '../lib/personalization';
+import { useTheme } from '../lib/theme';
+import {
+  calculateDailyTarget,
+  calculateDailyTargetDetailed,
+  getProfileCompletion,
+  hasPregnancyOrBreastfeedingCondition,
+  isProfileSufficientForTarget
+} from '../lib/personalization';
 
 export default function SettingsView({ 
   onOpenOnboarding,
@@ -52,6 +61,7 @@ export default function SettingsView({
 
   const { user, signInWithGoogle, signOutUser, error: authError, clearError, isOnline } = useAuth();
   const { t, lang, setLanguage } = useI18n();
+  const { theme, isDark, setTheme, toggleTheme } = useTheme();
 
   const [goal, setGoal] = useState(settings.dailyGoal.toString());
   const [showSavedMsg, setShowSavedMsg] = useState(false);
@@ -63,16 +73,37 @@ export default function SettingsView({
 
   const [profile, setProfile] = useState<UserProfile>({
     preferences: settings.profile?.preferences || [],
+    healthConditions: settings.profile?.healthConditions || [],
     age: settings.profile?.age || undefined,
-    sex: settings.profile?.sex || 'Male',
+    sex: settings.profile?.sex || undefined,
     heightCm: settings.profile?.heightCm || undefined,
     weightKg: settings.profile?.weightKg || undefined,
     targetWeightKg: settings.profile?.targetWeightKg || undefined,
-    activityLevel: settings.profile?.activityLevel || 'Sedentary',
+    activityLevel: settings.profile?.activityLevel || undefined,
     primaryGoal: settings.profile?.primaryGoal || undefined
   });
 
-  const isTargetAuto = parseInt(goal, 10) === calculateDailyTarget(profile);
+  const targetDetails = calculateDailyTargetDetailed(profile);
+  const isTargetAuto = targetDetails.valid && parseInt(goal, 10) === targetDetails.targetCalories;
+  const isPregnantOrBreastfeeding = hasPregnancyOrBreastfeedingCondition(profile);
+
+  const handleTogglePregnancyOrBreastfeeding = () => {
+    const current = profile.healthConditions || [];
+    const label = 'Pregnancy / Breastfeeding';
+    if (isPregnantOrBreastfeeding) {
+      setProfile({
+        ...profile,
+        healthConditions: current.filter(
+          c => !/pregnan|breastfeed|lactat|nursing|enceinte|grossesse|allait/i.test(c)
+        )
+      });
+    } else {
+      setProfile({
+        ...profile,
+        healthConditions: [...current, label]
+      });
+    }
+  };
 
   const PREFERENCE_MAP: { id: string; key: keyof typeof translations['en'] }[] = [
     { id: 'Vegetarian', key: 'pref_vegetarian' },
@@ -96,12 +127,13 @@ export default function SettingsView({
     setGoal(settings.dailyGoal.toString());
     setProfile({
       preferences: settings.profile?.preferences || [],
+      healthConditions: settings.profile?.healthConditions || [],
       age: settings.profile?.age || undefined,
-      sex: settings.profile?.sex || 'Male',
+      sex: settings.profile?.sex || undefined,
       heightCm: settings.profile?.heightCm || undefined,
       weightKg: settings.profile?.weightKg || undefined,
       targetWeightKg: settings.profile?.targetWeightKg || undefined,
-      activityLevel: settings.profile?.activityLevel || 'Sedentary',
+      activityLevel: settings.profile?.activityLevel || undefined,
       primaryGoal: settings.profile?.primaryGoal || undefined
     });
   }, [settings]);
@@ -127,8 +159,9 @@ export default function SettingsView({
   };
 
   const calculateGoal = () => {
-    const target = calculateDailyTarget(profile);
-    setGoal(target.toString());
+    const detailed = calculateDailyTargetDetailed(profile);
+    if (!detailed.valid) return;
+    setGoal(detailed.targetCalories.toString());
   };
 
   const handleExportJSON = () => {
@@ -275,6 +308,79 @@ export default function SettingsView({
       </header>
 
       <div className="space-y-6">
+        {/* Appearance & Dark Mode Theme Section */}
+        <section
+          data-testid="theme-settings-section"
+          className="bg-white p-5 sm:p-6 rounded-3xl shadow-sm border border-gray-100 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-2xl shrink-0 bg-emerald-50 text-emerald-600">
+                {isDark ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-gray-900 truncate">
+                  {t('theme_section_title')}
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5 leading-snug">
+                  {t('theme_section_desc')}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDark}
+              aria-label={t('theme_toggle_aria')}
+              data-testid="dark-mode-toggle"
+              onClick={toggleTheme}
+              className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                isDark ? 'bg-emerald-600' : 'bg-gray-200'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow-xs transition duration-200 ${
+                  isDark ? 'translate-x-6 text-emerald-700' : 'translate-x-0.5 text-amber-500'
+                }`}
+              >
+                {isDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+              </span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              data-testid="theme-light-btn"
+              aria-pressed={!isDark}
+              onClick={() => setTheme('light')}
+              className={`min-h-[44px] px-3.5 py-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
+                !isDark
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50/40'
+              }`}
+            >
+              <Sun className="w-4 h-4 shrink-0" />
+              <span>{t('theme_light')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="theme-dark-btn"
+              aria-pressed={isDark}
+              onClick={() => setTheme('dark')}
+              className={`min-h-[44px] px-3.5 py-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
+                isDark
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50/40'
+              }`}
+            >
+              <Moon className="w-4 h-4 shrink-0" />
+              <span>{t('theme_dark')}</span>
+            </button>
+          </div>
+        </section>
+
         {/* Account & Cloud Sync Section */}
         <section className="bg-white p-5 sm:p-6 rounded-3xl shadow-sm border border-gray-100 space-y-4">
           <div className="flex items-center justify-between">
@@ -539,10 +645,11 @@ export default function SettingsView({
               <label htmlFor="profile-sex-select" className="block text-sm font-semibold text-gray-800">{t('label_sex')}</label>
               <select
                 id="profile-sex-select"
-                value={profile.sex}
-                onChange={e => setProfile({...profile, sex: e.target.value as any})}
+                value={profile.sex || ''}
+                onChange={e => setProfile({...profile, sex: (e.target.value as any) || undefined})}
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors"
               >
+                <option value="">{t('goal_select_placeholder')}</option>
                 <option value="Male">{t('sex_male')}</option>
                 <option value="Female">{t('sex_female')}</option>
                 <option value="Other">{t('sex_other')}</option>
@@ -636,15 +743,32 @@ export default function SettingsView({
             <label htmlFor="profile-activity-select" className="block text-sm font-semibold text-gray-800">{t('label_activity_level')}</label>
             <select
               id="profile-activity-select"
-              value={profile.activityLevel}
-              onChange={e => setProfile({...profile, activityLevel: e.target.value as any})}
+              value={profile.activityLevel || ''}
+              onChange={e => setProfile({...profile, activityLevel: (e.target.value as any) || undefined})}
               className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-colors truncate pr-8"
             >
+              <option value="">{t('goal_select_placeholder')}</option>
               <option value="Sedentary">{t('act_sedentary')}</option>
               <option value="Lightly Active">{t('act_light')}</option>
               <option value="Moderately Active">{t('act_moderate')}</option>
               <option value="Very Active">{t('act_very')}</option>
             </select>
+          </div>
+
+          <div className="pt-2 border-t border-gray-100">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                id="profile-pregnancy-toggle"
+                type="checkbox"
+                checked={isPregnantOrBreastfeeding}
+                onChange={handleTogglePregnancyOrBreastfeeding}
+                className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span className="text-sm">
+                <span className="font-semibold text-gray-800 block">{t('goal_pregnancy_label')}</span>
+                <span className="text-xs text-gray-500 leading-snug block mt-0.5">{t('goal_pregnancy_helper')}</span>
+              </span>
+            </label>
           </div>
         </section>
 
@@ -705,16 +829,20 @@ export default function SettingsView({
                 <span className="text-sm font-medium text-gray-500">{t('kcal_day')}</span>
               </div>
               <span className="text-xs font-medium mt-1 flex items-center gap-1.5">
-                {isTargetAuto ? (
-                  isProfileSufficientForTarget(profile) ? (
-                    <span className="text-emerald-600 font-semibold">{t('personalized_target_full')}</span>
-                  ) : (
-                    <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-semibold">
-                      {t('general_ref_target_full')}
-                    </span>
-                  )
+                {targetDetails.isExcluded ? (
+                  <span data-testid="goal-status-badge" className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-semibold">
+                    {t('goal_excluded_badge')}
+                  </span>
+                ) : isTargetAuto && targetDetails.valid ? (
+                  <span data-testid="goal-status-badge" className="text-emerald-700 font-semibold">
+                    {t('goal_personalized_badge')}
+                  </span>
+                ) : targetDetails.valid ? (
+                  <span data-testid="goal-status-badge" className="text-gray-500">{t('manually_set')}</span>
                 ) : (
-                  <span className="text-gray-500">{t('manually_set')}</span>
+                  <span data-testid="goal-status-badge" className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-semibold">
+                    {t('goal_reference_badge')}
+                  </span>
                 )}
               </span>
             </div>
@@ -722,21 +850,33 @@ export default function SettingsView({
             <button
               type="button"
               onClick={calculateGoal}
-              className="w-full sm:w-auto px-4 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold rounded-xl text-sm transition-colors shadow-sm flex items-center justify-center gap-2"
+              disabled={!targetDetails.valid}
+              className="w-full sm:w-auto px-4 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed font-semibold rounded-xl text-sm transition-colors shadow-sm flex items-center justify-center gap-2"
             >
               <Calculator className="w-4 h-4 shrink-0" />
               {t('auto_calculate')}
             </button>
           </div>
 
+          {!targetDetails.valid && targetDetails.issues.length > 0 && (
+            <div
+              data-testid="goal-validation-notice"
+              className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-1 leading-relaxed"
+            >
+              {targetDetails.issues.slice(0, 2).map((issue, i) => (
+                <p key={`${issue.code}-${i}`} className="font-medium">
+                  {lang === 'fr' ? issue.messageFr : issue.messageEn}
+                </p>
+              ))}
+            </div>
+          )}
+
           <p className="text-sm text-gray-600 leading-relaxed px-1">
-            {isTargetAuto 
-              ? (isProfileSufficientForTarget(profile) 
-                  ? t('goal_estimated_desc') 
-                  : (lang === 'fr' 
-                      ? 'Votre objectif est actuellement basé sur une référence standard (2000 kcal). Renseignez votre profil pour obtenir une cible personnalisée.' 
-                      : 'Your target is currently based on a general standard reference (2000 kcal). Complete your profile to calculate a personalized target.'))
-              : t('goal_manual_desc')}
+            {targetDetails.valid
+              ? isTargetAuto
+                ? t('goal_estimated_desc')
+                : t('goal_manual_desc')
+              : t('goal_calc_unavailable_hint')}
           </p>
 
           <div className="pt-4 border-t border-gray-50">

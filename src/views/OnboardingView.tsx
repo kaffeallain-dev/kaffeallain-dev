@@ -220,8 +220,16 @@ export default function OnboardingView({
 
   const validateSubStep1 = () => {
     if (profile.age !== undefined && profile.age !== null) {
-      if (profile.age < 13 || profile.age > 100) {
-        setAgeError(lang === 'fr' ? 'Veuillez entrer un âge entre 13 et 100 ans.' : 'Please enter an age between 13 and 100.');
+      if (profile.age < 18) {
+        setAgeError(
+          lang === 'fr'
+            ? 'Les objectifs caloriques automatiques sont réservés aux adultes (18 ans et plus). Vous pouvez ignorer cette étape.'
+            : 'Automated calorie targets are only calculated for adults (18+). You can skip this step to log meals freely.'
+        );
+        return false;
+      }
+      if (profile.age > 120) {
+        setAgeError(lang === 'fr' ? 'Veuillez entrer un âge adulte entre 18 et 120 ans.' : 'Please enter a valid adult age between 18 and 120.');
         return false;
       }
     }
@@ -247,8 +255,8 @@ export default function OnboardingView({
     }
     
     if (profile.weightKg !== undefined && profile.weightKg !== null) {
-      if (profile.weightKg < 25 || profile.weightKg > 300) {
-        setWeightError(lang === 'fr' ? 'Veuillez vérifier le nombre et l’unité.' : 'Please check the number and unit.');
+      if (profile.weightKg < 30 || profile.weightKg > 300) {
+        setWeightError(lang === 'fr' ? 'Veuillez vérifier le nombre et l’unité (30–300 kg).' : 'Please check the number and unit (30–300 kg).');
         isValid = false;
       } else {
         setWeightError('');
@@ -259,9 +267,27 @@ export default function OnboardingView({
 
   const validateSubStep3 = () => {
     if (profile.targetWeightKg !== undefined && profile.targetWeightKg !== null) {
-      if (profile.targetWeightKg < 25 || profile.targetWeightKg > 300) {
-        setTargetWeightError(lang === 'fr' ? 'Veuillez vérifier le nombre et l’unité.' : 'Please check the number and unit.');
+      if (profile.targetWeightKg < 30 || profile.targetWeightKg > 300) {
+        setTargetWeightError(lang === 'fr' ? 'Veuillez vérifier le nombre et l’unité (30–300 kg).' : 'Please check the number and unit (30–300 kg).');
         return false;
+      }
+      if (profile.weightKg !== undefined && profile.weightKg !== null) {
+        if (profile.primaryGoal === 'Lose Weight' && profile.targetWeightKg >= profile.weightKg) {
+          setTargetWeightError(
+            lang === 'fr'
+              ? 'Pour perdre du poids, le poids cible doit être inférieur à votre poids actuel.'
+              : 'For a weight-loss goal, target weight must be lower than your current weight.'
+          );
+          return false;
+        }
+        if (profile.primaryGoal === 'Gain Weight' && profile.targetWeightKg <= profile.weightKg) {
+          setTargetWeightError(
+            lang === 'fr'
+              ? 'Pour prendre du poids, le poids cible doit être supérieur à votre poids actuel.'
+              : 'For a weight-gain goal, target weight must be higher than your current weight.'
+          );
+          return false;
+        }
       }
       setTargetWeightError('');
       
