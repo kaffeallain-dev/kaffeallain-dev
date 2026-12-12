@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx test_regression.ts && tsx tests/manual-food.test.mjs && tsx tests/account-sync.test.ts && tsx tests/camera-lifecycle.test.ts && tsx tests/food-scanning.test.ts && tsx tests/insights-welcome.test.ts",
+    "test": "tsx test_regression.ts && tsx tests/manual-food.test.mjs && tsx tests/account-sync.test.ts && tsx tests/camera-lifecycle.test.ts && tsx tests/food-scanning.test.ts && tsx tests/insights-welcome.test.ts && tsx tests/monthly-recap.test.ts",
     "start": "node dist/server.cjs"
   },
   "dependencies": {

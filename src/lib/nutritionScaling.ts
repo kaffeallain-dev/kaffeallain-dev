@@ -52,6 +52,37 @@ export function parseServingGrams(servingText?: string | null): number | null {
 }
 
 /**
+ * Parses explicit liquid volume serving labels in milliliters (ml) or liters (L).
+ * Returns positive finite ml volume, or null if no explicit liquid volume exists.
+ * Separate from parseServingGrams so drinks never fabricate gram weights.
+ */
+export function parseServingVolumeMl(servingText?: string | null): number | null {
+  if (!servingText || typeof servingText !== 'string') return null;
+  const trimmed = servingText.trim();
+  if (!trimmed) return null;
+
+  // Match milliliters first: "(330ml)", "500 ml", "650ml bottle"
+  const mlMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*ml\b/i);
+  if (mlMatch) {
+    const val = parseFloat(mlMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      return Math.round(val);
+    }
+  }
+
+  // Match liters: "(1.5L)", "1 L", "0.5L"
+  const literMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*l\b/i);
+  if (literMatch) {
+    const val = parseFloat(literMatch[1]);
+    if (Number.isFinite(val) && val > 0) {
+      return Math.round(val * 1000);
+    }
+  }
+
+  return null;
+}
+
+/**
  * Validates whether a serving multiplier is positive and finite.
  */
 export function isValidServingMultiplier(val: any): boolean {

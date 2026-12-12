@@ -12,7 +12,9 @@ export const eru: FoodKnowledge = {
   regions: ["South West"],
   
   servingSizes: {
-    medium: "250g"
+    small: "125g",
+    medium: "250g",
+    large: "375g"
   },
   
   nutrition: {

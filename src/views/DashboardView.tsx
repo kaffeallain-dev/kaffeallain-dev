@@ -33,6 +33,11 @@ import {
   getArenaConsistencySummary
 } from "../lib/engagementHelpers";
 import { safeStorageGetItem, safeStorageSetItem } from "../lib/safeStorage";
+import {
+  getActiveMonthlyRecapWindow,
+  isMonthlyRecapBannerDismissed,
+  dismissMonthlyRecapBanner
+} from "../features/recap/monthlyRecapEngine";
 
 export default function DashboardView({
   onLogFood,
@@ -40,6 +45,8 @@ export default function DashboardView({
   onOpenOnboarding,
   onStartScan,
   onOpenArena,
+  onOpenMonthlyRecap,
+  forceMonthlyRecapPreview = false,
   pendingScans = [],
   isOnline = true,
   onAnalyzePendingScan,
@@ -50,6 +57,8 @@ export default function DashboardView({
   onOpenOnboarding?: () => void;
   onStartScan?: () => void;
   onOpenArena?: () => void;
+  onOpenMonthlyRecap?: (year: number, monthIndex: number) => void;
+  forceMonthlyRecapPreview?: boolean;
   pendingScans?: PendingScanItem[];
   isOnline?: boolean;
   onAnalyzePendingScan?: (item: PendingScanItem) => void;
@@ -91,18 +100,34 @@ export default function DashboardView({
   });
   const [dismissedFactKey, setDismissedFactKey] = useState<string | null>(null);
 
+  const monthlyRecapWindow = useMemo(
+    () => getActiveMonthlyRecapWindow(new Date(), { forcePreview: forceMonthlyRecapPreview }),
+    [forceMonthlyRecapPreview]
+  );
+  const [isRecapBannerDismissed, setIsRecapBannerDismissed] = useState<boolean>(() =>
+    isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
+  );
+
   // Reload owner-scoped prompt dismissal cleanly on Guest <-> Firebase UID switch
   useEffect(() => {
     setIsPromptDismissed(
       safeStorageGetItem(profilePromptDismissKey) === 'true' ||
         (!user && safeStorageGetItem('mboafit_profile_prompt_dismissed') === 'true')
     );
+    setIsRecapBannerDismissed(
+      isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
+    );
     setDismissedFactKey(null);
-  }, [profilePromptDismissKey, user]);
+  }, [profilePromptDismissKey, user, activeOwnerId, monthlyRecapWindow.monthKey]);
 
   const handleDismissPrompt = () => {
     setIsPromptDismissed(true);
     safeStorageSetItem(profilePromptDismissKey, 'true');
+  };
+
+  const handleDismissRecapBanner = () => {
+    setIsRecapBannerDismissed(true);
+    dismissMonthlyRecapBanner(activeOwnerId, monthlyRecapWindow.monthKey);
   };
 
   const mealCategories: MealCategory[] = [
@@ -237,6 +262,56 @@ export default function DashboardView({
       </div>
 
       <div className="max-w-lg mx-auto px-4 -mt-4 space-y-4">
+        {/* END-OF-MONTH REWIND READY BANNER (Last day of month + first 5 days of new month) */}
+        {monthlyRecapWindow.isUnlocked && !isRecapBannerDismissed && onOpenMonthlyRecap && (
+          <div
+            data-testid="dashboard-monthly-recap-banner"
+            className="rounded-3xl bg-gradient-to-br from-[#08241A] via-[#0C3325] to-[#114231] border border-[#D9A036]/55 p-4 text-emerald-50 shadow-lg relative overflow-hidden"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-[#D9A036]/20 border border-[#D9A036]/45 flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles className="w-5 h-5 text-[#D9A036]" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#FCD34D]">
+                    {t('monthly_recap_pro_badge')}
+                  </p>
+                  <h2 className="text-sm font-extrabold text-white leading-snug mt-0.5">
+                    {t('monthly_recap_banner_title', {
+                      month: lang === 'fr' ? monthlyRecapWindow.monthLabelFr : monthlyRecapWindow.monthLabelEn
+                    })}
+                  </h2>
+                  <p className="text-xs text-emerald-200/85 mt-1 leading-snug">
+                    {t('monthly_recap_banner_desc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleDismissRecapBanner}
+                aria-label={t('dismiss')}
+                className="p-1.5 rounded-full text-emerald-300/80 hover:text-white hover:bg-emerald-900/70 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                data-testid="dashboard-monthly-recap-open-btn"
+                onClick={() =>
+                  onOpenMonthlyRecap(monthlyRecapWindow.targetYear, monthlyRecapWindow.targetMonthIndex)
+                }
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#34D399] hover:bg-emerald-300 text-[#08241A] font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span>{t('monthly_recap_banner_cta')}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* CALM OFFLINE BANNER WITH DIRECT QUICK LOG BUTTON */}
         {!isOnline && (
           <div

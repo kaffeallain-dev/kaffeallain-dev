@@ -1,30 +1,19 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../../../context/DataContext';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell
-} from 'recharts';
-import {
   ArrowRight,
-  Utensils,
   ChevronDown,
   ChevronUp,
   Check,
   CheckCircle2,
-  Calendar,
   Info,
   HelpCircle,
   Leaf,
   Lightbulb,
-  Flame,
   Droplets,
   TrendingUp
 } from 'lucide-react';
-import { format, subDays } from 'date-fns';
+import { format, startOfDay, subDays } from 'date-fns';
 import { fr, enUS } from 'date-fns/locale';
 import { ConsumptionRecord, FoodItemTemplate, UserProfile } from '../../../types';
 import {
@@ -34,9 +23,149 @@ import {
 import { commonFoods } from '../../../data/foodDatabase';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useI18n } from '../../../lib/i18n';
+import {
+  getActiveMonthlyRecapWindow,
+  isMonthlyRecapBannerDismissed,
+  dismissMonthlyRecapBanner
+} from '../../recap/monthlyRecapEngine';
 
 type GoalType = NonNullable<UserProfile['primaryGoal']>;
 type AppLanguage = 'en' | 'fr';
+
+/**
+ * Formats a Date or epoch timestamp into a local calendar YYYY-MM-DD key
+ * so midnight boundaries (23:59 vs 00:01) strictly respect the user's local day.
+ */
+export function toLocalDateKey(input: Date | number): string {
+  const d = input instanceof Date ? input : new Date(input);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export interface MacroEnergyBreakdown {
+  hasMacroData: boolean;
+  mealsWithMacrosCount: number;
+  missingMacroMealsCount: number;
+  totalCarbsGrams: number;
+  totalProteinGrams: number;
+  totalFatGrams: number;
+  avgCarbsGrams: number;
+  avgProteinGrams: number;
+  avgFatGrams: number;
+  carbsKcal: number;
+  proteinKcal: number;
+  fatKcal: number;
+  totalMacroKcal: number;
+  carbsPct: number;
+  proteinPct: number;
+  fatPct: number;
+}
+
+/**
+ * Computes macro energy shares using Atwater factors (4 kcal/g carbs, 4 kcal/g protein, 9 kcal/g fat).
+ * Meals with positive calories but missing/all-zero macro values are excluded from the split rather
+ * than treated as 0g so incomplete nutrition entries never distort percentages.
+ */
+export function computeMacroEnergyBreakdown(logs: ConsumptionRecord[]): MacroEnergyBreakdown {
+  let mealsWithMacrosCount = 0;
+  let missingMacroMealsCount = 0;
+  let totalCarbsGrams = 0;
+  let totalProteinGrams = 0;
+  let totalFatGrams = 0;
+
+  for (const meal of logs) {
+    const cals = Number(meal.calories);
+    const p = typeof meal.protein === 'number' && Number.isFinite(meal.protein) && meal.protein >= 0 ? meal.protein : null;
+    const c = typeof meal.carbs === 'number' && Number.isFinite(meal.carbs) && meal.carbs >= 0 ? meal.carbs : null;
+    const f = typeof meal.fat === 'number' && Number.isFinite(meal.fat) && meal.fat >= 0 ? meal.fat : null;
+
+    const allFinite = p !== null && c !== null && f !== null;
+    const macroSum = (p ?? 0) + (c ?? 0) + (f ?? 0);
+
+    // If a meal has >0 calories but missing or all-zero macros, macro detail is missing (unknown), not 0g.
+    if (!allFinite || (Number.isFinite(cals) && cals > 0 && macroSum === 0)) {
+      missingMacroMealsCount += 1;
+      continue;
+    }
+
+    // Zero-calorie drinks (e.g., water, diet soda) have valid 0/0/0 macros but contribute 0 macro energy.
+    if (macroSum === 0) {
+      continue;
+    }
+
+    mealsWithMacrosCount += 1;
+    totalProteinGrams += p;
+    totalCarbsGrams += c;
+    totalFatGrams += f;
+  }
+
+  const carbsKcal = totalCarbsGrams * 4;
+  const proteinKcal = totalProteinGrams * 4;
+  const fatKcal = totalFatGrams * 9;
+  const totalMacroKcal = carbsKcal + proteinKcal + fatKcal;
+
+  if (mealsWithMacrosCount === 0 || totalMacroKcal <= 0) {
+    return {
+      hasMacroData: false,
+      mealsWithMacrosCount: 0,
+      missingMacroMealsCount,
+      totalCarbsGrams: 0,
+      totalProteinGrams: 0,
+      totalFatGrams: 0,
+      avgCarbsGrams: 0,
+      avgProteinGrams: 0,
+      avgFatGrams: 0,
+      carbsKcal: 0,
+      proteinKcal: 0,
+      fatKcal: 0,
+      totalMacroKcal: 0,
+      carbsPct: 0,
+      proteinPct: 0,
+      fatPct: 0
+    };
+  }
+
+  const rawCarbsPct = (carbsKcal / totalMacroKcal) * 100;
+  const rawProteinPct = (proteinKcal / totalMacroKcal) * 100;
+  const rawFatPct = (fatKcal / totalMacroKcal) * 100;
+
+  // Largest-remainder rounding so shares always sum cleanly to 100%
+  const shares = [
+    { key: 'carbs' as const, floor: Math.floor(rawCarbsPct), rem: rawCarbsPct - Math.floor(rawCarbsPct) },
+    { key: 'protein' as const, floor: Math.floor(rawProteinPct), rem: rawProteinPct - Math.floor(rawProteinPct) },
+    { key: 'fat' as const, floor: Math.floor(rawFatPct), rem: rawFatPct - Math.floor(rawFatPct) }
+  ];
+  const remainder = 100 - shares.reduce((sum, s) => sum + s.floor, 0);
+  const sortedByRem = [...shares].sort((a, b) => b.rem - a.rem);
+  for (let i = 0; i < remainder && i < sortedByRem.length; i++) {
+    sortedByRem[i].floor += 1;
+  }
+
+  const carbsPct = shares.find(s => s.key === 'carbs')!.floor;
+  const proteinPct = shares.find(s => s.key === 'protein')!.floor;
+  const fatPct = shares.find(s => s.key === 'fat')!.floor;
+
+  return {
+    hasMacroData: true,
+    mealsWithMacrosCount,
+    missingMacroMealsCount,
+    totalCarbsGrams,
+    totalProteinGrams,
+    totalFatGrams,
+    avgCarbsGrams: Math.round(totalCarbsGrams / mealsWithMacrosCount),
+    avgProteinGrams: Math.round(totalProteinGrams / mealsWithMacrosCount),
+    avgFatGrams: Math.round(totalFatGrams / mealsWithMacrosCount),
+    carbsKcal,
+    proteinKcal,
+    fatKcal,
+    totalMacroKcal,
+    carbsPct,
+    proteinPct,
+    fatPct
+  };
+}
 
 function usePrefersReducedMotion(): boolean {
   const motionHookPref = useReducedMotion();
@@ -63,19 +192,31 @@ function usePrefersReducedMotion(): boolean {
 
 export interface InsightsViewProps {
   onLogFood?: (food?: FoodItemTemplate) => void;
+  onOpenMonthlyRecap?: (year: number, monthIndex: number) => void;
+  forceMonthlyRecapPreview?: boolean;
   /** Optional deterministic timestamp for tests. */
   now?: Date | number;
 }
 
-type LocalPatternGroup = 'stew' | 'heritage_swallow' | 'grilled' | 'staple_general';
-
-interface LocalFoodInsightContent {
-  group: LocalPatternGroup;
+interface SwapIdea {
+  kind: 'swap';
   title: string;
-  subtitle: string;
-  bullets: string[];
-  mindfulTip: string;
+  beforeLabel: string;
+  beforeKcal: number;
+  afterLabel: string;
+  afterKcal: number;
+  savingsKcal: number;
+  bottomTip: string;
 }
+
+interface BalanceIdea {
+  kind: 'balance';
+  title: string;
+  intro: string;
+  tips: string[];
+}
+
+type LocalMealIdea = SwapIdea | BalanceIdea;
 
 const STEW_KEYWORDS = ['stew', 'sauce tomate', 'spaghetti', 'rice and stew', 'poulet dg', 'mbongo', 'ragoût'];
 const SWALLOW_LEAFY_KEYWORDS = ['eru', 'ndole', 'ndolé', 'fufu', 'garri', 'achu', 'taro', 'okok', 'koki', 'egusi', 'bobolo', 'miondo'];
@@ -84,232 +225,245 @@ const GRILLED_KEYWORDS = ['soya', 'suya', 'fish', 'poisson', 'brais', 'grilled',
 const HEAVY_OILY_KEYWORDS = [
   'fried', 'frit', 'beignet', 'puff', 'eru', 'ndole', 'ndolé', 'achu',
   'poulet dg', 'stew', 'sauce', 'oil', 'huile', 'shawarma', 'burger',
-  'chips', 'frites', 'koki', 'okok', 'egusi', 'fufu', 'garri', 'indomie', 'spaghetti'
+  'chips', 'frites', 'koki', 'okok', 'egusi', 'fufu', 'garri', 'indomie', 'spaghetti',
+  'mayonnaise', 'mayo', 'butter', 'margarine', 'chin-chin', 'chin chin', 'croquettes'
 ];
 const SUGARY_DRINK_KEYWORDS = [
-  'soda', 'coca', 'cola', 'fanta', 'sprite', 'juice', 'jus', 'malta',
+  'soda', 'coca', 'cola', 'coke', 'fanta', 'sprite', 'juice', 'jus', 'malta', 'maltina',
   'energy drink', 'soft drink', 'boisson sucr', 'sweet', 'sucr', 'biscuit',
-  'cake', 'gâteau', 'donut', 'milkshake', 'ice cream', 'malt'
+  'cake', 'gâteau', 'donut', 'milkshake', 'ice cream', 'malt',
+  'top grenadine', 'top ananas', 'top orange', 'top pamplemousse', 'top soda',
+  'planet', 'djino', "d'jino", 'vimto', 'foléré', 'folere', 'bissap', 'gnamakoudji', 'milo'
+];
+const ALCOHOL_KEYWORDS = [
+  'guinness', 'beer', 'bière', 'biere', 'castel', 'mutzig', 'beaufort',
+  'kadji', 'isenbeck', '33 export', 'palm wine', 'matango', 'mimbo',
+  'wine', 'vin ', 'cider', 'cidre', 'smirnoff', 'booster', 'stout', 'lager'
 ];
 
-interface DigestionRecoveryGuidance {
-  title: string;
-  intro: string;
-  tips: string[];
-  hasRichMeals: boolean;
-  hasSweetDrinks: boolean;
+function isZeroOrLightDrink(lower: string): boolean {
+  return (
+    lower.includes('zero') ||
+    lower.includes('diet') ||
+    lower.includes('lightly sweetened') ||
+    lower.includes('peu sucr')
+  );
 }
 
-function buildDigestionRecoveryGuidance(
+/**
+ * Returns at most ONE grounded, practical local meal idea for the active window.
+ * - When catalog-matched meals exist, offers one local swap tied to the logged dishes.
+ * - When meals are unmatched (unknown ingredients), withholds calorie-swap claims and only
+ *   offers a gentle hydration/digestion comfort idea if rich/sweet/alcohol entries were logged.
+ */
+function buildSingleLocalMealIdea(
   windowLogs: ConsumptionRecord[],
+  matchedMealsCount: number,
   explicitGoal: GoalType | undefined,
   lang: AppLanguage
-): DigestionRecoveryGuidance | null {
+): LocalMealIdea | null {
   if (windowLogs.length === 0) return null;
 
+  if (matchedMealsCount > 0) {
+    const stewMeals: ConsumptionRecord[] = [];
+    const swallowMeals: ConsumptionRecord[] = [];
+    const grilledMeals: ConsumptionRecord[] = [];
+    const sweetDrinkMeals: ConsumptionRecord[] = [];
+
+    for (const meal of windowLogs) {
+      const lower = meal.name.toLowerCase();
+      if (STEW_KEYWORDS.some(k => lower.includes(k))) stewMeals.push(meal);
+      if (SWALLOW_LEAFY_KEYWORDS.some(k => lower.includes(k))) swallowMeals.push(meal);
+      if (GRILLED_KEYWORDS.some(k => lower.includes(k))) grilledMeals.push(meal);
+      if (!isZeroOrLightDrink(lower) && SUGARY_DRINK_KEYWORDS.some(k => lower.includes(k))) {
+        sweetDrinkMeals.push(meal);
+      }
+    }
+
+    const title = lang === 'fr' ? 'Idée de Repas Local' : 'Local Meal Idea';
+
+    if (stewMeals.length > 0 && stewMeals.length >= swallowMeals.length && stewMeals.length >= grilledMeals.length) {
+      const beforeKcal = Math.max(
+        380,
+        Math.round(stewMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0) / stewMeals.length)
+      );
+      const savingsKcal = Math.min(240, Math.max(120, Math.round(beforeKcal * 0.4)));
+      const afterKcal = Math.max(220, beforeKcal - savingsKcal);
+      return {
+        kind: 'swap',
+        title,
+        beforeLabel: lang === 'fr' ? 'Sauce tomate riche en huile' : 'Regular stew with heavy oil',
+        beforeKcal,
+        afterLabel: lang === 'fr' ? 'Égoutter l’huile + légumes vapeur' : 'Skim oil + add steamed greens',
+        afterKcal,
+        savingsKcal,
+        bottomTip:
+          lang === 'fr'
+            ? 'Ajouter 2 cuillères de légumes vapeur allège la sauce sans réduire la taille de votre assiette.'
+            : 'Adding 2 spoons of steamed greens lightens the stew without reducing plate size.'
+      };
+    }
+
+    if (swallowMeals.length > 0 && swallowMeals.length >= grilledMeals.length) {
+      const beforeKcal = Math.max(
+        480,
+        Math.round(swallowMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0) / swallowMeals.length)
+      );
+      const savingsKcal = Math.min(260, Math.max(150, Math.round(beforeKcal * 0.28)));
+      const afterKcal = Math.max(280, beforeKcal - savingsKcal);
+      return {
+        kind: 'swap',
+        title,
+        beforeLabel: lang === 'fr' ? 'Sauce feuilles avec huile flottante' : 'Leafy stew with floating palm oil',
+        beforeKcal,
+        afterLabel: lang === 'fr' ? 'Servir au cœur des feuilles + 1 boule' : 'Scoop leafy middle + 1 wrap fufu',
+        afterKcal,
+        savingsKcal,
+        bottomTip:
+          lang === 'fr'
+            ? 'Laisser l’huile en surface allège naturellement le plat tout en gardant les feuilles et les protéines.'
+            : 'Leaving floating oil behind trims dense oil calories while keeping the greens and fullness.'
+      };
+    }
+
+    if (sweetDrinkMeals.length > 0 && grilledMeals.length === 0) {
+      const beforeKcal = Math.max(
+        120,
+        Math.round(sweetDrinkMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0) / sweetDrinkMeals.length)
+      );
+      const afterKcal = 15;
+      const savingsKcal = Math.max(100, beforeKcal - afterKcal);
+      return {
+        kind: 'swap',
+        title,
+        beforeLabel: lang === 'fr' ? 'Boisson sucrée avec le repas' : 'Sugary drink with meal',
+        beforeKcal,
+        afterLabel: lang === 'fr' ? 'Eau fraîche ou foléré peu sucré' : 'Cold water or light foléré',
+        afterKcal,
+        savingsKcal,
+        bottomTip:
+          lang === 'fr'
+            ? 'Remplacer les boissons sucrées par de l’eau fraîche garde la même assiette tout en allégeant les sucres liquides.'
+            : 'Swapping liquid calories for cold water or light foléré keeps your plate size unchanged.'
+      };
+    }
+
+    if (grilledMeals.length > 0) {
+      const beforeKcal = Math.max(
+        420,
+        Math.round(grilledMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0) / grilledMeals.length)
+      );
+      const savingsKcal = Math.min(200, Math.max(130, Math.round(beforeKcal * 0.3)));
+      const afterKcal = Math.max(240, beforeKcal - savingsKcal);
+      return {
+        kind: 'swap',
+        title,
+        beforeLabel: lang === 'fr' ? 'Grillade + frites ou mayonnaise' : 'Grilled plate with fried sides or mayo',
+        beforeKcal,
+        afterLabel: lang === 'fr' ? 'Grillade + oignons crus & plantain braisé' : 'Grilled protein + onions & roasted plantain',
+        afterKcal,
+        savingsKcal,
+        bottomTip:
+          lang === 'fr'
+            ? 'Les oignons crus, tomates et plantain braisé apportent du croquant et de la satiété avec moins d’huile.'
+            : 'Crisp onions, tomatoes, and roasted plantain keep fullness steady with less frying oil.'
+      };
+    }
+
+    const avgMealKcal = Math.max(
+      360,
+      Math.round(windowLogs.reduce((sum, m) => sum + (Number(m.calories) || 0), 0) / windowLogs.length)
+    );
+    const savingsKcal = Math.min(180, Math.max(110, Math.round(avgMealKcal * 0.28)));
+    const afterKcal = Math.max(220, avgMealKcal - savingsKcal);
+    return {
+      kind: 'swap',
+      title,
+      beforeLabel: lang === 'fr' ? 'Assiette habituelle riche en huile' : 'Everyday plate with extra cooking oil',
+      beforeKcal: avgMealKcal,
+      afterLabel: lang === 'fr' ? '1 cuillère d’huile en moins + légumes' : '1 less oil spoon + steamed greens',
+      afterKcal,
+      savingsKcal,
+      bottomTip:
+        lang === 'fr'
+          ? 'Ajouter 2 cuillères de légumes vapeur garde le volume de l’assiette tout en allégeant l’huile.'
+          : 'Adding 2 spoons of steamed greens keeps plate volume steady while trimming extra oil.'
+    };
+  }
+
+  // Fallback for unmatched rich/sweet/alcohol logs: at most one gentle balance/digestion idea
   let hasRichMeals = false;
   let hasSweetDrinks = false;
+  let hasAlcohol = false;
 
   for (const meal of windowLogs) {
     const lower = meal.name.toLowerCase();
     const calories = Number(meal.calories) || 0;
     const fat = Number(meal.fat) || 0;
-    if (
-      HEAVY_OILY_KEYWORDS.some(k => lower.includes(k)) ||
-      calories >= 650 ||
-      fat >= 24
-    ) {
+    if (HEAVY_OILY_KEYWORDS.some(k => lower.includes(k)) || calories >= 650 || fat >= 24) {
       hasRichMeals = true;
     }
-    if (SUGARY_DRINK_KEYWORDS.some(k => lower.includes(k))) {
+    if (!isZeroOrLightDrink(lower) && SUGARY_DRINK_KEYWORDS.some(k => lower.includes(k))) {
       hasSweetDrinks = true;
+    }
+    if (ALCOHOL_KEYWORDS.some(k => lower.includes(k))) {
+      hasAlcohol = true;
     }
   }
 
-  if (!hasRichMeals && !hasSweetDrinks) return null;
+  if (!hasRichMeals && !hasSweetDrinks && !hasAlcohol) return null;
 
   const isLoseWeight = explicitGoal === 'Lose Weight';
-
   const title =
-    lang === 'fr'
-      ? 'Conseil d’Équilibre & Digestion'
-      : 'Gentle Balance & Digestion Tip';
+    lang === 'fr' ? 'Conseil d’Équilibre & Digestion' : 'Gentle Balance & Digestion Tip';
 
   const intro =
-    hasRichMeals && hasSweetDrinks
+    hasAlcohol && hasRichMeals
       ? lang === 'fr'
-        ? 'Vous avez eu quelques plats plus riches ou boissons sucrées récemment. Pour vous sentir plus léger et soutenir une digestion douce :'
-        : 'You’ve had a few richer meals or sweet drinks recently. To feel lighter and support smooth digestion:'
+        ? 'Vous avez enregistré des plats copieux et des boissons alcoolisées récemment. Une bonne hydratation soutient votre confort digestif :'
+        : 'You logged hearty meals alongside alcoholic drinks recently. Extra hydration supports comfort and recovery:'
+      : hasAlcohol
+      ? lang === 'fr'
+        ? 'Des boissons alcoolisées apparaissent dans vos repas récents. Alterner avec de l’eau aide à rester bien hydraté :'
+        : 'Alcoholic drinks showed up in your recent logs. Alternating with plain water supports steady hydration:'
+      : hasRichMeals && hasSweetDrinks
+      ? lang === 'fr'
+        ? 'Vous avez enregistré quelques plats plus riches ou boissons sucrées récemment. Pour un bon confort digestif :'
+        : 'You logged a few richer meals or sweet drinks recently. To feel lighter and support smooth digestion:'
       : hasSweetDrinks
       ? lang === 'fr'
-        ? 'Quelques boissons ou encas sucrés apparaissent dans vos repas récents. Pour garder une énergie stable et une bonne hydratation :'
+        ? 'Quelques boissons ou encas sucrés apparaissent dans vos repas récents. Pour garder une bonne hydratation :'
         : 'Sweet drinks or treats showed up in your recent logs. For steadier comfort and hydration:'
       : lang === 'fr'
-      ? 'Vous avez savouré des plats locaux copieux ou en sauce récemment. Pour un bon confort digestif :'
-      : 'You’ve enjoyed a few hearty or richer local meals recently. To feel lighter and support smooth digestion:';
+      ? 'Vous avez savouré des plats locaux copieux récemment. Pour un bon confort digestif :'
+      : 'You enjoyed a few hearty or richer local meals recently. To feel lighter and support smooth digestion:';
 
   const tips =
     lang === 'fr'
       ? [
-          'Buvez un grand verre d’eau fraîche ou une infusion tiède gingembre-citron pour hydrater et apaiser la digestion.',
+          ...(hasAlcohol
+            ? ['Alternez chaque bière ou verre d’alcool avec un grand verre d’eau fraîche.']
+            : []),
+          'Buvez un grand verre d’eau fraîche ou une infusion tiède gingembre-citron pour soutenir votre hydratation.',
           'Accompagnez votre prochain repas de fruits locaux hydratants (papaye, pastèque) ou de légumes vapeur (waterleaf, chou).',
-          'Faites une marche tranquille de 15 minutes après le repas pour digérer plus confortablement.',
-          isLoseWeight
-            ? 'Alléger légèrement la portion suivante ou choisir de l’eau plate à la place des boissons sucrées accompagne naturellement votre rythme de perte de poids.'
-            : 'Alléger la portion suivante ou privilégier l’eau plate aide à garder un bon niveau de confort sans lourdeur.'
+          'Faites une marche tranquille de 15 minutes après le repas pour digérer confortablement.',
+          ...(isLoseWeight
+            ? ['Alléger légèrement la portion suivante ou choisir de l’eau plate accompagne naturellement votre rythme de perte de poids.']
+            : [])
         ]
       : [
+          ...(hasAlcohol
+            ? ['Alternate each beer or alcoholic drink with a full glass of plain water.']
+            : []),
           'Drink a full glass of water or warm ginger-lemon water to refresh hydration and support smooth digestion.',
           'Pair your next meal with hydrating local fruit (pawpaw, watermelon) or steamed greens (waterleaf, cabbage).',
           'Take a relaxed 15-minute walk after eating to help heavier meals settle comfortably.',
-          isLoseWeight
-            ? 'Keeping your next portion slightly lighter or choosing plain water over sweet drinks fits naturally with your weight loss pace.'
-            : 'Choosing a lighter next portion or plain water helps keep energy steady and comfortable.'
+          ...(isLoseWeight
+            ? ['Keeping your next portion slightly lighter or choosing plain water fits naturally with your weight loss pace.']
+            : [])
         ];
 
-  return { title, intro, tips, hasRichMeals, hasSweetDrinks };
-}
-
-function buildLocalFoodInsight(
-  windowLogs: ConsumptionRecord[],
-  matchedMealsCount: number,
-  explicitGoal: GoalType | undefined,
-  lang: AppLanguage
-): LocalFoodInsightContent | null {
-  // Never fabricate food-pattern guidance when no meals are logged or all logged meals have unknown ingredients
-  if (windowLogs.length === 0 || matchedMealsCount === 0) return null;
-
-  let stewCount = 0;
-  let swallowCount = 0;
-  let grilledCount = 0;
-
-  for (const meal of windowLogs) {
-    const lower = meal.name.toLowerCase();
-    if (STEW_KEYWORDS.some(k => lower.includes(k))) stewCount += 1;
-    if (SWALLOW_LEAFY_KEYWORDS.some(k => lower.includes(k))) swallowCount += 1;
-    if (GRILLED_KEYWORDS.some(k => lower.includes(k))) grilledCount += 1;
-  }
-
-  const isLoseWeight = explicitGoal === 'Lose Weight';
-  const isBuildMuscle = explicitGoal === 'Build Muscle';
-
-  if (stewCount > 0 && stewCount >= swallowCount && stewCount >= grilledCount) {
-    return {
-      group: 'stew',
-      title: lang === 'fr' ? 'Repère Cuisine Locale' : 'Local Food Insight',
-      subtitle:
-        lang === 'fr'
-          ? isLoseWeight
-            ? 'Plats en sauce & perte de poids'
-            : 'Plats en sauce du quotidien'
-          : isLoseWeight
-          ? 'Stew-Based Meals & Weight Loss'
-          : 'Stew-Based Meals',
-      bullets:
-        lang === 'fr'
-          ? [
-              'Égouttez l’excès d’huile de la sauce — économise ~100–150 kcal par assiette.',
-              'Ajoutez des légumes locaux — waterleaf, chou ou légumes verts calent pour moins de calories.',
-              'Repère de portion — visez 1 louche de riz ou de spaghettis accompagnée de sauce.'
-            ]
-          : [
-              'Skim excess stew oil — saves ~100–150 kcal per plate.',
-              'Add local greens — waterleaf, cabbage, or greens fill you up on fewer calories.',
-              'Portion awareness — aim for 1 ladle of rice or spaghetti paired with stew.'
-            ],
-      mindfulTip:
-        lang === 'fr'
-          ? 'Astuce pratique : ajouter 2 cuillères de légumes vapeur allège l’assiette sans réduire son volume !'
-          : 'Mindful Tip: Adding 2 spoons of steamed greens cuts overall calories without reducing your plate size!'
-    };
-  }
-
-  if (swallowCount > 0 && swallowCount >= grilledCount) {
-    return {
-      group: 'heritage_swallow',
-      title: lang === 'fr' ? 'Repère Cuisine Locale' : 'Local Food Insight',
-      subtitle:
-        lang === 'fr'
-          ? isLoseWeight
-            ? 'Plats traditionnels, feuilles & satiété'
-            : 'Sauces feuilles & accompagnements locaux'
-          : isLoseWeight
-          ? 'Heritage Leafy Plates & Weight Loss'
-          : 'Leafy Stews & Local Swallows',
-      bullets:
-        lang === 'fr'
-          ? [
-              'Servez au cœur des feuilles — laisser l’huile flottante en surface économise ~120–180 kcal.',
-              'Gardez vos protéines — poisson fumé, bœuf ou écrevisses prolongent la satiété.',
-              'Accompagnement équilibré — privilégiez 1 boule de fufu, du plantain bouilli ou du miondo.'
-            ]
-          : [
-              'Scoop from the leafy middle — leaving floating palm oil behind saves ~120–180 kcal.',
-              'Keep your protein — smoked fish, beef, or crayfish help you stay full longer.',
-              'Balanced pairing — stick to 1 wrap of fufu, boiled plantain, or miondo alongside rich sauces.'
-            ],
-      mindfulTip:
-        lang === 'fr'
-          ? 'Astuce pratique : associer une sauce riche en huile ou arachide à un accompagnement bouilli plutôt que frit allège naturellement le repas.'
-          : 'Mindful Tip: Pairing rich peanut or palm-oil stews with boiled plantain or miondo instead of fried sides naturally trims excess oil.'
-    };
-  }
-
-  if (grilledCount > 0) {
-    return {
-      group: 'grilled',
-      title: lang === 'fr' ? 'Repère Cuisine Locale' : 'Local Food Insight',
-      subtitle:
-        lang === 'fr'
-          ? isBuildMuscle
-            ? 'Grillades locales & apport protéiné'
-            : 'Grillades & assiettes protéinées'
-          : isBuildMuscle
-          ? 'Grilled Plates & Protein Balance'
-          : 'Grilled Fish & Soya Plates',
-      bullets:
-        lang === 'fr'
-          ? [
-              'Conservez oignons crus, tomates et piment — beaucoup de fraîcheur et de fibres pour très peu de calories.',
-              'Attention aux boissons sucrées — l’eau fraîche ou le bissap non sucré évitent ~150+ kcal liquides.',
-              'Équilibrez le féculent — un demi-pain ou du plantain braisé accompagne bien la grillade.'
-            ]
-          : [
-              'Keep raw onions, tomatoes, and pepper — high crunch and fiber for minimal calories.',
-              'Watch sweet drinks — cold water or unsweetened bissap skips ~150+ liquid calories.',
-              'Balance the side — half a baguette or roasted plantain pairs well with grilled protein.'
-            ],
-      mindfulTip:
-        lang === 'fr'
-          ? 'Astuce pratique : les grillades locales (soya, poisson braisé) calent durablement lorsqu’elles sont servies avec des légumes croquants.'
-          : 'Mindful Tip: Local grilled dishes like soya and roasted fish keep fullness steady when paired with crisp onions and greens.'
-    };
-  }
-
-  return {
-    group: 'staple_general',
-    title: lang === 'fr' ? 'Repère Cuisine Locale' : 'Local Food Insight',
-    subtitle:
-      lang === 'fr'
-        ? 'Habitudes sur vos repas enregistrés'
-        : 'Everyday Local Meal Patterns',
-    bullets:
-      lang === 'fr'
-        ? [
-            'L’huile de cuisson concentre vite les calories — une cuillère en moins allège l’assiette sans perdre le goût.',
-            'Associez féculent + protéine (œuf, poisson, haricots) pour une énergie plus stable.',
-            'Ajouter une portion de légumes locaux augmente le volume rassasiant de l’assiette.'
-          ]
-        : [
-            'Cooking oil concentrates calories quickly — 1 less spoonful lightens a plate without losing flavor.',
-            'Pair starches with protein (egg, fish, or beans) for steadier fullness between meals.',
-            'Adding local greens increases plate volume and fiber without heavy extra calories.'
-          ],
-    mindfulTip:
-      lang === 'fr'
-        ? 'Astuce pratique : ajouter 2 cuillères de légumes vapeur allège l’assiette sans réduire son volume !'
-        : 'Mindful Tip: Adding 2 spoons of steamed greens cuts overall calories without reducing your plate size!'
-  };
+  return { kind: 'balance', title, intro, tips };
 }
 
 function getHeaderProgressLabel(
@@ -334,89 +488,60 @@ function getHeaderProgressLabel(
   return lang === 'fr' ? 'Rythme d’Enregistrement' : 'Logging Rhythm';
 }
 
-function getEncouragementHeadline(
-  loggedDaysCount: number,
-  windowDays: number,
-  lang: AppLanguage
-): string {
-  if (loggedDaysCount === 0) {
-    return lang === 'fr'
-      ? 'Prêt à démarrer votre rythme en douceur ?'
-      : 'Ready to start your logging rhythm?';
-  }
-  if (windowDays === 1) {
-    return lang === 'fr'
-      ? 'Belle régularité aujourd’hui !'
-      : 'Nice start logging today!';
-  }
-  if (loggedDaysCount >= Math.ceil(windowDays * 0.6)) {
-    return lang === 'fr'
-      ? 'Belle constance sur votre habitude !'
-      : 'Steady momentum on your logging habit!';
-  }
-  return lang === 'fr'
-    ? 'Bon début sur votre habitude !'
-    : 'Good start on your logging habit!';
+interface DayWindowSlot {
+  date: Date;
+  dateKey: string;
+  shortLabel: string;
+  compactNumber: string;
+  fullLabel: string;
+  isToday: boolean;
+  meals: ConsumptionRecord[];
+  isLoggedDay: boolean;
+  calories: number | null;
+  mealCount: number;
 }
 
-function getMacroHints(
-  carbsPct: number,
-  proteinPct: number,
-  fatPct: number,
-  windowLogs: ConsumptionRecord[],
-  lang: AppLanguage
-): { carbs: string; protein: string; fat: string } {
-  const namesLower = windowLogs.map(m => m.name.toLowerCase()).join(' ');
-  const hasRicePasta =
-    namesLower.includes('rice') ||
-    namesLower.includes('riz') ||
-    namesLower.includes('spaghetti') ||
-    namesLower.includes('pasta') ||
-    namesLower.includes('indomie');
-
-  const carbs =
-    lang === 'fr'
-      ? hasRicePasta
-        ? 'Base d’énergie (Riz & Pâtes)'
-        : 'Base d’énergie locale'
-      : hasRicePasta
-      ? 'Energy Base (Rice & Pasta)'
-      : 'Local Energy Base';
-
-  const protein =
-    proteinPct < 18
-      ? lang === 'fr'
-        ? 'Ajoutez poisson ou œuf pour rester calé'
-        : 'Aim for more fish or egg to stay full'
-      : lang === 'fr'
-      ? 'Bon soutien de satiété'
-      : 'Solid fullness support';
-
-  const fat =
-    fatPct >= 34
-      ? lang === 'fr'
-        ? 'Sauces riches en huile'
-        : 'Richer oil/sauce share'
-      : lang === 'fr'
-      ? 'Usage d’huile modéré'
-      : 'Moderate oil use';
-
-  return { carbs, protein, fat };
-}
-
-export function InsightsView({ onLogFood, now }: InsightsViewProps) {
+export function InsightsView({
+  onLogFood,
+  onOpenMonthlyRecap,
+  forceMonthlyRecapPreview = false,
+  now
+}: InsightsViewProps) {
   const { allConsumptions = [], settings = { id: 'default', dailyGoal: 2000 } } = useData() || {};
   const { t, lang } = useI18n();
   const dateLocale = lang === 'fr' ? fr : enUS;
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const [timeWindow, setTimeWindow] = useState<InsightTimeWindow>('7d');
-  // Details & evidence panel collapsed by default on mobile for calm clarity
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [showFeedbackBanner, setShowFeedbackBanner] = useState(false);
   const [lastLoggedFood, setLastLoggedFood] = useState<string | null>(null);
 
   const referenceNowTs = now instanceof Date ? now.getTime() : typeof now === 'number' ? now : Date.now();
+  const activeOwnerId = settings?.id && settings.id !== 'default' ? settings.id : 'guest';
+
+  const monthlyRecapWindow = useMemo(
+    () =>
+      getActiveMonthlyRecapWindow(new Date(referenceNowTs), {
+        forcePreview: forceMonthlyRecapPreview
+      }),
+    [referenceNowTs, forceMonthlyRecapPreview]
+  );
+
+  const [recapBannerDismissed, setRecapBannerDismissed] = useState<boolean>(() =>
+    monthlyRecapWindow.isUnlocked
+      ? isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
+      : false
+  );
+
+  useEffect(() => {
+    setRecapBannerDismissed(
+      monthlyRecapWindow.isUnlocked
+        ? isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
+        : false
+    );
+  }, [activeOwnerId, monthlyRecapWindow.isUnlocked, monthlyRecapWindow.monthKey]);
 
   const safeConsumptions = useMemo(
     () =>
@@ -432,10 +557,12 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
     [allConsumptions]
   );
 
-  const todayStr = format(new Date(referenceNowTs), 'yyyy-MM-dd');
+  const todayAnchor = useMemo(() => startOfDay(new Date(referenceNowTs)), [referenceNowTs]);
+  const todayKey = useMemo(() => toLocalDateKey(todayAnchor), [todayAnchor]);
+
   const todayLogs = useMemo(
-    () => safeConsumptions.filter(c => format(new Date(c.timestamp), 'yyyy-MM-dd') === todayStr),
-    [safeConsumptions, todayStr]
+    () => safeConsumptions.filter(c => toLocalDateKey(c.timestamp) === todayKey),
+    [safeConsumptions, todayKey]
   );
 
   useEffect(() => {
@@ -451,7 +578,7 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
     }
   }, [todayLogs.length, lang]);
 
-  // Core grounded summary computation (logged entries only; zero daily calorie target comparisons)
+  // Core grounded metadata (logged entries only; unlogged days always unknown, never 0 kcal; no target passed)
   const weeklyInsight = useMemo(
     () =>
       RecommendationEngine.buildWeeklyInsight(
@@ -468,169 +595,194 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
     [safeConsumptions, settings?.profile, timeWindow, lang, referenceNowTs]
   );
 
-  // Strictly filtered logs within the active window
+  // Single unified local calendar window for summary, totals, charts, top foods, macros, and day detail
   const windowDaysCount = timeWindow === 'today' ? 1 : timeWindow === '14d' ? 14 : 7;
-  const windowLogs = useMemo(() => {
-    const validDates = new Set(
-      Array.from({ length: windowDaysCount }, (_, i) =>
-        format(subDays(new Date(referenceNowTs), i), 'yyyy-MM-dd')
-      )
-    );
-    return safeConsumptions.filter(rec =>
-      validDates.has(format(new Date(rec.timestamp), 'yyyy-MM-dd'))
-    );
-  }, [safeConsumptions, windowDaysCount, referenceNowTs]);
 
-  // Plain, scannable mobile headline (e.g., "You logged 4 meals over 3 days")
+  const windowDaySlots = useMemo<DayWindowSlot[]>(() => {
+    const byDateKey = new Map<string, ConsumptionRecord[]>();
+    for (const rec of safeConsumptions) {
+      const key = toLocalDateKey(rec.timestamp);
+      const existing = byDateKey.get(key);
+      if (existing) {
+        existing.push(rec);
+      } else {
+        byDateKey.set(key, [rec]);
+      }
+    }
+
+    return Array.from({ length: windowDaysCount }, (_, idx) => {
+      const daysAgo = windowDaysCount - 1 - idx;
+      const d = subDays(todayAnchor, daysAgo);
+      const dateKey = toLocalDateKey(d);
+      const meals = [...(byDateKey.get(dateKey) || [])].sort((a, b) => b.timestamp - a.timestamp);
+      const isLoggedDay = meals.length > 0;
+      const calories = isLoggedDay
+        ? Math.round(meals.reduce((sum, item) => sum + (Number(item.calories) || 0), 0))
+        : null;
+
+      return {
+        date: d,
+        dateKey,
+        shortLabel: format(d, 'EEE', { locale: dateLocale }),
+        compactNumber: format(d, 'd', { locale: dateLocale }),
+        fullLabel: format(d, lang === 'fr' ? 'EEE d MMM' : 'EEE, MMM d', { locale: dateLocale }),
+        isToday: dateKey === todayKey,
+        meals,
+        isLoggedDay,
+        calories,
+        mealCount: meals.length
+      };
+    });
+  }, [safeConsumptions, windowDaysCount, todayAnchor, todayKey, dateLocale, lang]);
+
+  const windowLogs = useMemo(
+    () => windowDaySlots.flatMap(slot => slot.meals),
+    [windowDaySlots]
+  );
+
+  const loggedSlots = useMemo(
+    () => windowDaySlots.filter(slot => slot.isLoggedDay),
+    [windowDaySlots]
+  );
+
+  const loggedDaysCount = loggedSlots.length;
+  const unloggedDaysCount = Math.max(0, windowDaysCount - loggedDaysCount);
+  const loggedMealsCount = windowLogs.length;
+
+  const totalWindowCalories = useMemo(
+    () => Math.round(windowLogs.reduce((sum, m) => sum + (Number(m.calories) || 0), 0)),
+    [windowLogs]
+  );
+
+  const avgLoggedDayCalories =
+    loggedDaysCount > 0 ? Math.round(totalWindowCalories / loggedDaysCount) : null;
+
+  const displayCalories =
+    windowDaysCount === 1 ? totalWindowCalories : (avgLoggedDayCalories ?? 0);
+
+  const avgPerMealCalories =
+    loggedMealsCount > 0 ? Math.round(totalWindowCalories / loggedMealsCount) : 0;
+
+  // Keep selected day bar synchronized with the active window (default to latest logged day, else today)
+  useEffect(() => {
+    setSelectedDateKey(prev => {
+      if (prev && windowDaySlots.some(s => s.dateKey === prev)) {
+        return prev;
+      }
+      const latestLogged = [...windowDaySlots].reverse().find(s => s.isLoggedDay);
+      return latestLogged?.dateKey ?? windowDaySlots[windowDaySlots.length - 1]?.dateKey ?? null;
+    });
+  }, [windowDaySlots]);
+
+  const selectedDaySlot = useMemo(
+    () =>
+      windowDaySlots.find(s => s.dateKey === selectedDateKey) ??
+      [...windowDaySlots].reverse().find(s => s.isLoggedDay) ??
+      windowDaySlots[windowDaySlots.length - 1] ??
+      null,
+    [windowDaySlots, selectedDateKey]
+  );
+
+  // Bar scale strictly relative to logged days in the selected window (never against any daily target/budget)
+  const maxLoggedDayCalories = useMemo(
+    () => loggedSlots.reduce((max, s) => Math.max(max, s.calories ?? 0), 0),
+    [loggedSlots]
+  );
+  const chartScaleMax = Math.max(maxLoggedDayCalories, 200);
+
+  // Accurate macro energy shares (4/4/9 kcal/g), excluding meals with missing macros instead of counting 0g
+  const macroBreakdown = useMemo(
+    () => computeMacroEnergyBreakdown(windowLogs),
+    [windowLogs]
+  );
+
+  // Plain truthful headline preserved for accessibility & grounding contract
   const plainHeadline = useMemo(() => {
-    if (weeklyInsight.loggedMealsCount === 0) {
+    if (loggedMealsCount === 0) {
       return t('insights_plain_headline_empty', {
         window: weeklyInsight.windowLabel.toLowerCase()
       });
     }
-    const mealUnit =
-      weeklyInsight.loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals');
-    if (weeklyInsight.windowDays === 1) {
+    const mealUnit = loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals');
+    if (windowDaysCount === 1) {
       return t('insights_plain_headline_today', {
-        meals: weeklyInsight.loggedMealsCount,
+        meals: loggedMealsCount,
         mealUnit
       });
     }
     const dayUnit =
-      weeklyInsight.loggedDaysCount === 1
-        ? t('insights_day_singular')
-        : t('insights_day_plural');
+      loggedDaysCount === 1 ? t('insights_day_singular') : t('insights_day_plural');
     return t('insights_plain_headline_multi', {
-      meals: weeklyInsight.loggedMealsCount,
+      meals: loggedMealsCount,
       mealUnit,
-      days: weeklyInsight.loggedDaysCount,
+      days: loggedDaysCount,
       dayUnit
     });
-  }, [weeklyInsight, t]);
+  }, [loggedMealsCount, loggedDaysCount, windowDaysCount, weeklyInsight.windowLabel, t]);
 
-  // Logged estimates for the active window
-  const displayCalories =
-    weeklyInsight.windowDays === 1
-      ? weeklyInsight.totalCalories
-      : weeklyInsight.avgLoggedDayCalories ?? 0;
-  const avgPerMealCalories =
-    weeklyInsight.loggedMealsCount > 0
-      ? Math.round(weeklyInsight.totalCalories / weeklyInsight.loggedMealsCount)
-      : 0;
-  const displayProtein =
-    weeklyInsight.windowDays === 1
-      ? weeklyInsight.totalProtein
-      : weeklyInsight.avgLoggedDayProtein ?? 0;
-  const displayCarbs =
-    weeklyInsight.windowDays === 1
-      ? weeklyInsight.totalCarbs
-      : weeklyInsight.avgLoggedDayCarbs ?? 0;
-  const displayFat =
-    weeklyInsight.windowDays === 1
-      ? weeklyInsight.totalFat
-      : weeklyInsight.avgLoggedDayFat ?? 0;
+  // Hero cumulative headline
+  const heroCumulativeHeadline = useMemo(() => {
+    if (loggedMealsCount === 0) {
+      return plainHeadline;
+    }
+    const kcalFormatted = totalWindowCalories.toLocaleString('en-US');
+    if (timeWindow === 'today') {
+      return lang === 'fr'
+        ? `Vous avez enregistré ${kcalFormatted} kcal aujourd’hui`
+        : `You logged ${kcalFormatted} kcal today`;
+    }
+    const dayUnit =
+      loggedDaysCount === 1
+        ? lang === 'fr'
+          ? 'jour'
+          : 'day'
+        : lang === 'fr'
+        ? 'jours'
+        : 'days';
+    return lang === 'fr'
+      ? `Vous avez enregistré ${kcalFormatted} kcal sur ${loggedDaysCount} ${dayUnit}`
+      : `You logged ${kcalFormatted} kcal over ${loggedDaysCount} ${dayUnit}`;
+  }, [loggedMealsCount, loggedDaysCount, totalWindowCalories, timeWindow, plainHeadline, lang]);
 
-  const avgMealProtein =
-    weeklyInsight.loggedMealsCount > 0
-      ? Math.round(weeklyInsight.totalProtein / weeklyInsight.loggedMealsCount)
-      : 0;
-  const avgMealCarbs =
-    weeklyInsight.loggedMealsCount > 0
-      ? Math.round(weeklyInsight.totalCarbs / weeklyInsight.loggedMealsCount)
-      : 0;
-  const avgMealFat =
-    weeklyInsight.loggedMealsCount > 0
-      ? Math.round(weeklyInsight.totalFat / weeklyInsight.loggedMealsCount)
-      : 0;
-
-  const totalMacroGrams = Math.max(1, displayProtein + displayCarbs + displayFat);
-  const carbsPct =
-    weeklyInsight.loggedMealsCount > 0 ? Math.round((displayCarbs / totalMacroGrams) * 100) : 0;
-  const proteinPct =
-    weeklyInsight.loggedMealsCount > 0 ? Math.round((displayProtein / totalMacroGrams) * 100) : 0;
-  const fatPct =
-    weeklyInsight.loggedMealsCount > 0 ? Math.max(0, 100 - carbsPct - proteinPct) : 0;
-
-  const macroHints = useMemo(
-    () => getMacroHints(carbsPct, proteinPct, fatPct, windowLogs, lang),
-    [carbsPct, proteinPct, fatPct, windowLogs, lang]
-  );
-
-  // Last 7 days timeline & chart data (unlogged days explicitly unknown, never 0 kcal)
-  const last7Days = useMemo(() => {
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = subDays(new Date(referenceNowTs), 6 - i);
-      return {
-        date: d,
-        dateStr: format(d, 'yyyy-MM-dd'),
-        label: format(d, 'EEE', { locale: dateLocale }),
-        isToday: i === 6
-      };
-    });
-  }, [dateLocale, referenceNowTs]);
-
-  const calorieData = useMemo(() => {
-    return last7Days.map(day => {
-      const dayItems = safeConsumptions.filter(
-        c => format(new Date(c.timestamp), 'yyyy-MM-dd') === day.dateStr
-      );
-      const isLoggedDay = dayItems.length > 0;
-      const cals = isLoggedDay
-        ? Math.round(dayItems.reduce((sum, item) => sum + (Number(item.calories) || 0), 0))
-        : 0;
-      return {
-        name: day.label,
-        dateStr: day.dateStr,
-        calories: cals,
-        isLoggedDay,
-        mealCount: dayItems.length,
-        isToday: day.isToday
-      };
-    });
-  }, [last7Days, safeConsumptions]);
-
-  const activeDays7d = useMemo(() => calorieData.filter(d => d.isLoggedDay), [calorieData]);
-  const daysWithData7d = activeDays7d.length;
-  const unloggedDays7d = Math.max(0, 7 - daysWithData7d);
-  const avgWeeklyCalories7d =
-    daysWithData7d > 0
-      ? Math.round(activeDays7d.reduce((sum, d) => sum + d.calories, 0) / daysWithData7d)
-      : null;
-
-  // Top logged dishes within the selected time window
-  const topLoggedDishes = useMemo(() => {
-    const counts = new Map<string, { name: string; count: number; totalCalories: number }>();
+  // Top Calorie Drivers strictly within the selected window
+  const topCalorieDrivers = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; totalCalories: number }>();
     for (const rec of windowLogs) {
       const key = rec.name.trim().toLowerCase();
-      const existing = counts.get(key);
+      const existing = map.get(key);
+      const kcal = Number(rec.calories) || 0;
       if (existing) {
         existing.count += 1;
-        existing.totalCalories += Number(rec.calories) || 0;
+        existing.totalCalories += kcal;
       } else {
-        counts.set(key, {
+        map.set(key, {
           name: rec.name.trim(),
           count: 1,
-          totalCalories: Number(rec.calories) || 0
+          totalCalories: kcal
         });
       }
     }
-    return Array.from(counts.values())
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-      .slice(0, 5);
-  }, [windowLogs]);
+    const denominator = Math.max(1, totalWindowCalories);
+    return Array.from(map.values())
+      .sort((a, b) => b.totalCalories - a.totalCalories || b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, 5)
+      .map(item => ({
+        ...item,
+        roundedCalories: Math.round(item.totalCalories),
+        sharePct: (item.totalCalories / denominator) * 100
+      }));
+  }, [windowLogs, totalWindowCalories]);
 
-  // Natural Cameroonian human-friendly summary paragraph (strictly respects goal non-leakage & unknown-day honesty)
-  const naturalSummaryText = useMemo(() => {
-    if (weeklyInsight.loggedMealsCount === 0) {
+  // One concise grounded observation for the active window
+  const conciseObservation = useMemo(() => {
+    if (loggedMealsCount === 0) {
       return weeklyInsight.missingInfoText || weeklyInsight.summary;
     }
-
-    // When all logged meals are unknown/custom, keep the honest missing-info summary
     if (weeklyInsight.matchedMealsCount === 0 && weeklyInsight.missingInfoText) {
       return weeklyInsight.missingInfoText;
     }
 
-    const distinctDishNames = topLoggedDishes.slice(0, 2).map(d => d.name);
+    const distinctDishNames = topCalorieDrivers.slice(0, 2).map(d => d.name);
     const dishesText =
       distinctDishNames.length === 2
         ? `${distinctDishNames[0]} & ${distinctDishNames[1]}`
@@ -638,39 +790,29 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
 
     if (timeWindow === 'today') {
       return lang === 'fr'
-        ? `Aujourd’hui vous avez enregistré ${weeklyInsight.loggedMealsCount} ${
-            weeklyInsight.loggedMealsCount === 1 ? 'repas' : 'repas'
-          } (${dishesText}), pour ~${weeklyInsight.totalCalories} kcal enregistrées. Ajoutez vos prochains repas du jour quand vous êtes prêt — les repas non enregistrés restent inconnus.`
-        : `Today you logged ${weeklyInsight.loggedMealsCount} ${
-            weeklyInsight.loggedMealsCount === 1 ? 'meal' : 'meals'
-          } (${dishesText}), totaling ~${weeklyInsight.totalCalories} logged kcal. Log your next meal whenever you’re ready—unlogged meals remain unknown and are never penalized.`;
-    }
-
-    const goalLine =
-      weeklyInsight.explicitGoal === 'Lose Weight'
-        ? lang === 'fr'
-          ? ' Suivre la cuisine locale est votre plus grand pas vers une perte de poids naturelle !'
-          : ' Tracking local food is your biggest step toward natural weight loss!'
-        : '';
-
-    if (timeWindow === '14d') {
-      return lang === 'fr'
-        ? `Sur 14 jours, vous avez enregistré ${weeklyInsight.loggedMealsCount} repas (${dishesText}), avec une moyenne d’environ ~${avgPerMealCalories} kcal par repas.${goalLine} Les jours non enregistrés ne sont pas pénalisés — chaque repas suivi renforce vos repères.`
-        : `Across 14 days, you logged ${weeklyInsight.loggedMealsCount} meals including ${dishesText}, averaging ~${avgPerMealCalories} kcal per meal.${goalLine} Unlogged days aren’t penalized—every meal you track builds your awareness.`;
+        ? `Repas enregistrés aujourd’hui : ${dishesText} (~${totalWindowCalories.toLocaleString('en-US')} kcal enregistrées).`
+        : `Logged today: ${dishesText} (~${totalWindowCalories.toLocaleString('en-US')} kcal logged).`;
     }
 
     return lang === 'fr'
-      ? `Vous avez enregistré ${weeklyInsight.loggedMealsCount} ${
-          weeklyInsight.loggedMealsCount === 1 ? 'plat local' : 'plats locaux'
-        } : ${dishesText}. Vos repas font en moyenne ~${avgPerMealCalories} kcal.${goalLine} Les jours non enregistrés ne sont pas pénalisés — chaque repas suivi renforce vos repères.`
-      : `You logged ${weeklyInsight.loggedMealsCount} ${
-          weeklyInsight.loggedMealsCount === 1 ? 'classic meal' : 'classic meals'
-        }: ${dishesText}. Your meals averaged ~${avgPerMealCalories} kcal.${goalLine} Unlogged days aren’t penalized—every meal you track builds your awareness.`;
-  }, [weeklyInsight, topLoggedDishes, timeWindow, avgPerMealCalories, lang]);
+      ? `Plats les plus présents : ${dishesText} (~${avgPerMealCalories} kcal en moyenne par repas enregistré).`
+      : `Most logged here: ${dishesText} (~${avgPerMealCalories} kcal avg per logged meal).`;
+  }, [
+    loggedMealsCount,
+    weeklyInsight.matchedMealsCount,
+    weeklyInsight.missingInfoText,
+    weeklyInsight.summary,
+    topCalorieDrivers,
+    timeWindow,
+    totalWindowCalories,
+    avgPerMealCalories,
+    lang
+  ]);
 
-  const localFoodInsight = useMemo(
+  // At most ONE local meal idea
+  const localMealIdea = useMemo(
     () =>
-      buildLocalFoodInsight(
+      buildSingleLocalMealIdea(
         windowLogs,
         weeklyInsight.matchedMealsCount,
         weeklyInsight.explicitGoal,
@@ -679,102 +821,36 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
     [windowLogs, weeklyInsight.matchedMealsCount, weeklyInsight.explicitGoal, lang]
   );
 
-  // Calm digestion & balance guidance triggered by richer/oily meals or sugary drinks (no target comparisons, no shaming)
-  const digestionGuidance = useMemo(
-    () =>
-      buildDigestionRecoveryGuidance(
-        windowLogs,
-        weeklyInsight.explicitGoal,
-        lang
-      ),
-    [windowLogs, weeklyInsight.explicitGoal, lang]
-  );
-
-  // Today-specific sorted meals & gentle next-meal balance note
-  const todaySortedMeals = useMemo(() => {
-    return [...todayLogs].sort((a, b) => b.timestamp - a.timestamp);
-  }, [todayLogs]);
-
-  const todayBalanceTip = useMemo(() => {
-    if (todaySortedMeals.length === 0) {
-      return lang === 'fr'
-        ? 'Enregistrez votre premier repas du jour quand vous êtes prêt — une simple photo ou recherche rapide suffit.'
-        : 'Log your first meal today whenever you’re ready—a quick snap or staple search is all it takes.';
-    }
-    const hasSweetToday = todaySortedMeals.some(m =>
-      SUGARY_DRINK_KEYWORDS.some(k => m.name.toLowerCase().includes(k))
-    );
-    if (hasSweetToday) {
-      return lang === 'fr'
-        ? 'Piste pour la suite : privilégiez l’eau fraîche ou le gingembre-citron tiède pour le reste de la journée.'
-        : 'Next-meal cue: stick to plain cold water or warm ginger-lemon water for the rest of the day.';
-    }
-    if (proteinPct < 18) {
-      return lang === 'fr'
-        ? 'Piste pour le prochain repas : ajoutez un œuf, du poisson ou des haricots avec des légumes verts pour prolonger la satiété.'
-        : 'Next-meal cue: adding egg, fish, or beans alongside greens will help keep fullness steady.';
-    }
-    return lang === 'fr'
-      ? 'Piste pour le prochain repas : un bon verre d’eau et une portion de légumes locaux complètent bien votre journée.'
-      : 'Next-meal cue: a glass of water and a side of local greens or pawpaw will balance out today smoothly.';
-  }, [todaySortedMeals, proteinPct, lang]);
-
-  // 14-day two-week consistency trend (Week 1 = days 8-14 ago, Week 2 = last 7 days; logged days only, never 0 kcal)
-  const twoWeekTrend = useMemo(() => {
-    const week1Dates = Array.from({ length: 7 }, (_, i) =>
-      format(subDays(new Date(referenceNowTs), 13 - i), 'yyyy-MM-dd')
-    );
-    const week2Dates = Array.from({ length: 7 }, (_, i) =>
-      format(subDays(new Date(referenceNowTs), 6 - i), 'yyyy-MM-dd')
-    );
-    const loggedDateSet = new Set(
-      safeConsumptions.map(c => format(new Date(c.timestamp), 'yyyy-MM-dd'))
-    );
-    const week1Days = week1Dates.map(d => ({ dateStr: d, logged: loggedDateSet.has(d) }));
-    const week2Days = week2Dates.map(d => ({ dateStr: d, logged: loggedDateSet.has(d) }));
-    const week1LoggedCount = week1Days.filter(d => d.logged).length;
-    const week2LoggedCount = week2Days.filter(d => d.logged).length;
-    const total14Logged = week1LoggedCount + week2LoggedCount;
+  // Two-week split derived strictly from the exact same 14-day windowDaySlots
+  const twoWeekSplit = useMemo(() => {
+    if (timeWindow !== '14d' || windowDaySlots.length !== 14) return null;
+    const week1Slots = windowDaySlots.slice(0, 7);
+    const week2Slots = windowDaySlots.slice(7, 14);
+    const week1LoggedCount = week1Slots.filter(s => s.isLoggedDay).length;
+    const week2LoggedCount = week2Slots.filter(s => s.isLoggedDay).length;
 
     let habitShiftNote: string;
-    if (total14Logged === 0) {
+    if (week2LoggedCount > week1LoggedCount) {
       habitShiftNote =
         lang === 'fr'
-          ? 'Aucun repas enregistré sur ces 14 jours — enregistrez un repas pour voir votre rythme sur deux semaines.'
-          : 'No meals logged across these 14 days yet—log a meal to start seeing your two-week rhythm.';
-    } else if (week2LoggedCount > week1LoggedCount) {
-      habitShiftNote =
-        lang === 'fr'
-          ? `Belle progression : vous avez enregistré ${week2LoggedCount} jour(s) cette semaine contre ${week1LoggedCount} la semaine précédente.`
-          : `Nice pickup: you logged ${week2LoggedCount} day(s) this week compared with ${week1LoggedCount} the week before.`;
+          ? `Vous avez enregistré ${week2LoggedCount} jour(s) cette semaine contre ${week1LoggedCount} la semaine précédente.`
+          : `You logged ${week2LoggedCount} day(s) this week compared with ${week1LoggedCount} the week before.`;
     } else if (week2LoggedCount === week1LoggedCount) {
       habitShiftNote =
         lang === 'fr'
           ? `Rythme régulier : ${week2LoggedCount} jour(s) enregistré(s) sur chacune des deux semaines.`
-          : `Steady consistency: ${week2LoggedCount} logged day(s) in each of the last two weeks.`;
+          : `Steady rhythm: ${week2LoggedCount} logged day(s) in each of the last two weeks.`;
     } else {
       habitShiftNote =
         lang === 'fr'
-          ? `Vous avez enregistré ${week1LoggedCount} jour(s) la semaine précédente et ${week2LoggedCount} cette semaine. Les jours non enregistrés restent inconnus et ne sont jamais pénalisés.`
-          : `You logged ${week1LoggedCount} day(s) last week and ${week2LoggedCount} so far this week. Unlogged days stay unknown and are never penalized.`;
+          ? `${week1LoggedCount} jour(s) enregistré(s) la semaine précédente et ${week2LoggedCount} cette semaine.`
+          : `${week1LoggedCount} logged day(s) last week and ${week2LoggedCount} so far this week.`;
     }
 
-    return {
-      week1Days,
-      week2Days,
-      week1LoggedCount,
-      week2LoggedCount,
-      total14Logged,
-      habitShiftNote
-    };
-  }, [safeConsumptions, referenceNowTs, lang]);
+    return { week1LoggedCount, week2LoggedCount, habitShiftNote };
+  }, [timeWindow, windowDaySlots, lang]);
 
   const headerProgressLabel = getHeaderProgressLabel(weeklyInsight.explicitGoal, lang);
-  const encouragementHeadline = getEncouragementHeadline(
-    weeklyInsight.loggedDaysCount,
-    weeklyInsight.windowDays,
-    lang
-  );
 
   const motionProps = prefersReducedMotion
     ? {}
@@ -784,50 +860,30 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
         transition: { duration: 0.18 }
       };
 
+  const segmentedTabs: Array<{ id: InsightTimeWindow; label: string }> = [
+    { id: 'today', label: lang === 'fr' ? 'Aujourd’hui' : 'Today' },
+    { id: '7d', label: lang === 'fr' ? '7 jours' : '7 Days' },
+    { id: '14d', label: lang === 'fr' ? '14 jours' : '14 Days' }
+  ];
+
+  const isEmptyWindow = loggedMealsCount === 0;
+
   return (
     <div
       data-testid="insights-view"
       data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
-      className="min-h-full bg-[#08241A] text-emerald-50 px-4 sm:px-5 pt-6 pb-44 select-none"
+      className="min-h-full bg-[#071610] text-[#F4F7F5] px-4 sm:px-5 pt-4 pb-44 select-none"
     >
-      <div className="max-w-2xl mx-auto space-y-5">
-        {/* Header & Timeframe Navigation */}
-        <header className="space-y-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-extrabold tracking-tight text-white">
-                {t('insights_title')}
-              </h1>
-              <p className="text-sm text-emerald-200/80 font-medium">
-                {t('insights_subtitle')}
-              </p>
-            </div>
-            {onLogFood && (
-              <button
-                type="button"
-                onClick={() => onLogFood()}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0C3325] border border-emerald-700/70 text-[#34D399] text-xs font-bold hover:bg-[#134232] hover:text-white transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Utensils className="w-3.5 h-3.5 text-[#34D399]" />
-                <span>{t('log_food_btn')}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Timeframe Segmented Navigation: Last 7 Days | Today | Last 14 Days */}
+      <div className="max-w-2xl mx-auto space-y-4">
+        {/* TOP CHRONOLOGICAL TIMEFRAME SEGMENTED CONTROL: Today | 7 Days | 14 Days */}
+        <header>
           <div
             data-testid="time-window-selector"
             role="group"
             aria-label={lang === 'fr' ? 'Période d’analyse' : 'Insight time window'}
-            className="grid grid-cols-3 gap-1 bg-[#061B13] p-1 rounded-2xl border border-emerald-900/80"
+            className="grid grid-cols-3 gap-1 bg-[#0B1F17] p-1 rounded-full border border-[#153427]"
           >
-            {(
-              [
-                { id: '7d' as const, label: t('insights_window_7d') },
-                { id: 'today' as const, label: t('insights_window_today') },
-                { id: '14d' as const, label: t('insights_window_14d') }
-              ]
-            ).map(win => {
+            {segmentedTabs.map(win => {
               const active = timeWindow === win.id;
               return (
                 <button
@@ -836,10 +892,10 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
                   data-testid={`window-btn-${win.id}`}
                   aria-pressed={active}
                   onClick={() => setTimeWindow(win.id)}
-                  className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap truncate ${
+                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-[13px] transition-colors whitespace-nowrap truncate ${
                     active
-                      ? 'bg-[#34D399] text-[#052016]'
-                      : 'text-emerald-200/80 hover:text-white hover:bg-[#0C3325]'
+                      ? 'bg-[#34D399] text-[#071610] font-extrabold shadow-xs'
+                      : 'text-[#9BB5A8] hover:text-[#F4F7F5] font-semibold'
                   }`}
                 >
                   {win.label}
@@ -849,6 +905,51 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
           </div>
         </header>
 
+        {/* End-of-Month Rewind Banner (Last day of month + first 5 days of new month) */}
+        {monthlyRecapWindow.isUnlocked && !recapBannerDismissed && onOpenMonthlyRecap && (
+          <div
+            data-testid="insights-monthly-recap-banner"
+            className="rounded-2xl bg-[#0E241B] border border-[#F59E0B]/45 p-4 flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0 space-y-1">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#F59E0B]">
+                {t('monthly_recap_pro_badge')}
+              </p>
+              <h2 className="text-sm font-extrabold text-[#F4F7F5] leading-snug">
+                {t('monthly_recap_banner_title', {
+                  month: lang === 'fr' ? monthlyRecapWindow.monthLabelFr : monthlyRecapWindow.monthLabelEn
+                })}
+              </h2>
+              <p className="text-xs text-[#9BB5A8] leading-snug">
+                {t('monthly_recap_banner_desc')}
+              </p>
+            </div>
+            <div className="flex flex-col items-end gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="insights-monthly-recap-open-btn"
+                onClick={() =>
+                  onOpenMonthlyRecap(monthlyRecapWindow.targetYear, monthlyRecapWindow.targetMonthIndex)
+                }
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#071610] font-extrabold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+              >
+                <span>{t('monthly_recap_banner_cta')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecapBannerDismissed(true);
+                  dismissMonthlyRecapBanner(activeOwnerId, monthlyRecapWindow.monthKey);
+                }}
+                className="text-[11px] font-semibold text-[#9BB5A8] hover:text-[#F4F7F5]"
+              >
+                {t('dismiss')}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Live Meal Update Feedback Banner */}
         <AnimatePresence>
           {showFeedbackBanner && (
@@ -856,7 +957,7 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="bg-[#0C3325] border border-[#34D399]/50 text-white p-4 rounded-2xl flex items-center gap-3"
+              className="bg-[#0E241B] border border-[#34D399]/50 text-[#F4F7F5] p-3.5 rounded-2xl flex items-center gap-3"
             >
               <div className="bg-[#34D399]/15 p-2 rounded-xl shrink-0">
                 <CheckCircle2 className="w-5 h-5 text-[#34D399]" />
@@ -865,7 +966,7 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
                 <p className="text-xs font-bold text-[#34D399] truncate">
                   {t('meal_logged_badge', { name: lastLoggedFood || '' })}
                 </p>
-                <p className="text-sm font-medium text-emerald-50">
+                <p className="text-xs font-medium text-[#9BB5A8]">
                   {t('insight_change_desc', { name: lastLoggedFood || '' })}
                 </p>
               </div>
@@ -873,131 +974,246 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
           )}
         </AnimatePresence>
 
-        {/* SUMMARY HEADER CARD */}
-        <motion.section
-          {...motionProps}
-          data-testid={weeklyInsight.loggedMealsCount === 0 ? 'insights-empty-today' : 'insights-hero-takeaway'}
-          className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 sm:p-6 space-y-4"
-        >
-          {/* Top Metadata Line (Clean Unboxed Typography) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#34D399]">
-              {headerProgressLabel}
-            </span>
-            <div className="flex items-center gap-2 text-emerald-200/85 tabular-nums">
-              <span className="font-bold text-white">
-                {weeklyInsight.loggedDaysCount}{' '}
-                {weeklyInsight.loggedDaysCount === 1
-                  ? lang === 'fr'
-                    ? 'jour enregistré'
-                    : 'Day Logged'
-                  : lang === 'fr'
-                  ? 'jours enregistrés'
-                  : 'Days Logged'}
-              </span>
-              {weeklyInsight.explicitGoal && weeklyInsight.translatedGoal && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    data-testid="weekly-insight-goal-badge"
-                    className="font-semibold text-[#D9A036]"
-                  >
-                    {weeklyInsight.translatedGoal}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Truthful Plain Headline + Warm Encouragement */}
-          <div className="space-y-1.5">
-            <h2
-              data-testid="weekly-insight-headline"
-              className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-snug text-balance"
-            >
-              {plainHeadline}
-            </h2>
-            <p className="text-sm font-semibold text-[#34D399]">
-              {encouragementHeadline}
-            </p>
-            <p
-              data-testid="weekly-insight-denominator"
-              className="text-[11px] font-medium text-emerald-200/75 tabular-nums"
-            >
-              {weeklyInsight.denominatorText}
-            </p>
-          </div>
-
-          {/* Logged Calorie Estimate Line (Logged entries only — zero target comparisons) */}
-          {weeklyInsight.loggedMealsCount > 0 && (
-            <p
-              data-testid="insights-logged-estimate-line"
-              className="text-sm font-bold text-[#D9A036] tabular-nums"
-            >
-              {t('insights_logged_estimate_label')}: ~{displayCalories} kcal
-              {weeklyInsight.windowDays > 1
-                ? lang === 'fr'
-                  ? ' / jour enregistré'
-                  : ' / logged day'
-                : ''}
-            </p>
-          )}
-
-          {/* Human-Friendly Cameroonian Narrative */}
-          <div
-            data-testid="insights-short-next-action"
-            className="bg-[#08241A]/85 border border-emerald-800/60 rounded-2xl p-4 space-y-3"
+        {isEmptyWindow ? (
+          /* SHORT, HONEST EMPTY STATE: Single Log Food CTA, no empty chart, no fake figures, no budget */
+          <motion.section
+            {...motionProps}
+            data-testid="insights-empty-today"
+            className="bg-[#0E241B] border border-[#153427] rounded-2xl p-5 space-y-3.5"
           >
-            <div
-              data-testid={
-                weeklyInsight.loggedMealsCount === 0
-                  ? 'insights-missing-info'
-                  : 'insights-no-recommendation-card'
-              }
-              className="space-y-3"
-            >
-              <p
-                data-testid="weekly-insight-summary"
-                className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed"
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9BB5A8] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#133024] border border-[#1D4434] px-3 py-1 font-semibold text-[#F4F7F5]">
+                <span>{headerProgressLabel}</span>
+                {weeklyInsight.explicitGoal && weeklyInsight.translatedGoal && (
+                  <>
+                    <span aria-hidden="true" className="text-[#9BB5A8]">·</span>
+                    <span data-testid="weekly-insight-goal-badge" className="text-[#34D399]">
+                      {lang === 'fr' ? 'Objectif :' : 'Goal:'} {weeklyInsight.translatedGoal}
+                    </span>
+                  </>
+                )}
+              </span>
+              <span data-testid="weekly-insight-denominator" className="text-[#88A597]">
+                {weeklyInsight.denominatorText}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <h1
+                data-testid="weekly-insight-headline"
+                className="text-lg sm:text-xl font-extrabold tracking-tight text-[#F4F7F5] leading-snug"
               >
-                {naturalSummaryText}
+                {plainHeadline}
+              </h1>
+              <p
+                data-testid="insights-missing-info"
+                className="text-xs sm:text-[13px] text-[#9BB5A8] leading-relaxed"
+              >
+                {conciseObservation}
               </p>
-              {onLogFood && (
+            </div>
+
+            {onLogFood && (
+              <div className="pt-1">
                 <button
                   type="button"
+                  data-testid="insights-empty-log-cta"
                   onClick={() => onLogFood()}
-                  className="min-h-[44px] px-4 py-2 bg-[#34D399] hover:bg-emerald-300 active:scale-[0.98] text-[#052016] text-xs font-extrabold rounded-xl transition-all inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 py-2.5 bg-[#34D399] hover:bg-emerald-300 active:scale-[0.98] text-[#071610] text-xs font-extrabold rounded-xl transition-all inline-flex items-center gap-1.5"
                 >
                   <span>{t('log_food_btn')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
-              )}
-            </div>
-          </div>
-
-          {/* TAB-SPECIFIC VISUAL BREAKDOWN: Today's Meals | 7-Day Rhythm | 14-Day 2-Week Trend */}
-          {timeWindow === 'today' ? (
-            <div data-testid="insights-today-meals-list" className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between text-xs font-bold text-emerald-200/85">
-                <span>{lang === 'fr' ? 'Repas enregistrés aujourd’hui' : 'Today’s logged meals'}</span>
-                <span className="text-[#34D399] tabular-nums">
-                  {todaySortedMeals.length}{' '}
-                  {todaySortedMeals.length === 1 ? t('unit_meal') : t('unit_meals')}
-                </span>
+              </div>
+            )}
+          </motion.section>
+        ) : (
+          <>
+            {/* CARD 1: HERO SUMMARY (STRICTLY LOGGED ENTRIES — ZERO TARGETS/BUDGETS) */}
+            <motion.section
+              {...motionProps}
+              data-testid="insights-hero-takeaway"
+              className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+            >
+              {/* Metadata Tag */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#133024] border border-[#1D4434] px-3 py-1 text-[11px] font-semibold text-[#F4F7F5] tabular-nums">
+                  <span>{headerProgressLabel}</span>
+                  <span aria-hidden="true" className="text-[#9BB5A8]">·</span>
+                  <span>
+                    {loggedDaysCount}{' '}
+                    {loggedDaysCount === 1
+                      ? lang === 'fr'
+                        ? 'jour enregistré'
+                        : 'Day Logged'
+                      : lang === 'fr'
+                      ? 'jours enregistrés'
+                      : 'Days Logged'}
+                  </span>
+                  {weeklyInsight.explicitGoal && weeklyInsight.translatedGoal && (
+                    <>
+                      <span aria-hidden="true" className="text-[#9BB5A8]">·</span>
+                      <span data-testid="weekly-insight-goal-badge" className="text-[#34D399]">
+                        {lang === 'fr' ? 'Objectif :' : 'Goal:'} {weeklyInsight.translatedGoal}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
-              {todaySortedMeals.length > 0 ? (
+              {/* Primary Cumulative Headline + Logged Pace Subtitle (Zero Target/Budget) */}
+              <div className="space-y-1">
+                <h1
+                  data-testid="insights-cumulative-headline"
+                  className="text-[21px] sm:text-2xl font-extrabold tracking-tight text-[#F4F7F5] leading-snug tabular-nums"
+                >
+                  {heroCumulativeHeadline}
+                </h1>
+
+                <p
+                  data-testid="insights-logged-estimate-line"
+                  className="text-xs sm:text-[13px] font-medium text-[#9BB5A8] tabular-nums"
+                >
+                  {timeWindow === 'today'
+                    ? lang === 'fr'
+                      ? `Estimation enregistrée aujourd’hui : ~${displayCalories.toLocaleString('en-US')} kcal`
+                      : `Logged estimate today: ~${displayCalories.toLocaleString('en-US')} kcal`
+                    : lang === 'fr'
+                    ? `Estimation enregistrée : ~${displayCalories.toLocaleString('en-US')} kcal/jour suivi`
+                    : `Logged estimate: ~${displayCalories.toLocaleString('en-US')} kcal/logged day`}
+                </p>
+              </div>
+
+              {/* 3-Column Numerical KPI Strip */}
+              <div
+                data-testid="insights-kpi-strip"
+                className="grid grid-cols-3 gap-2 sm:gap-2.5 tabular-nums"
+              >
+                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
+                      {loggedDaysCount} / {windowDaysCount}
+                    </span>
+                    <span
+                      className="w-4 h-4 rounded-full bg-[#34D399] text-[#071610] inline-flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3.2]" />
+                    </span>
+                  </div>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                    {lang === 'fr' ? 'Jours suivis' : 'Days Logged'}
+                  </span>
+                </div>
+
+                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                  <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
+                    {avgLoggedDayCalories !== null
+                      ? `${displayCalories.toLocaleString('en-US')} kcal`
+                      : '—'}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                    {windowDaysCount === 1
+                      ? lang === 'fr'
+                        ? 'Enregistré'
+                        : 'Logged Today'
+                      : lang === 'fr'
+                      ? 'Moy. / j. suivi'
+                      : 'Avg / Logged Day'}
+                  </span>
+                </div>
+
+                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                  <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
+                    {totalWindowCalories.toLocaleString('en-US')} kcal
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                    {lang === 'fr' ? 'Total suivi' : 'Total Logged'}
+                  </span>
+                </div>
+              </div>
+
+              {/* One Concise Grounded Observation (or Unknown-Ingredient Notice) */}
+              {weeklyInsight.matchedMealsCount === 0 ? (
+                <div
+                  data-testid="insights-no-recommendation-card"
+                  className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5 space-y-2"
+                >
+                  <p
+                    data-testid="weekly-insight-summary"
+                    className="text-xs text-[#9BB5A8] leading-relaxed"
+                  >
+                    {conciseObservation}
+                  </p>
+                </div>
+              ) : (
+                <p
+                  data-testid="weekly-insight-summary"
+                  className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 text-xs text-[#CBE0D5] leading-relaxed"
+                >
+                  {conciseObservation}
+                </p>
+              )}
+
+              {/* Grounded Denominator & Plain Meal Count Line */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5 text-[11px] text-[#9BB5A8] tabular-nums">
+                <span data-testid="weekly-insight-headline" className="font-semibold text-[#CBE0D5]">
+                  {plainHeadline}
+                </span>
+                <span data-testid="weekly-insight-denominator" className="text-[#88A597]">
+                  {weeklyInsight.denominatorText}
+                </span>
+              </div>
+            </motion.section>
+
+            {/* CARD 2: UNIFIED WINDOW CHART & TAPPABLE DAY DETAIL (1 Day | 7 Days | 14 Days) */}
+            {timeWindow === 'today' ? (
+              <section
+                data-testid="insights-today-meals-list"
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                      {lang === 'fr' ? 'Repas enregistrés aujourd’hui' : 'Today’s Logged Meals'}
+                    </h2>
+                    <p className="text-xs text-[#9BB5A8] tabular-nums">
+                      {windowDaySlots[0]?.fullLabel} · {totalWindowCalories.toLocaleString('en-US')} kcal
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
+                    {loggedMealsCount}{' '}
+                    {loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals')}
+                  </span>
+                </div>
+
+                {/* Tappable single Today summary bar */}
+                {windowDaySlots[0] && (
+                  <button
+                    type="button"
+                    data-testid="chart-bar-logged"
+                    data-date-key={windowDaySlots[0].dateKey}
+                    aria-pressed={selectedDaySlot?.dateKey === windowDaySlots[0].dateKey}
+                    onClick={() => setSelectedDateKey(windowDaySlots[0].dateKey)}
+                    className="w-full min-h-[44px] rounded-xl bg-[#0A1D15] border border-[#34D399]/50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
+                  >
+                    <span className="text-xs font-bold text-[#F4F7F5]">{windowDaySlots[0].fullLabel}</span>
+                    <span className="text-xs font-extrabold text-[#34D399] tabular-nums">
+                      {windowDaySlots[0].calories?.toLocaleString('en-US')} kcal · {windowDaySlots[0].mealCount}{' '}
+                      {windowDaySlots[0].mealCount === 1 ? t('unit_meal') : t('unit_meals')}
+                    </span>
+                  </button>
+                )}
+
                 <ul className="space-y-2">
-                  {todaySortedMeals.map(meal => (
+                  {windowDaySlots[0]?.meals.map(meal => (
                     <li
                       key={meal.id}
-                      className="bg-[#08241A]/90 border border-emerald-800/70 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-white truncate">{meal.name}</p>
-                        <p className="text-[11px] text-emerald-200/75">
-                          {meal.mealCategory}
-                        </p>
+                        <p className="text-sm font-bold text-[#F4F7F5] truncate">{meal.name}</p>
+                        <p className="text-[11px] text-[#9BB5A8]">{meal.mealCategory}</p>
                       </div>
                       <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
                         ~{Math.round(meal.calories)} kcal
@@ -1005,143 +1221,478 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
                     </li>
                   ))}
                 </ul>
-              ) : null}
-
-              <div
-                data-testid="insights-today-balance-tip"
-                className="bg-[#08241A] border border-[#34D399]/30 rounded-2xl px-3.5 py-2.5 text-xs text-emerald-100/90 leading-relaxed flex items-start gap-2"
+              </section>
+            ) : (
+              <section
+                data-testid="insights-7day-timeline"
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
               >
-                <Lightbulb className="w-4 h-4 text-[#D9A036] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{todayBalanceTip}</span>
-              </div>
-            </div>
-          ) : timeWindow === '14d' ? (
-            <div data-testid="insights-14d-trend-card" className="space-y-3 pt-1">
-              <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                <span className="inline-flex items-center gap-1.5 text-[#34D399]">
-                  <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{lang === 'fr' ? 'Tendance sur 2 semaines' : 'Two-week consistency trend'}</span>
-                </span>
-                <span data-testid="insights-habit-status" className="text-white tabular-nums">
-                  {lang === 'fr'
-                    ? `${weeklyInsight.loggedDaysCount} jours sur 14 enregistrés`
-                    : `${weeklyInsight.loggedDaysCount} of 14 days logged`}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Week 1 (Prior 7 days) */}
-                <div className="bg-[#08241A]/90 border border-emerald-800/70 rounded-2xl p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-emerald-200/80">
-                      {lang === 'fr' ? 'Semaine 1 (J-14 à J-8)' : 'Week 1 (Days 8–14 ago)'}
-                    </span>
-                    <span className="text-white tabular-nums">
-                      {twoWeekTrend.week1LoggedCount}/7
-                    </span>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                      {timeWindow === '14d'
+                        ? lang === 'fr'
+                          ? 'Activité enregistrée sur 14 jours'
+                          : '14-Day Logged Activity'
+                        : lang === 'fr'
+                        ? 'Activité enregistrée sur 7 jours'
+                        : '7-Day Logged Activity'}
+                    </h2>
+                    <p className="text-xs text-[#9BB5A8]">
+                      {lang === 'fr'
+                        ? 'Touchez un jour pour voir ses repas enregistrés'
+                        : 'Tap any day bar to inspect its logged entries'}
+                    </p>
                   </div>
-                  <div className="grid grid-cols-7 gap-1">
-                    {twoWeekTrend.week1Days.map(d => (
-                      <span
-                        key={d.dateStr}
-                        className={`h-2.5 rounded-full ${
-                          d.logged ? 'bg-[#34D399]/75' : 'bg-emerald-950 border border-emerald-800/70'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
+                  <span className="text-[11px] font-bold text-[#34D399] tabular-nums shrink-0">
+                    {loggedDaysCount}/{windowDaysCount}
+                  </span>
                 </div>
 
-                {/* Week 2 (Last 7 days) */}
-                <div className="bg-[#08241A]/90 border border-emerald-800/70 rounded-2xl p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-emerald-200/80">
-                      {lang === 'fr' ? 'Semaine 2 (7 derniers j.)' : 'Week 2 (Last 7 days)'}
-                    </span>
-                    <span className="text-[#34D399] tabular-nums">
-                      {twoWeekTrend.week2LoggedCount}/7
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1">
-                    {twoWeekTrend.week2Days.map(d => (
-                      <span
-                        key={d.dateStr}
-                        className={`h-2.5 rounded-full ${
-                          d.logged ? 'bg-[#34D399]' : 'bg-emerald-950 border border-emerald-800/70'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-xs text-emerald-100/90 leading-relaxed">
-                {twoWeekTrend.habitShiftNote}
-              </p>
-            </div>
-          ) : (
-            /* Visual 7-Day Timeline (Checkmark on Logged Days, Muted Placeholder Dot on Unlogged Days) */
-            <div data-testid="insights-7day-timeline" className="space-y-2.5 pt-1">
-              <div className="grid grid-cols-7 gap-1.5">
-                {calorieData.map(day => (
+                {/* Two-Week Split derived from the exact same 14 windowDaySlots */}
+                {twoWeekSplit && (
                   <div
-                    key={day.dateStr}
-                    className="flex flex-col items-center gap-1.5"
-                    aria-label={
-                      day.isLoggedDay
-                        ? `${day.name}: ${day.mealCount} ${lang === 'fr' ? 'repas enregistré(s)' : 'logged'}`
-                        : `${day.name}: ${lang === 'fr' ? 'Non enregistré' : 'Not logged'}`
+                    data-testid="insights-14d-trend-card"
+                    className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                      <span className="inline-flex items-center gap-1.5 text-[#34D399]">
+                        <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Rythme sur 2 semaines' : 'Two-week logging rhythm'}</span>
+                      </span>
+                      <span data-testid="insights-habit-status" className="text-[#F4F7F5] tabular-nums">
+                        {lang === 'fr'
+                          ? `S1 ${twoWeekSplit.week1LoggedCount}/7 · S2 ${twoWeekSplit.week2LoggedCount}/7`
+                          : `W1 ${twoWeekSplit.week1LoggedCount}/7 · W2 ${twoWeekSplit.week2LoggedCount}/7`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#9BB5A8] leading-snug">{twoWeekSplit.habitShiftNote}</p>
+                  </div>
+                )}
+
+                {/* Tappable Bar Chart: Exact 7 slots for 7d, Exact 14 slots for 14d (ZERO budget line) */}
+                <div data-testid="insights-activity-chart" className="relative pt-3">
+                  <div className="relative h-[132px] w-full flex items-end">
+                    <div
+                      className={
+                        timeWindow === '14d'
+                          ? 'relative z-20 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 w-full h-full items-end'
+                          : 'relative z-20 grid grid-cols-7 gap-1.5 sm:gap-2 w-full h-full items-end'
+                      }
+                    >
+                      {windowDaySlots.map(day => {
+                        const isSelected = selectedDaySlot?.dateKey === day.dateKey;
+                        const barHeightPct =
+                          day.isLoggedDay && day.calories !== null
+                            ? Math.min(96, Math.max(24, Math.round((day.calories / chartScaleMax) * 100)))
+                            : 0;
+
+                        return (
+                          <button
+                            key={day.dateKey}
+                            type="button"
+                            data-testid={day.isLoggedDay ? 'chart-bar-logged' : 'chart-bar-unlogged'}
+                            data-date-key={day.dateKey}
+                            aria-pressed={isSelected}
+                            onClick={() => setSelectedDateKey(day.dateKey)}
+                            aria-label={
+                              day.isLoggedDay && day.calories !== null
+                                ? `${day.fullLabel}: ${day.calories} kcal, ${day.mealCount} ${
+                                    day.mealCount === 1 ? t('unit_meal') : t('unit_meals')
+                                  }`
+                                : `${day.fullLabel}: ${lang === 'fr' ? 'aucune entrée (inconnu)' : 'no entries (unknown)'}`
+                            }
+                            className={`flex flex-col items-center justify-end h-full min-w-0 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] transition-opacity ${
+                              isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
+                            }`}
+                          >
+                            {day.isLoggedDay && day.calories !== null ? (
+                              <>
+                                {timeWindow === '7d' && (
+                                  <span className="text-[9px] sm:text-[10px] font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap mb-1 leading-none">
+                                    {day.calories.toLocaleString('en-US')}
+                                  </span>
+                                )}
+                                <div
+                                  className={`w-full rounded-t-md transition-all flex items-center justify-center ${
+                                    isSelected
+                                      ? 'bg-[#34D399] ring-2 ring-[#F4F7F5]/75'
+                                      : 'bg-[#34D399]/75'
+                                  }`}
+                                  style={{ height: `${barHeightPct}%`, minHeight: '26px' }}
+                                >
+                                  {timeWindow === '7d' && (
+                                    <span
+                                      className="w-3.5 h-3.5 rounded-full bg-[#071610] text-[#34D399] inline-flex items-center justify-center shrink-0"
+                                      aria-hidden="true"
+                                    >
+                                      <Check className="w-2.5 h-2.5 stroke-[3.2]" />
+                                    </span>
+                                  )}
+                                </div>
+                              </>
+                            ) : (
+                              <div
+                                className={`w-full h-[28px] rounded-md border border-dashed flex items-center justify-center px-0.5 ${
+                                  isSelected
+                                    ? 'border-[#34D399] bg-[#133024]'
+                                    : 'border-[#2C5443] bg-[#0A1D15]/45'
+                                }`}
+                              >
+                                <span className="text-[8px] font-medium text-[#8BA699] truncate">—</span>
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Baseline Axis & Day Labels */}
+                  <div
+                    className={
+                      timeWindow === '14d'
+                        ? 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1'
+                        : 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-7 gap-1.5 sm:gap-2'
                     }
                   >
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-                        day.isLoggedDay
-                          ? 'bg-[#34D399]/20 border border-[#34D399] text-[#34D399]'
-                          : 'bg-[#08241A] border border-dashed border-emerald-700/70 text-emerald-700'
-                      }`}
-                    >
-                      {day.isLoggedDay ? (
-                        <Check className="w-4 h-4 stroke-[2.75]" />
+                    {windowDaySlots.map(day => {
+                      const isSelected = selectedDaySlot?.dateKey === day.dateKey;
+                      return (
+                        <span
+                          key={`${day.dateKey}-lbl`}
+                          className={`text-center text-[10px] font-medium truncate tabular-nums ${
+                            isSelected
+                              ? 'text-[#34D399] font-bold'
+                              : day.isToday
+                              ? 'text-[#F4F7F5] font-bold'
+                              : 'text-[#9BB5A8]'
+                          }`}
+                        >
+                          {timeWindow === '14d' ? day.compactNumber : day.shortLabel}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Selected Day Detail Panel */}
+                {selectedDaySlot && (
+                  <div
+                    data-testid="insights-selected-day-detail"
+                    data-date-key={selectedDaySlot.dateKey}
+                    className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                      <span className="font-bold text-[#F4F7F5]">{selectedDaySlot.fullLabel}</span>
+                      {selectedDaySlot.isLoggedDay && selectedDaySlot.calories !== null ? (
+                        <span className="font-extrabold text-[#34D399]">
+                          ~{selectedDaySlot.calories.toLocaleString('en-US')} kcal · {selectedDaySlot.mealCount}{' '}
+                          {selectedDaySlot.mealCount === 1 ? t('unit_meal') : t('unit_meals')}
+                        </span>
                       ) : (
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-700/80" aria-hidden="true" />
+                        <span className="font-semibold text-[#9BB5A8]">
+                          {lang === 'fr' ? 'Aucune entrée enregistrée' : 'No entries logged'}
+                        </span>
                       )}
                     </div>
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        day.isToday ? 'text-white' : 'text-emerald-200/70'
-                      }`}
-                    >
-                      {day.name}
-                    </span>
+
+                    {selectedDaySlot.isLoggedDay ? (
+                      <ul className="space-y-1">
+                        {selectedDaySlot.meals.slice(0, 4).map(meal => (
+                          <li
+                            key={meal.id}
+                            className="flex items-center justify-between gap-2 text-[11px] text-[#CBE0D5]"
+                          >
+                            <span className="truncate">{meal.name}</span>
+                            <span className="text-[#9BB5A8] tabular-nums shrink-0">
+                              ~{Math.round(meal.calories)} kcal
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Les jours sans entrée restent inconnus et ne sont jamais comptés comme 0 kcal.'
+                          : 'Unlogged days remain unknown and are never counted as 0 kcal.'}
+                      </p>
+                    )}
                   </div>
-                ))}
+                )}
+
+                {/* Honest Unlogged Caption (Zero deficit / budget language) */}
+                <p
+                  data-testid="insights-chart-caption"
+                  className="text-[11px] text-[#9BB5A8] leading-snug tabular-nums"
+                >
+                  {unloggedDaysCount > 0
+                    ? lang === 'fr'
+                      ? `${unloggedDaysCount} ${
+                          unloggedDaysCount === 1 ? 'jour non enregistré (inconnu)' : 'jours non enregistrés (inconnus)'
+                        } sur ${windowDaysCount} · Les moyennes reposent uniquement sur les jours suivis.`
+                      : `${unloggedDaysCount} unlogged ${
+                          unloggedDaysCount === 1 ? 'day (unknown)' : 'days (unknown)'
+                        } out of ${windowDaysCount} · Averages use logged days only.`
+                    : lang === 'fr'
+                    ? `${windowDaysCount} jours sur ${windowDaysCount} enregistrés sur cette période.`
+                    : `All ${windowDaysCount} days in this window have logged entries.`}
+                </p>
+              </section>
+            )}
+
+            {/* CARD 3: NUTRIENT ENERGY SHARE (4/4/9 KCAL/G; NEVER COUNTS MISSING NUTRIENTS AS 0G OR DIAGNOSES LOW INTAKE) */}
+            <section
+              data-testid="insights-nutrient-balance-card"
+              className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+            >
+              <div className="space-y-0.5">
+                <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                  {lang === 'fr' ? 'Répartition Énergétique des Macros' : 'Macro Energy Share'}
+                </h2>
+                <p data-testid="insights-macro-scope" className="text-xs text-[#9BB5A8]">
+                  {lang === 'fr'
+                    ? 'Part énergétique de vos repas enregistrés'
+                    : 'Energy share from your logged meals'}
+                </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1 text-xs font-semibold text-emerald-100/90 tabular-nums">
-                <span data-testid="insights-habit-status" className="inline-flex items-center gap-1.5">
-                  <span className="text-[#34D399] font-extrabold">
+              {macroBreakdown.hasMacroData ? (
+                <>
+                  <div
+                    data-testid="insights-macro-segmented-bar"
+                    className="w-full h-2.5 rounded-full overflow-hidden flex bg-[#0A1D15] gap-0.5"
+                    role="img"
+                    aria-label={`${t('carbs')} ${macroBreakdown.carbsPct}%, ${t('protein')} ${macroBreakdown.proteinPct}%, ${t('fat')} ${macroBreakdown.fatPct}%`}
+                  >
+                    {macroBreakdown.carbsPct > 0 && (
+                      <div className="h-full bg-[#34D399]" style={{ width: `${macroBreakdown.carbsPct}%` }} />
+                    )}
+                    {macroBreakdown.proteinPct > 0 && (
+                      <div className="h-full bg-[#F59E0B]" style={{ width: `${macroBreakdown.proteinPct}%` }} />
+                    )}
+                    {macroBreakdown.fatPct > 0 && (
+                      <div className="h-full bg-[#38BDF8]" style={{ width: `${macroBreakdown.fatPct}%` }} />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 sm:gap-2.5 tabular-nums">
+                    <div
+                      data-testid="insights-macro-carbs"
+                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                    >
+                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {t('carbs')} · {macroBreakdown.carbsPct}%
+                        </span>
+                      </div>
+                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                        ~{macroBreakdown.avgCarbsGrams}g
+                      </p>
+                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                        {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
+                      </p>
+                    </div>
+
+                    <div
+                      data-testid="insights-macro-protein"
+                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                    >
+                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {t('protein')} · {macroBreakdown.proteinPct}%
+                        </span>
+                      </div>
+                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                        ~{macroBreakdown.avgProteinGrams}g
+                      </p>
+                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                        {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
+                      </p>
+                    </div>
+
+                    <div
+                      data-testid="insights-macro-fat"
+                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                    >
+                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {t('fat')} · {macroBreakdown.fatPct}%
+                        </span>
+                      </div>
+                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                        ~{macroBreakdown.avgFatGrams}g
+                      </p>
+                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                        {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p
+                  data-testid="insights-missing-macros-only"
+                  className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 text-xs text-[#9BB5A8] leading-relaxed"
+                >
+                  {lang === 'fr'
+                    ? 'Les détails de macronutriments manquent pour ces repas enregistrés — les valeurs manquantes restent inconnues et ne sont pas comptées comme 0 g.'
+                    : 'Macro details are missing for these logged entries—missing nutrients stay unknown and are not counted as 0g.'}
+                </p>
+              )}
+
+              {macroBreakdown.hasMacroData && macroBreakdown.missingMacroMealsCount > 0 && (
+                <p
+                  data-testid="insights-missing-macros-note"
+                  className="text-[11px] text-[#9BB5A8] leading-snug"
+                >
+                  {lang === 'fr'
+                    ? `${macroBreakdown.missingMacroMealsCount} repas enregistré(s) sans détail de macros exclu(s) du calcul (jamais compté(s) comme 0 g).`
+                    : `${macroBreakdown.missingMacroMealsCount} logged ${
+                        macroBreakdown.missingMacroMealsCount === 1 ? 'meal' : 'meals'
+                      } without macro details excluded from this split (never treated as 0g).`}
+                </p>
+              )}
+            </section>
+
+            {/* CARD 4: TOP CALORIE DRIVERS (RANKED WITHIN THE ACTIVE WINDOW) */}
+            {topCalorieDrivers.length > 0 && (
+              <section
+                data-testid="insights-top-dishes-card"
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+              >
+                <div className="space-y-0.5">
+                  <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                    {lang === 'fr' ? 'Principales Sources de Calories' : 'Top Calorie Drivers'}
+                  </h2>
+                  <p className="text-xs text-[#9BB5A8]">
                     {lang === 'fr'
-                      ? `${daysWithData7d} jours sur 7 enregistrés`
-                      : `${daysWithData7d} of 7 days logged`}
-                  </span>
-                  <span aria-hidden="true" className="text-emerald-600">·</span>
-                  <span className="text-emerald-200/85">
-                    {lang === 'fr' ? 'Une habitude régulière se construit' : 'Building a steady habit'}
-                  </span>
-                </span>
-              </div>
-            </div>
-          )}
+                      ? 'Part des calories enregistrées sur cette période'
+                      : 'Share of logged calories in this window'}
+                  </p>
+                </div>
 
-          {/* Collapsed-by-default Evidence & Weekly Chart Toggle */}
+                <ul className="space-y-3.5">
+                  {topCalorieDrivers.map(dish => (
+                    <li key={dish.name} className="space-y-1.5">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-2 text-xs sm:text-[13px]">
+                        <span className="font-bold text-[#F4F7F5] truncate">{dish.name}</span>
+                        <span className="text-[#9BB5A8] font-medium tabular-nums whitespace-nowrap">
+                          {dish.count}× · {dish.roundedCalories.toLocaleString('en-US')} kcal
+                        </span>
+                        <span className="font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap">
+                          {dish.sharePct.toFixed(1)}% {lang === 'fr' ? 'du total' : 'of total'}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[#132E22] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#34D399]"
+                          style={{ width: `${Math.max(4, Math.min(100, dish.sharePct))}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* CARD 5: AT MOST ONE USEFUL LOCAL MEAL IDEA */}
+            {localMealIdea && (
+              <section
+                data-testid="insights-local-idea-card"
+                data-idea-kind={localMealIdea.kind}
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+              >
+                {localMealIdea.kind === 'swap' ? (
+                  <div data-testid="insights-smart-swap-card" className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Lightbulb className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                      <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                        {localMealIdea.title}
+                      </h2>
+                    </div>
+
+                    <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5 space-y-3">
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs sm:text-[13px] font-bold text-[#F4F7F5] leading-snug">
+                            {localMealIdea.beforeLabel}
+                          </p>
+                          <p className="text-xs font-medium text-[#9BB5A8] tabular-nums">
+                            ~{localMealIdea.beforeKcal} kcal
+                          </p>
+                        </div>
+
+                        <ArrowRight className="w-4 h-4 text-[#9BB5A8] shrink-0" aria-hidden="true" />
+
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs sm:text-[13px] font-bold text-[#F4F7F5] leading-snug">
+                            {localMealIdea.afterLabel}
+                          </p>
+                          <p className="text-xs font-medium text-[#9BB5A8] tabular-nums">
+                            ~{localMealIdea.afterKcal} kcal
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span
+                          data-testid="insights-swap-savings-badge"
+                          className="inline-flex items-center px-3 py-1 rounded-full bg-[#34D399] text-[#071610] text-[11px] font-extrabold tabular-nums"
+                        >
+                          {lang === 'fr'
+                            ? `Économise ~${localMealIdea.savingsKcal} kcal par repas`
+                            : `Saves ~${localMealIdea.savingsKcal} kcal per meal`}
+                        </span>
+                      </div>
+
+                      <p
+                        data-testid="insights-mindful-tip"
+                        className="text-xs text-[#9BB5A8] leading-relaxed"
+                      >
+                        {localMealIdea.bottomTip}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div data-testid="insights-digestion-recovery-card" className="space-y-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
+                        <Droplets className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{localMealIdea.title}</span>
+                      </p>
+                      <p className="text-xs text-[#CBE0D5] font-medium leading-relaxed">
+                        {localMealIdea.intro}
+                      </p>
+                    </div>
+                    <ul className="space-y-2">
+                      {localMealIdea.tips.map((tip, idx) => (
+                        <li
+                          key={idx}
+                          className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3 py-2 text-xs text-[#9BB5A8] leading-relaxed flex items-start gap-2"
+                        >
+                          <Leaf className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+
+        {/* COLLAPSIBLE EVIDENCE & DATA TRANSPARENCY DRAWER (Collapsed by default) */}
+        <div className="space-y-3">
           <button
             type="button"
             data-testid="insights-details-toggle"
             aria-expanded={showDetails}
             onClick={() => setShowDetails(prev => !prev)}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#08241A] hover:bg-[#0A2C20] border border-emerald-800/70 text-xs font-bold text-emerald-100 flex items-center justify-between gap-2 transition-colors"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#0E241B] hover:bg-[#133024] border border-[#153427] text-xs font-bold text-[#CBE0D5] flex items-center justify-between gap-2 transition-colors"
           >
             <span>
               {showDetails
@@ -1154,347 +1705,79 @@ export function InsightsView({ onLogFood, now }: InsightsViewProps) {
               <ChevronDown className="w-4 h-4 text-[#34D399] shrink-0" />
             )}
           </button>
-        </motion.section>
 
-        {/* GENTLE BALANCE & DIGESTION TIP CARD (Triggered by richer/oily meals or sugary drinks; zero target comparison, zero shaming) */}
-        {digestionGuidance && (
-          <section
-            data-testid="insights-digestion-recovery-card"
-            className="bg-[#0C3325] border border-[#D9A036]/45 rounded-3xl p-5 space-y-3"
-          >
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-[#D9A036] flex items-center gap-1.5">
-                <Droplets className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{digestionGuidance.title}</span>
-              </p>
-              <p className="text-xs sm:text-sm text-emerald-50 font-medium leading-relaxed">
-                {digestionGuidance.intro}
-              </p>
-            </div>
-            <ul className="space-y-2">
-              {digestionGuidance.tips.map((tip, idx) => (
-                <li
-                  key={idx}
-                  className="bg-[#08241A]/85 border border-emerald-900/80 rounded-2xl px-3.5 py-2.5 text-xs text-emerald-100/95 leading-relaxed flex items-start gap-2.5"
-                >
-                  <Leaf className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{tip}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* LOCAL FOOD PATTERN INSIGHTS CARD (Calm Cameroonian-Centric Guidance) */}
-        {localFoodInsight && (
-          <section
-            data-testid="insights-local-pattern-card"
-            className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-3.5"
-          >
-            <div className="space-y-0.5">
-              <p className="text-xs font-bold text-[#D9A036] flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 shrink-0" />
-                <span>{localFoodInsight.title}</span>
-              </p>
-              <h3 className="text-base font-extrabold text-white">
-                {localFoodInsight.subtitle}
-              </h3>
-            </div>
-
-            <ul className="space-y-2.5">
-              {localFoodInsight.bullets.map((bullet, idx) => (
-                <li
-                  key={idx}
-                  className="bg-[#08241A]/85 border border-emerald-900/80 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-emerald-100/95 leading-relaxed flex items-start gap-2.5"
-                >
-                  <Leaf className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{bullet}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* NUTRIENT BALANCE (LOGGED MEALS) */}
-        {weeklyInsight.loggedMealsCount > 0 && (
-          <section
-            data-testid="insights-nutrient-balance-card"
-            className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-3.5"
-          >
-            <div className="space-y-0.5">
-              <h3 className="text-base font-extrabold text-white">
-                {lang === 'fr' ? 'Équilibre Nutritionnel' : 'Nutrient Balance'}
-              </h3>
-              <p
-                data-testid="insights-macro-scope"
-                className="text-xs text-emerald-200/80 tabular-nums"
-              >
-                {t('insights_macro_scope', {
-                  meals: weeklyInsight.loggedMealsCount,
-                  unit: weeklyInsight.loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals')
-                })}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 tabular-nums">
-              {/* Carbs */}
-              <div className="bg-[#08241A] border border-emerald-800/70 rounded-2xl p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-emerald-200">{t('carbs')}</span>
-                  <span className="text-[#34D399]">{carbsPct}%</span>
-                </div>
-                <p className="text-lg font-extrabold text-white">~{avgMealCarbs}g</p>
-                <div className="w-full bg-emerald-950 h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-[#34D399] h-full rounded-full" style={{ width: `${carbsPct}%` }} />
-                </div>
-                <p className="text-[11px] text-emerald-200/80 leading-snug pt-0.5">
-                  {macroHints.carbs}
-                </p>
-              </div>
-
-              {/* Protein */}
-              <div className="bg-[#08241A] border border-emerald-800/70 rounded-2xl p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-emerald-200">{t('protein')}</span>
-                  <span className="text-[#D9A036]">{proteinPct}%</span>
-                </div>
-                <p className="text-lg font-extrabold text-white">~{avgMealProtein}g</p>
-                <div className="w-full bg-emerald-950 h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-[#D9A036] h-full rounded-full" style={{ width: `${proteinPct}%` }} />
-                </div>
-                <p className="text-[11px] text-emerald-200/80 leading-snug pt-0.5">
-                  {macroHints.protein}
-                </p>
-              </div>
-
-              {/* Fat */}
-              <div className="bg-[#08241A] border border-emerald-800/70 rounded-2xl p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-emerald-200">{t('fat')}</span>
-                  <span className="text-sky-300">{fatPct}%</span>
-                </div>
-                <p className="text-lg font-extrabold text-white">~{avgMealFat}g</p>
-                <div className="w-full bg-emerald-950 h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-sky-400 h-full rounded-full" style={{ width: `${fatPct}%` }} />
-                </div>
-                <p className="text-[11px] text-emerald-200/80 leading-snug pt-0.5">
-                  {macroHints.fat}
-                </p>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* TOP LOGGED DISHES LIST + MINDFUL TIP BANNER */}
-        {topLoggedDishes.length > 0 && (
-          <section
-            data-testid="insights-top-dishes-card"
-            className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-3.5"
-          >
-            <div className="space-y-0.5">
-              <h3 className="text-base font-extrabold text-white">
-                {t('insights_top_dishes_title')}
-              </h3>
-              <p className="text-xs text-emerald-200/75 tabular-nums">
-                {t('insights_top_dishes_scope', {
-                  meals: weeklyInsight.loggedMealsCount,
-                  unit: weeklyInsight.loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals'),
-                  days: weeklyInsight.loggedDaysCount,
-                  dayUnit: weeklyInsight.loggedDaysCount === 1 ? t('insights_day_singular') : t('insights_day_plural')
-                })}
-              </p>
-            </div>
-
-            <ul className="divide-y divide-emerald-900/70">
-              {topLoggedDishes.map(dish => (
-                <li
-                  key={dish.name}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-sm"
-                >
-                  <span className="font-bold text-white truncate">{dish.name}</span>
-                  <span className="text-xs font-bold text-[#34D399] tabular-nums whitespace-nowrap shrink-0">
-                    {dish.count}× · ~{Math.round(dish.totalCalories / dish.count)} kcal
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            {localFoodInsight && (
-              <div
-                data-testid="insights-mindful-tip"
-                className="bg-[#08241A] border border-[#D9A036]/40 rounded-2xl p-3.5 flex items-start gap-2.5"
-              >
-                <Lightbulb className="w-4 h-4 text-[#D9A036] shrink-0 mt-0.5" aria-hidden="true" />
-                <p className="text-xs text-amber-100/95 leading-relaxed font-medium">
-                  {localFoodInsight.mindfulTip}
-                </p>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* COLLAPSIBLE DETAILS, EVIDENCE & 7-DAY CHART (Collapsed by default on mobile) */}
-        {showDetails && (
-          <div data-testid="insights-details-panel" className="space-y-4">
-            {/* Logged-only truthfulness note */}
-            <section
-              data-testid="insights-macros-card"
-              className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
-                <div>
-                  <p className="text-xs font-semibold text-emerald-200/80">
-                    {weeklyInsight.windowDays === 1
-                      ? t('insights_logged_total_today')
-                      : t('insights_avg_per_logged_day', { days: weeklyInsight.loggedDaysCount })}
-                  </p>
-                  <p className="text-xl font-extrabold text-white mt-0.5">
-                    ~{displayCalories} kcal
-                    <span className="text-xs font-medium text-emerald-200/75 ml-1.5">
-                      ({t('insights_logged_estimate_label')})
-                    </span>
-                  </p>
-                </div>
-              </div>
-              <p
-                data-testid="insights-logged-only-note"
-                className="text-xs text-emerald-200/80 leading-relaxed"
-              >
-                {t('insights_logged_only_note')}
-              </p>
-            </section>
-
-            {/* Incomplete / Unknown Ingredient Disclosure */}
-            {weeklyInsight.unknownIngredientMealsCount > 0 && (
+          {showDetails && (
+            <div data-testid="insights-details-panel" className="space-y-3">
+              {/* Logged-only truthfulness note */}
               <section
-                data-testid="incomplete-data-banner"
-                className="bg-[#1B2B1E] border border-[#D9A036]/50 rounded-2xl p-4 flex items-start gap-3"
+                data-testid="insights-macros-card"
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 space-y-2"
               >
-                <div className="p-2 rounded-xl bg-[#D9A036]/20 text-[#D9A036] shrink-0 mt-0.5">
-                  <Info className="w-4 h-4" />
-                </div>
-                <div className="space-y-1 text-xs leading-relaxed">
-                  <h3 className="font-bold text-amber-100">
-                    {t('insights_incomplete_data_title')}
-                  </h3>
-                  <p className="text-amber-100/85">
-                    {t('insights_incomplete_data_desc', {
-                      unclassified: weeklyInsight.unknownIngredientMealsCount
-                    })}
-                  </p>
-                </div>
-              </section>
-            )}
-
-            {/* "Why am I seeing this?" Evidence Breakdown */}
-            <section
-              data-testid="weekly-insight-why"
-              className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-2.5"
-            >
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
-                <HelpCircle className="w-4 h-4 text-[#34D399] shrink-0" />
-                <span>{t('insights_why_seeing_this')}</span>
-              </div>
-              <ul className="space-y-1.5 text-xs text-emerald-100/85 leading-relaxed list-disc pl-4">
-                {weeklyInsight.whyAmISeeingThis.map((bullet, idx) => (
-                  <li key={idx}>{bullet}</li>
-                ))}
-              </ul>
-            </section>
-
-            {/* Last 7 Days Chart (Unlogged days explicitly treated as unknown, never 0 kcal; zero daily target line) */}
-            <section
-              data-testid="insights-weekly-section"
-              className="bg-[#0C3325] border border-emerald-800/70 rounded-3xl p-5 space-y-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#34D399]" />
-                    <h3 className="text-sm font-bold text-white">
-                      {t('week_at_glance')}
-                    </h3>
+                {!isEmptyWindow && (
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+                    <div>
+                      <p className="text-xs font-semibold text-[#9BB5A8]">
+                        {windowDaysCount === 1
+                          ? t('insights_logged_total_today')
+                          : t('insights_avg_per_logged_day', { days: loggedDaysCount })}
+                      </p>
+                      <p className="text-lg font-extrabold text-[#F4F7F5] mt-0.5">
+                        ~{displayCalories.toLocaleString('en-US')} kcal
+                        <span className="text-xs font-medium text-[#9BB5A8] ml-1.5">
+                          ({t('insights_logged_estimate_label')})
+                        </span>
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs font-semibold text-[#D9A036] tabular-nums">
-                    {avgWeeklyCalories7d !== null
-                      ? lang === 'fr'
-                        ? `~${avgWeeklyCalories7d} kcal/jour enregistré · ${t('insights_logged_estimate_label')} (${daysWithData7d}/7j)`
-                        : `~${avgWeeklyCalories7d} kcal/logged day · ${t('insights_logged_estimate_label')} (${daysWithData7d}/7d)`
-                      : t('building_weekly_pattern')}
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-emerald-200 tabular-nums shrink-0">
-                  {daysWithData7d}/7
-                </span>
-              </div>
+                )}
+                <p
+                  data-testid="insights-logged-only-note"
+                  className="text-xs text-[#9BB5A8] leading-relaxed"
+                >
+                  {t('insights_logged_only_note')}
+                </p>
+              </section>
 
-              <p className="text-xs text-emerald-200/80 leading-relaxed">
-                {unloggedDays7d > 0
-                  ? t('insights_unlogged_unknown_note', { unlogged: unloggedDays7d })
-                  : lang === 'fr'
-                  ? 'Chacun des 7 derniers jours compte au moins une entrée enregistrée ; les repas non enregistrés restent inconnus.'
-                  : 'Each of the last 7 days has at least one logged entry; any unlogged meals remain unknown.'}
-              </p>
-
-              <div className="h-44 w-full pt-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={calorieData} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                    <XAxis
-                      dataKey="name"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 11, fill: '#A7F3D0', fontWeight: 600 }}
-                      dy={8}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(52, 211, 153, 0.08)', radius: 8 }}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const data = payload[0].payload;
-                          return (
-                            <div className="bg-[#061B13] border border-emerald-700 text-white text-xs py-2 px-3 rounded-xl shadow-lg tabular-nums">
-                              <p className="font-bold mb-0.5">{data.name}</p>
-                              {data.isLoggedDay ? (
-                                <p className="text-[#34D399]">
-                                  ~{data.calories} kcal ({t('insights_logged_estimate_label')})
-                                </p>
-                              ) : (
-                                <p className="text-emerald-200/75">{t('no_data_logged')}</p>
-                              )}
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Bar dataKey="calories" radius={[6, 6, 6, 6]} maxBarSize={28} minPointSize={4}>
-                      {calorieData.map((entry, index) => {
-                        let fill = '#34D399';
-                        if (!entry.isLoggedDay) {
-                          fill = '#164232';
-                        } else if (entry.isToday) {
-                          fill = '#D9A036';
-                        }
-                        return <Cell key={`cell-${index}`} fill={fill} />;
+              {/* Incomplete / Unknown Ingredient Disclosure */}
+              {weeklyInsight.unknownIngredientMealsCount > 0 && (
+                <section
+                  data-testid="incomplete-data-banner"
+                  className="bg-[#18261B] border border-[#F59E0B]/45 rounded-2xl p-4 flex items-start gap-3"
+                >
+                  <div className="p-2 rounded-xl bg-[#F59E0B]/15 text-[#F59E0B] shrink-0 mt-0.5">
+                    <Info className="w-4 h-4" />
+                  </div>
+                  <div className="space-y-1 text-xs leading-relaxed">
+                    <h3 className="font-bold text-amber-100">
+                      {t('insights_incomplete_data_title')}
+                    </h3>
+                    <p className="text-amber-100/85">
+                      {t('insights_incomplete_data_desc', {
+                        unclassified: weeklyInsight.unknownIngredientMealsCount
                       })}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                    </p>
+                  </div>
+                </section>
+              )}
 
-              <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-200/80 pt-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#34D399] inline-block" />
-                  <span>{t('chart_logged')}</span>
+              {/* "Why am I seeing this?" Evidence Breakdown */}
+              <section
+                data-testid="weekly-insight-why"
+                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 space-y-2"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
+                  <HelpCircle className="w-4 h-4 text-[#34D399] shrink-0" />
+                  <span>{t('insights_why_seeing_this')}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#164232] border border-emerald-700 inline-block" />
-                  <span>{t('chart_no_data')}</span>
-                </div>
-              </div>
-            </section>
-          </div>
-        )}
+                <ul className="space-y-1.5 text-xs text-[#9BB5A8] leading-relaxed list-disc pl-4">
+                  {weeklyInsight.whyAmISeeingThis.map((bullet, idx) => (
+                    <li key={idx}>{bullet}</li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+        </div>
 
         {/* Bottom Clearance Spacer so Fixed Bottom Nav & Floating Camera Button never cover controls */}
         <div

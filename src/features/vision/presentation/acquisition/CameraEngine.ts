@@ -1,6 +1,32 @@
 import { ImageQualityValidator } from '../../data/processing/ImageQualityValidator';
 import { getAdaptiveCaptureProfile } from '../../../../lib/networkProfile';
 
+export const MAX_UPLOAD_EDGE = 1024;
+export const DEFAULT_UPLOAD_JPEG_QUALITY = 0.75;
+
+/**
+ * Computes aspect-ratio-preserving dimensions capped at maxEdge (default 1024px)
+ * on the longest edge so uploads stay lightweight on 3G/4G connections.
+ */
+export function computeCompressedDimensions(
+  width: number,
+  height: number,
+  maxEdge: number = MAX_UPLOAD_EDGE
+): { width: number; height: number } {
+  const safeW = Number.isFinite(width) && width > 0 ? width : 1;
+  const safeH = Number.isFinite(height) && height > 0 ? height : 1;
+  const limit = Number.isFinite(maxEdge) && maxEdge > 0 ? Math.min(maxEdge, MAX_UPLOAD_EDGE) : MAX_UPLOAD_EDGE;
+  const longest = Math.max(safeW, safeH);
+  if (longest <= limit) {
+    return { width: Math.round(safeW), height: Math.round(safeH) };
+  }
+  const ratio = limit / longest;
+  return {
+    width: Math.max(1, Math.round(safeW * ratio)),
+    height: Math.max(1, Math.round(safeH * ratio))
+  };
+}
+
 export interface ProcessedImageResult {
   image: string; // Base64 Data URL
   width: number;
@@ -130,6 +156,11 @@ export class CameraEngine {
         audio: false
       });
     } catch (err: any) {
+      if (options?.signal?.aborted) {
+        const abortErr = new Error("Camera request aborted");
+        (abortErr as any).name = 'AbortError';
+        throw abortErr;
+      }
       if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
         throw err;
       }
@@ -147,6 +178,13 @@ export class CameraEngine {
 
     // Attempt to enable continuous autofocus / auto-exposure when the hardware track supports it
     await this.enableOptimalFocus(stream);
+
+    if (options?.signal?.aborted) {
+      this.stopTracks(stream);
+      const err = new Error("Camera request aborted");
+      (err as any).name = 'AbortError';
+      throw err;
+    }
 
     return stream;
   }
@@ -328,23 +366,30 @@ export class CameraEngine {
     targetWidth: number,
     compressQuality: number
   ): Promise<{ uri: string; width: number; height: number }> {
+    const cappedMaxEdge = Math.min(Math.max(1, targetWidth || MAX_UPLOAD_EDGE), MAX_UPLOAD_EDGE);
+    const safeQuality = Math.max(0.4, Math.min(0.95, compressQuality || DEFAULT_UPLOAD_JPEG_QUALITY));
+
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxSide = Math.max(img.width, img.height);
-        const resizeRatio = maxSide > targetWidth ? targetWidth / maxSide : 1;
-        const newWidth = Math.max(1, Math.round(img.width * resizeRatio));
-        const newHeight = Math.max(1, Math.round(img.height * resizeRatio));
+        const naturalW = img.naturalWidth || img.width;
+        const naturalH = img.naturalHeight || img.height;
+        const { width: newWidth, height: newHeight } = computeCompressedDimensions(
+          naturalW,
+          naturalH,
+          cappedMaxEdge
+        );
 
+        const canvas = document.createElement('canvas');
         canvas.width = newWidth;
         canvas.height = newHeight;
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return reject("No canvas context");
 
+        // Modern browsers honor EXIF orientation automatically when drawing <img> onto <canvas>
         ctx.drawImage(img, 0, 0, newWidth, newHeight);
-        const uri = canvas.toDataURL('image/jpeg', compressQuality);
+        const uri = canvas.toDataURL('image/jpeg', safeQuality);
         resolve({ uri, width: newWidth, height: newHeight });
       };
       img.onerror = reject;
@@ -359,8 +404,11 @@ export class CameraEngine {
     options?: CameraEngineOptions
   ): Promise<ProcessedImageResult> {
     const adaptive = getAdaptiveCaptureProfile();
-    const targetWidth = options?.targetWidth || adaptive.targetWidth;
-    const compressQuality = options?.compressQuality || adaptive.compressQuality;
+    const requestedEdge = options?.targetWidth ?? adaptive.targetWidth ?? MAX_UPLOAD_EDGE;
+    const targetWidth = Math.min(requestedEdge, MAX_UPLOAD_EDGE);
+    const compressQuality =
+      options?.compressQuality ??
+      Math.min(adaptive.compressQuality ?? DEFAULT_UPLOAD_JPEG_QUALITY, DEFAULT_UPLOAD_JPEG_QUALITY);
     const checkQuality = options?.checkQuality ?? true;
 
     const processedImage = await this.resizeImage(dataUrl, targetWidth, compressQuality);
@@ -421,20 +469,70 @@ export class CameraEngine {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
+
+      let settled = false;
+      let focusFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const finish = (value: ProcessedImageResult | null) => {
+        if (settled) return;
+        settled = true;
+        if (focusFallbackTimer !== null) {
+          clearTimeout(focusFallbackTimer);
+          focusFallbackTimer = null;
+        }
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('focus', onWindowFocus);
+        }
+        input.removeEventListener('cancel', onCancel);
+        resolve(value);
+      };
+
+      const onCancel = () => {
+        finish(null);
+      };
+
+      const onWindowFocus = () => {
+        if (settled) return;
+        if (focusFallbackTimer !== null) {
+          clearTimeout(focusFallbackTimer);
+        }
+        focusFallbackTimer = setTimeout(() => {
+          if (!settled && (!input.files || input.files.length === 0)) {
+            finish(null);
+          }
+        }, 350);
+      };
+
+      input.addEventListener('cancel', onCancel, { once: true });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('focus', onWindowFocus);
+      }
+
       input.onchange = (e: Event) => {
+        if (focusFallbackTimer !== null) {
+          clearTimeout(focusFallbackTimer);
+          focusFallbackTimer = null;
+        }
         const file = (e.target as HTMLInputElement).files?.[0];
-        if (!file) return resolve(null);
+        if (!file) return finish(null);
 
         const reader = new FileReader();
-        reader.onload = async (re) => {
+        reader.onerror = () => finish(null);
+        reader.onabort = () => finish(null);
+        reader.onload = (re) => {
           const dataUrl = re.target?.result as string;
-          if (!dataUrl) return resolve(null);
+          if (!dataUrl) return finish(null);
 
           const img = new Image();
           img.onload = async () => {
-            resolve(await this.processRawImage(dataUrl, img.width, img.height, options));
+            try {
+              const processed = await this.processRawImage(dataUrl, img.width, img.height, options);
+              finish(processed);
+            } catch {
+              finish(null);
+            }
           };
-          img.onerror = () => resolve(null);
+          img.onerror = () => finish(null);
           img.src = dataUrl;
         };
         reader.readAsDataURL(file);

@@ -234,6 +234,51 @@ export function mapCatalogFoodToKnowledge(knowledge: FoodItemTemplate): FoodKnow
 }
 
 /**
+ * Builds a confirmable FoodKnowledge representation for an uncatalogued food/drink
+ * estimate (e.g., detected item or Open Food Facts barcode product not yet in commonFoods).
+ * Uses explicit serving-unit metadata so nutrition scales transparently on user confirmation.
+ */
+export function buildUncataloguedFoodKnowledge(
+  name: string,
+  estimate: {
+    portionLabel: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  },
+  options?: { id?: string; category?: string }
+): FoodKnowledge {
+  const safeName = (name || 'Detected item').trim();
+  const slug = safeName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+  return {
+    id: options?.id || `est-${slug}`,
+    name: safeName,
+    aliases: [],
+    searchKeywords: [],
+    category: options?.category || 'Estimated',
+    mealType: ['Lunch', 'Dinner', 'Snacks'],
+    country: 'Cameroon',
+    regions: [],
+    servingSizes: { medium: estimate.portionLabel || '1 standard serving' },
+    nutrition: {
+      calories: Math.max(0, Math.round(estimate.calories || 0)),
+      protein: Math.max(0, Math.round((estimate.protein || 0) * 10) / 10),
+      carbohydrates: Math.max(0, Math.round((estimate.carbs || 0) * 10) / 10),
+      fat: Math.max(0, Math.round((estimate.fat || 0) * 10) / 10),
+      fiber: 0,
+      sugar: 0,
+      sodium: 0
+    },
+    foodIntelligence: { concerns: [] },
+    goalCompatibility: {},
+    scores: { healthScore: 6, satietyScore: 6 },
+    foodRelationships: { betterAlternatives: [] },
+    aiCoaching: []
+  } as unknown as FoodKnowledge;
+}
+
+/**
  * Computes canonical gram-scaled nutrition for a confirmed scan item using its documented
  * serving/100g gram basis (or explicit user-supplied reference serving weight when missing).
  */

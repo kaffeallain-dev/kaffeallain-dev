@@ -5,6 +5,20 @@ export interface BoundingBox {
   yMax: number;
 }
 
+export interface DetectedFoodAlternative {
+  foodId: string;
+  name: string;
+}
+
+export interface UncataloguedFoodEstimate {
+  portionLabel: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  isEstimate: true;
+}
+
 export interface DetectedFood {
   detectionId: string;
   foodName: string;
@@ -14,6 +28,12 @@ export interface DetectedFood {
   portion: 'Small' | 'Medium' | 'Large' | null;
   isUnknown?: boolean;
   category?: string;
+  matched?: boolean;
+  matchedFoodId?: string;
+  matchedFoodName?: string;
+  suggestedPortionLabel?: string;
+  alternatives?: DetectedFoodAlternative[];
+  uncataloguedEstimate?: UncataloguedFoodEstimate;
 }
 
 export interface FoodDetectionRequest {
@@ -33,6 +53,8 @@ export interface FoodDetectionResponse {
   detections: DetectedFood[];
   processingTimeMs: number;
   source: 'LOCAL_TFLITE' | 'CLOUD_VISION';
+  status?: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED';
+  statusMessage?: string;
 }
 
 export type FoodDetectionErrorCode =

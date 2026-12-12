@@ -22,6 +22,7 @@ export interface FoodRecognitionConfig {
 }
 
 import { FoodIntelligenceResult } from '../intelligence/FoodIntelligenceTypes';
+import { DetectedFoodAlternative, UncataloguedFoodEstimate } from '../detection/DetectedFood';
 
 export interface RecognizedItemDetails {
   detectionId: string;
@@ -32,6 +33,11 @@ export interface RecognizedItemDetails {
   estimatedPortion: EstimatedPortionResult;
   foodKnowledge?: FoodKnowledge; 
   nutritionStatus: "matched" | "needs_confirmation";
+  suggestedPortionLabel?: string;
+  serverMatchedFoodId?: string;
+  serverAlternatives?: DetectedFoodAlternative[];
+  uncataloguedEstimate?: UncataloguedFoodEstimate;
+  isUncataloguedEstimate?: boolean;
 }
 
 export type ImageQualityLevel = "HIGH" | "MEDIUM" | "LOW";
@@ -42,4 +48,6 @@ export interface FoodRecognitionResult {
   analysis: MealAnalysisResult | null;
   processingTimeMs: number;
   imageQuality?: ImageQualityLevel;
+  status?: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED';
+  statusMessage?: string;
 }

@@ -89,6 +89,56 @@ export class FoodRecognitionPipeline {
       // B. Match to MboaFit Database
       const match = matcher.matchFood(intelligence);
 
+      // Honor strong server-side catalog match when available in the local index
+      if (detection.matched && detection.matchedFoodId) {
+        const serverIndexEntry = config.foodIndex.find(f => f.id === detection.matchedFoodId);
+        if (serverIndexEntry) {
+          if (match.decision === 'UNKNOWN' || !match.foodKnowledgeId) {
+            match.foodKnowledgeId = serverIndexEntry.id;
+            match.matchedName = serverIndexEntry.name;
+            match.matchConfidence = Math.max(match.matchConfidence, 0.85);
+            match.matchType = 'EXACT_ALIAS';
+            match.decision = detection.confidence >= 0.85 ? 'HIGH_CONFIDENCE' : 'NEEDS_CONFIRMATION';
+          } else if (match.foodKnowledgeId !== serverIndexEntry.id) {
+            // Keep server's brand/container-aware match as primary and demote previous guess into alternatives
+            const prevPrimary = {
+              foodKnowledgeId: match.foodKnowledgeId,
+              name: match.matchedName || serverIndexEntry.name
+            };
+            match.foodKnowledgeId = serverIndexEntry.id;
+            match.matchedName = serverIndexEntry.name;
+            match.matchConfidence = Math.max(match.matchConfidence, 0.85);
+            if (!match.fallbackSuggestions.some(s => s.foodKnowledgeId === prevPrimary.foodKnowledgeId)) {
+              match.fallbackSuggestions = [prevPrimary, ...match.fallbackSuggestions].slice(0, 4);
+            }
+          }
+        }
+      }
+
+      // Merge server top-3 closest alternatives into fallbackSuggestions (deduplicated, excluding primary)
+      if (Array.isArray(detection.alternatives) && detection.alternatives.length > 0) {
+        const existingIds = new Set<string>([
+          ...(match.foodKnowledgeId ? [match.foodKnowledgeId] : []),
+          ...match.fallbackSuggestions.map(s => s.foodKnowledgeId)
+        ]);
+        for (const alt of detection.alternatives) {
+          if (alt && alt.foodId && !existingIds.has(alt.foodId)) {
+            const indexed = config.foodIndex.find(f => f.id === alt.foodId);
+            if (indexed) {
+              existingIds.add(indexed.id);
+              match.fallbackSuggestions.push({
+                foodKnowledgeId: indexed.id,
+                name: indexed.name
+              });
+            }
+          }
+        }
+        match.fallbackSuggestions = match.fallbackSuggestions.slice(0, 4);
+        if (match.decision === 'UNKNOWN' && match.fallbackSuggestions.length > 0) {
+          match.decision = 'NEEDS_CONFIRMATION';
+        }
+      }
+
       // If rice & beans co-occur on the plate, ensure "Rice and Beans" is prominently suggested
       if (hasSeparateRice && hasSeparateBeans && riceAndBeansEntry) {
         const isRiceOrBeanItem =
@@ -127,7 +177,11 @@ export class FoodRecognitionPipeline {
         match,
         estimatedPortion: portion,
         foodKnowledge: undefined,
-        nutritionStatus: "needs_confirmation"
+        nutritionStatus: "needs_confirmation",
+        suggestedPortionLabel: detection.suggestedPortionLabel,
+        serverMatchedFoodId: detection.matchedFoodId,
+        serverAlternatives: detection.alternatives,
+        uncataloguedEstimate: detection.uncataloguedEstimate
       });
     }
 
@@ -137,7 +191,9 @@ export class FoodRecognitionPipeline {
       items: recognizedItems,
       analysis: null,
       processingTimeMs: Date.now() - startTime,
-      imageQuality
+      imageQuality,
+      status: detectionResponse.status,
+      statusMessage: detectionResponse.statusMessage
     };
   }
 }

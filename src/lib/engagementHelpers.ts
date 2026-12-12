@@ -225,6 +225,114 @@ export function getLocalPortionPresets(
   ];
 }
 
+export interface ContainerPortionOption {
+  id: string;
+  labelEn: string;
+  labelFr: string;
+  /** Scaling multiplier relative to 1 documented catalogue serving. */
+  multiplier: number;
+  /** Target basis value (grams for gram-based foods, ml for liquid containers, or 100*multiplier for count-based units). */
+  targetValue: number;
+  /** Reference basis value for 1 catalogue serving (grams, ml, or 100 for unit-based items). */
+  referenceBasis: number;
+  unitKind: 'grams' | 'ml' | 'unit';
+  presetKey: 'small' | 'regular' | 'large' | 'custom';
+}
+
+/**
+ * Returns 1-tap local container/serving pills for drinks, beers, cooking add-ons, and dishes.
+ * Uses ml containers for drinks (330ml can, 500ml bottle, 650ml bottle, 1 glass 250ml)
+ * and standard local unit pills for add-ons/dishes — NEVER fabricates gram weights for drinks.
+ */
+export function getContainerPortionPresets(
+  foodName: string,
+  servingSizeText: string | undefined,
+  baseServingGrams: number | null,
+  baseServingMl: number | null,
+  category?: string
+): ContainerPortionOption[] {
+  const text = `${foodName || ''} ${servingSizeText || ''} ${category || ''}`.toLowerCase();
+
+  // 1. Drinks & alcoholic beverages with documented ml basis (no fabricated grams)
+  if (baseServingMl !== null && Number.isFinite(baseServingMl) && baseServingMl > 0) {
+    const isBeer = /\b(beer|biere|guinness|33 export|castel|mutzig|beaufort|kadji|isenbeck|booster|smirnoff|palm wine|matango|wine|vin|alcohol)\b/.test(text);
+    const isHotOrCup = /\b(tea|coffee|nescafe|milo|ovaltine|hot chocolate|pap|bouillie|folere|hibiscus|ginger|gnamakoudji|kossam)\b/.test(text);
+
+    if (isBeer) {
+      const candidates = [
+        { id: 'glass_250', labelEn: '1 Glass (250ml)', labelFr: '1 Verre (250ml)', ml: 250, presetKey: 'small' as const },
+        { id: 'bottle_330', labelEn: '330ml Bottle', labelFr: 'Bouteille 330ml', ml: 330, presetKey: 'regular' as const },
+        { id: 'bottle_650', labelEn: '650ml Big Bottle', labelFr: 'Grande Bouteille 650ml', ml: 650, presetKey: 'large' as const }
+      ];
+      return candidates.map(c => ({
+        id: c.id,
+        labelEn: c.labelEn,
+        labelFr: c.labelFr,
+        multiplier: Math.round((c.ml / baseServingMl) * 100) / 100,
+        targetValue: c.ml,
+        referenceBasis: baseServingMl,
+        unitKind: 'ml',
+        presetKey: c.presetKey
+      }));
+    }
+
+    if (isHotOrCup) {
+      return [
+        { id: 'half_cup', labelEn: 'Half Cup', labelFr: 'Demi-tasse', multiplier: 0.5, targetValue: Math.round(baseServingMl * 0.5), referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'small' },
+        { id: 'one_cup', labelEn: `1 Cup (${baseServingMl}ml)`, labelFr: `1 Tasse (${baseServingMl}ml)`, multiplier: 1.0, targetValue: baseServingMl, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'regular' },
+        { id: 'bottle_500', labelEn: '500ml Bottle', labelFr: 'Bouteille 500ml', multiplier: Math.round((500 / baseServingMl) * 100) / 100, targetValue: 500, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'large' }
+      ];
+    }
+
+    return [
+      { id: 'glass_250', labelEn: '1 Glass (250ml)', labelFr: '1 Verre (250ml)', multiplier: Math.round((250 / baseServingMl) * 100) / 100, targetValue: 250, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'small' },
+      { id: 'can_330', labelEn: '330ml Can', labelFr: 'Canette 330ml', multiplier: Math.round((330 / baseServingMl) * 100) / 100, targetValue: 330, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'regular' },
+      { id: 'bottle_500', labelEn: '500ml Bottle', labelFr: 'Bouteille 500ml', multiplier: Math.round((500 / baseServingMl) * 100) / 100, targetValue: 500, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'large' },
+      { id: 'bottle_650', labelEn: '650ml Bottle', labelFr: 'Bouteille 650ml', multiplier: Math.round((650 / baseServingMl) * 100) / 100, targetValue: 650, referenceBasis: baseServingMl, unitKind: 'ml', presetKey: 'custom' }
+    ];
+  }
+
+  // 2. Cooking oils, mayonnaise, butter, sugar, pepper sauce (tbsp / tsp / ladle pills)
+  if (/\b(palm oil|vegetable oil|groundnut oil|mayonnaise|mayo|margarine|butter|piment|pepper sauce|sugar|sucre|cube)\b/.test(text)) {
+    const basis = baseServingGrams && baseServingGrams > 0 ? baseServingGrams : 100;
+    const kind: 'grams' | 'unit' = baseServingGrams && baseServingGrams > 0 ? 'grams' : 'unit';
+    const isSugar = /\b(sugar|sucre|cube)\b/.test(text);
+    if (isSugar) {
+      return [
+        { id: 'one_tsp', labelEn: '1 Tsp / Cube', labelFr: '1 c. à café / Sucre', multiplier: 1.0, targetValue: basis, referenceBasis: basis, unitKind: kind, presetKey: 'regular' },
+        { id: 'two_tsp', labelEn: '2 Tsp / Cubes', labelFr: '2 c. à café / Sucres', multiplier: 2.0, targetValue: Math.round(basis * 2), referenceBasis: basis, unitKind: kind, presetKey: 'large' }
+      ];
+    }
+    return [
+      { id: 'one_tbsp', labelEn: '1 Tbsp', labelFr: '1 c. à soupe', multiplier: 1.0, targetValue: basis, referenceBasis: basis, unitKind: kind, presetKey: 'regular' },
+      { id: 'two_tbsp', labelEn: '2 Tbsp', labelFr: '2 c. à soupe', multiplier: 2.0, targetValue: Math.round(basis * 2), referenceBasis: basis, unitKind: kind, presetKey: 'large' },
+      { id: 'one_ladle', labelEn: '1 Small Ladle', labelFr: '1 Petite louche', multiplier: 3.0, targetValue: Math.round(basis * 3), referenceBasis: basis, unitKind: kind, presetKey: 'custom' }
+    ];
+  }
+
+  // 3. Gram-based Cameroonian dishes -> delegate to getLocalPortionPresets
+  if (baseServingGrams !== null && Number.isFinite(baseServingGrams) && baseServingGrams > 0) {
+    return getLocalPortionPresets(foodName, servingSizeText, baseServingGrams, category).map(opt => ({
+      id: opt.id,
+      labelEn: opt.labelEn,
+      labelFr: opt.labelFr,
+      multiplier: opt.multiplier,
+      targetValue: opt.grams,
+      referenceBasis: baseServingGrams,
+      unitKind: 'grams',
+      presetKey: opt.presetKey
+    }));
+  }
+
+  // 4. Unit-based items without grams or ml (e.g. "1 egg", "1 sachet", "1 standard serving")
+  const servingLabel = (servingSizeText || '1 Serving').trim();
+  return [
+    { id: 'half_unit', labelEn: `½ × ${servingLabel}`, labelFr: `½ × ${servingLabel}`, multiplier: 0.5, targetValue: 50, referenceBasis: 100, unitKind: 'unit', presetKey: 'small' },
+    { id: 'one_unit', labelEn: servingLabel, labelFr: servingLabel, multiplier: 1.0, targetValue: 100, referenceBasis: 100, unitKind: 'unit', presetKey: 'regular' },
+    { id: 'double_unit', labelEn: `2 × ${servingLabel}`, labelFr: `2 × ${servingLabel}`, multiplier: 2.0, targetValue: 200, referenceBasis: 100, unitKind: 'unit', presetKey: 'large' }
+  ];
+}
+
 /**
  * Builds a non-punitive 7-day rolling "Logged Days" rhythm.
  * Filled dot = at least 1 meal logged.

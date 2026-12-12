@@ -40,10 +40,16 @@ import { safeStorageRemoveItem } from '../lib/safeStorage';
 
 export default function SettingsView({ 
   onOpenOnboarding,
-  onOpenWelcome
+  onOpenWelcome,
+  onPreviewMonthlyRecap,
+  devProPreview = false,
+  onToggleDevProPreview
 }: { 
   onOpenOnboarding?: () => void; 
   onOpenWelcome?: () => void;
+  onPreviewMonthlyRecap?: () => void;
+  devProPreview?: boolean;
+  onToggleDevProPreview?: (enabled: boolean) => void;
 } = {}) {
   const { 
     settings, 
@@ -994,6 +1000,53 @@ export default function SettingsView({
             </button>
           </div>
         </section>
+
+        {/* Strictly Dev-Only Monthly Recap & PRO Preview Controls (never rendered in production) */}
+        {Boolean((import.meta as any)?.env?.DEV) && (onPreviewMonthlyRecap || onToggleDevProPreview) && (
+          <section
+            data-testid="dev-preview-controls"
+            className="bg-[#08241A] text-emerald-50 p-5 sm:p-6 rounded-3xl shadow-sm border border-[#D9A036]/50 space-y-4"
+          >
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#FCD34D]">
+              {t('dev_preview_section_title')}
+            </h2>
+
+            {onPreviewMonthlyRecap && (
+              <button
+                type="button"
+                data-testid="dev-preview-recap-btn"
+                onClick={onPreviewMonthlyRecap}
+                className="w-full min-h-[44px] px-4 py-3 rounded-2xl bg-[#34D399] hover:bg-emerald-300 text-[#08241A] font-extrabold text-xs sm:text-sm transition-colors"
+              >
+                {t('dev_preview_recap_btn')}
+              </button>
+            )}
+
+            {onToggleDevProPreview && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0C3325] border border-emerald-800/70 p-3.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white">{t('dev_preview_pro_toggle')}</p>
+                  <p className="text-[11px] text-emerald-300/80">
+                    {devProPreview ? t('dev_preview_pro_on') : t('dev_preview_pro_off')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="dev-toggle-pro-btn"
+                  aria-pressed={devProPreview}
+                  onClick={() => onToggleDevProPreview(!devProPreview)}
+                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-extrabold transition-colors shrink-0 ${
+                    devProPreview
+                      ? 'bg-[#D9A036] text-[#08241A]'
+                      : 'bg-emerald-950 text-emerald-200 border border-emerald-700'
+                  }`}
+                >
+                  {devProPreview ? 'PRO' : 'FREE'}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {/* Confirmation Modal */}

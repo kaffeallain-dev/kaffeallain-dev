@@ -7,6 +7,8 @@ import {
   createDetectFoodGuardMiddleware,
   payloadTooLargeErrorHandler
 } from "./src/server/detectFoodGuards";
+import { commonFoods } from "./src/data/foodDatabase";
+import { buildDetectFoodPayload } from "./src/server/detectFoodCatalogMatcher";
 
 async function startServer() {
   const app = express();
@@ -58,18 +60,19 @@ async function startServer() {
         }
       });
 
-      const promptText = `Analyze this image carefully to identify clearly visible food items on a plate, bowl, or table.
+      const promptText = `Analyze this image carefully to identify ALL clearly visible foods, packaged beverages, beers, snacks, and cooking ingredients/add-ons.
 Rules:
-- Identify visible everyday and West/Central African or Cameroonian foods accurately (for example: "rice and beans", "rice", "beans", "plantain", "groundnut soup", "ndolé", "eru", "koki beans", "rice and stew", "jollof rice", "fried rice", "puff puff", "grilled fish", "chicken").
-- If a plate clearly shows rice served together with beans, you may identify it as "rice and beans" (or list "rice" and "beans" if served as clearly separate portions).
-- Do NOT guess or invent foods that are not clearly visible.
-- If no food is visible in the image (for example, an object, person, empty surface, or completely unrecognizable blur), return an empty array: { "foods": [] }.
+- Recognize ALL edible and drinkable categories:
+  1) Everyday & Cameroonian / West & Central African dishes (e.g., "ndolé", "eru", "water fufu", "koki beans", "rice and beans", "rice and stew", "jollof rice", "plantain", "puff puff", "grilled fish", "soya", "indomie and egg", "achu").
+  2) Packaged beverages, soft drinks, beers, juices, hot drinks & water (e.g., "Coca-Cola", "Coca-Cola Zero", "Top Grenadine", "Top Ananas", "Fanta", "Sprite", "Planet", "Djino", "Vimto", "Malta Guinness", "Guinness Foreign Extra Stout", "33 Export", "Castel Beer", "Mutzig", "Beaufort Lager", "Kadji Beer", "Isenbeck", "Foléré", "Ginger Juice", "Palm Wine", "Bottled Water", "Milo"). Include container format when visible (e.g. "330ml can", "500ml bottle", "650ml bottle", "1 glass").
+  3) Snacks & single cooking ingredients/add-ons (e.g., "palm oil", "vegetable oil", "mayonnaise", "ketchup", "pepper sauce", "boiled egg", "fried egg", "avocado", "roasted peanuts", "baguette bread", "butter", "sardines in oil", "chin-chin", "biscuits", "yogurt").
+- Multi-item detection: if a photo shows a plate of food AND a bottle/can of drink (or an add-on like egg/avocado), list EACH visible item separately in the foods array.
+- NEVER fabricate exact gram weights from pixels. Use standard container or local portion labels only (e.g., "330ml can", "500ml bottle", "650ml bottle", "1 glass (250ml)", "1 tbsp", "1 egg", "1 serving").
+- Provide reasonable standard catalogue-range nutrition estimates (estimatedCalories, estimatedProtein, estimatedCarbs, estimatedFat) for one standard serving in case an item is not yet in the local catalogue.
+- Do NOT guess items that are not clearly visible.
+- If the image contains NO food, drink, or edible ingredient at all (e.g., empty surface, person, non-food object, or unusable blur), return an empty array: { "foods": [] }.
 
-Return JSON matching the schema. Each food object MUST have:
-- detectedName (string): specific common food name.
-- confidence (number): confidence score between 0.0 and 1.0.
-- estimatedAreaPercentage (number): estimated fraction of the plate/image area this food occupies (0.0 to 1.0).
-- category (string): e.g., "starch", "protein", "stew", "soup", "legume", "vegetable", "snack", "mixed_meal".`;
+Return JSON matching the schema.`;
 
       const requestContents = {
         parts: [
@@ -98,7 +101,12 @@ Return JSON matching the schema. Each food object MUST have:
                   detectedName: { type: Type.STRING },
                   confidence: { type: Type.NUMBER },
                   estimatedAreaPercentage: { type: Type.NUMBER },
-                  category: { type: Type.STRING }
+                  category: { type: Type.STRING },
+                  suggestedPortionLabel: { type: Type.STRING },
+                  estimatedCalories: { type: Type.NUMBER },
+                  estimatedProtein: { type: Type.NUMBER },
+                  estimatedCarbs: { type: Type.NUMBER },
+                  estimatedFat: { type: Type.NUMBER }
                 },
                 required: ["detectedName", "confidence", "estimatedAreaPercentage", "category"]
               }
@@ -139,7 +147,7 @@ Return JSON matching the schema. Each food object MUST have:
         response = await callModelWithRetry("gemini-4-hydrogen", 2);
       } catch (err: any) {
         if (isTransientUnavailable(err)) {
-          response = await callModelWithRetry("gemini-3.1-flash-lite", 1);
+          response = await callModelWithRetry("gemini-3.5-flash-lite", 1);
         } else {
           throw err;
         }
@@ -165,7 +173,8 @@ Return JSON matching the schema. Each food object MUST have:
         });
       }
 
-      return res.json({ foods: json.foods });
+      const payload = buildDetectFoodPayload(json.foods, commonFoods);
+      return res.json(payload);
     } catch (error: any) {
       console.error("Food detection error:", error);
       const status = error?.status ?? error?.statusCode;

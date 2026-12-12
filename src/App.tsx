@@ -28,16 +28,33 @@ import { useNetworkProfile } from './lib/networkProfile';
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion';
 import {
   PendingScanItem,
+  EnqueuePendingScanResult,
+  EnqueuePendingScanFailureReason,
+  MAX_PENDING_SCANS,
+  computePendingScanFingerprint,
   loadPendingScans,
-  enqueuePendingScan,
+  enqueuePendingScanWithStatus,
   removePendingScan
 } from './features/vision/data/pendingScanQueue';
 import { safeStorageGetItem, safeStorageSetItem } from './lib/safeStorage';
+import MonthlyRecapView from './features/recap/MonthlyRecapView';
+import {
+  getDevProPreviewOverride,
+  setDevProPreviewOverride,
+  isOwnerPro,
+  isDevPreviewAllowed
+} from './features/entitlements/proEntitlement';
+import { BarcodeLookupMatch } from './features/vision/data/barcodeLookup';
 
 type Tab = 'Home' | 'Meals' | 'Analytics' | 'Settings';
-type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA';
+type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA' | 'MONTHLY_RECAP';
 
-function MainApp() {
+export interface MainAppProps {
+  /** Optional dependency injection for isolated synthetic pipeline tests. */
+  pipelineProcessFn?: typeof FoodRecognitionPipeline.process;
+}
+
+export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }: MainAppProps = {}) {
   const { 
     settings, 
     updateSettings,
@@ -68,6 +85,11 @@ function MainApp() {
   const [capturedImage, setCapturedImage] = useState<ProcessedImageResult | null>(null);
   const [recognitionResult, setRecognitionResult] = useState<FoodRecognitionResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [pendingSaveError, setPendingSaveError] = useState<{
+    reason: EnqueuePendingScanFailureReason;
+    existingCount: number;
+    maxScans: number;
+  } | null>(null);
   const [scanRetryStatus, setScanRetryStatus] = useState<{ attempt: number; maxAttempts: number } | null>(null);
   const [activePendingScanId, setActivePendingScanId] = useState<string | null>(null);
   const [pendingScans, setPendingScans] = useState<PendingScanItem[]>([]);
@@ -76,9 +98,19 @@ function MainApp() {
     label: string;
     offlineSaved?: boolean;
   } | null>(null);
+  const [monthlyRecapTarget, setMonthlyRecapTarget] = useState<{ year: number; monthIndex: number }>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), monthIndex: now.getMonth() };
+  });
+  const [devProPreview, setDevProPreview] = useState<boolean>(() =>
+    getDevProPreviewOverride(settings.id || 'guest')
+  );
 
   const isDeliberateReopenRef = useRef(false);
   const scanAbortControllerRef = useRef<AbortController | null>(null);
+  const scanSessionSeqRef = useRef<number>(0);
+  const inFlightScanFingerprintRef = useRef<string | null>(null);
+  const isSavingMealRef = useRef<boolean>(false);
   const undoToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showInlineUndoToast = (records: ConsumptionRecord[], offlineSaved = false) => {
@@ -118,6 +150,12 @@ function MainApp() {
 
   useEffect(() => {
     return () => {
+      scanSessionSeqRef.current += 1;
+      if (scanAbortControllerRef.current) {
+        scanAbortControllerRef.current.abort();
+        scanAbortControllerRef.current = null;
+      }
+      inFlightScanFingerprintRef.current = null;
       if (undoToastTimerRef.current) {
         clearTimeout(undoToastTimerRef.current);
       }
@@ -125,15 +163,78 @@ function MainApp() {
   }, []);
 
   const activeOwnerId = settings.id || 'guest';
+  const activeOwnerIdRef = useRef<string>(activeOwnerId);
+  activeOwnerIdRef.current = activeOwnerId;
+  const isProActive = isOwnerPro(activeOwnerId, {
+    forceDevOverride: isDevPreviewAllowed() ? devProPreview : undefined
+  });
 
-  // Sync owner-scoped pending meal photos & clear transient scan state on account switch (strict guest/account isolation)
   useEffect(() => {
+    setDevProPreview(getDevProPreviewOverride(activeOwnerId));
+  }, [activeOwnerId]);
+
+  const handleOpenMonthlyRecap = (year: number, monthIndex: number) => {
+    setMonthlyRecapTarget({ year, monthIndex });
+    setViewState('MONTHLY_RECAP');
+  };
+
+  const handleBarcodeProductConfirm = async (product: BarcodeLookupMatch) => {
+    if (isSavingMealRef.current) return;
+    isSavingMealRef.current = true;
+    const ownerAtStart = activeOwnerIdRef.current;
+    try {
+      const rec: ConsumptionRecord = {
+        id: Date.now().toString() + Math.random().toString(),
+        name: product.productName,
+        calories: product.calories,
+        protein: product.protein,
+        carbs: product.carbs,
+        fat: product.fat,
+        servings: 1,
+        mealCategory: 'Snacks',
+        timestamp: Date.now(),
+        foodId: product.catalogFood?.id,
+        servingSizeText: product.servingLabel
+      };
+      await addConsumption(rec);
+      if (activeOwnerIdRef.current !== ownerAtStart) return;
+      setViewState('DASHBOARD');
+      showInlineUndoToast([rec], !network.isOnline);
+    } finally {
+      isSavingMealRef.current = false;
+    }
+  };
+
+  // Strict guest/account isolation: cancel active scans and clear ALL transient scan, camera,
+  // error, undo toast, and meal-edit state immediately when the active owner changes.
+  useEffect(() => {
+    scanSessionSeqRef.current += 1;
+    if (scanAbortControllerRef.current) {
+      scanAbortControllerRef.current.abort();
+      scanAbortControllerRef.current = null;
+    }
+    inFlightScanFingerprintRef.current = null;
+    isSavingMealRef.current = false;
+
+    if (undoToastTimerRef.current) {
+      clearTimeout(undoToastTimerRef.current);
+      undoToastTimerRef.current = null;
+    }
+
     setPendingScans(loadPendingScans(activeOwnerId));
     setCapturedImage(null);
     setRecognitionResult(null);
     setScanError(null);
+    setPendingSaveError(null);
     setScanRetryStatus(null);
     setActivePendingScanId(null);
+    setUndoToast(null);
+    setLogMealContext({ meal: 'Snacks', food: null, record: null });
+    setViewState(prev =>
+      prev === 'CAMERA' || prev === 'SCANNING' || prev === 'RESULTS' || prev === 'SUMMARY'
+        ? 'DASHBOARD'
+        : prev
+    );
   }, [activeOwnerId]);
 
   // Reliable welcome & onboarding check: first-visit welcome, returning-user bypass, and explicit replay
@@ -212,55 +313,103 @@ function MainApp() {
 
   const handleStartScan = () => {
     setScanError(null);
+    setPendingSaveError(null);
     setScanRetryStatus(null);
     setActivePendingScanId(null);
     setViewState('CAMERA');
   };
 
-  const handleQueueOfflinePhoto = (image: ProcessedImageResult) => {
-    enqueuePendingScan(activeOwnerId, image);
-    setPendingScans(loadPendingScans(activeOwnerId));
+  const handleQueueOfflinePhoto = (image: ProcessedImageResult): EnqueuePendingScanResult => {
+    const ownerAtCall = activeOwnerIdRef.current;
+    const result = enqueuePendingScanWithStatus(ownerAtCall, image);
+    if (activeOwnerIdRef.current === ownerAtCall) {
+      setPendingScans(result.queue);
+    }
+    return result;
   };
 
   const handleRemovePendingScan = (id: string) => {
-    const nextQueue = removePendingScan(activeOwnerId, id);
-    setPendingScans(nextQueue);
+    const ownerAtCall = activeOwnerIdRef.current;
+    const nextQueue = removePendingScan(ownerAtCall, id);
+    if (activeOwnerIdRef.current === ownerAtCall) {
+      setPendingScans(nextQueue);
+    }
   };
 
   const handleCancelScanAndQueue = () => {
+    scanSessionSeqRef.current += 1;
     if (scanAbortControllerRef.current) {
       scanAbortControllerRef.current.abort();
       scanAbortControllerRef.current = null;
     }
+    inFlightScanFingerprintRef.current = null;
     setScanRetryStatus(null);
+
     if (capturedImage && !activePendingScanId) {
-      handleQueueOfflinePhoto(capturedImage);
+      const saveResult = handleQueueOfflinePhoto(capturedImage);
+      if ('reason' in saveResult) {
+        // Never discard the captured photo or claim it was saved if browser storage is full
+        setPendingSaveError({
+          reason: saveResult.reason,
+          existingCount: saveResult.existingCount,
+          maxScans: saveResult.maxScans
+        });
+        setScanError(t('camera_offline_save_failed_title'));
+        setViewState('CAMERA');
+        return;
+      }
     }
+    setPendingSaveError(null);
     setActivePendingScanId(null);
     setViewState('DASHBOARD');
   };
 
   const handleImageCaptured = async (image: ProcessedImageResult, pendingId?: string) => {
+    const fingerprint = computePendingScanFingerprint(image);
+
+    // Prevent duplicate simultaneous submissions of the exact same photo
+    if (
+      scanAbortControllerRef.current &&
+      !scanAbortControllerRef.current.signal.aborted &&
+      inFlightScanFingerprintRef.current === fingerprint
+    ) {
+      return;
+    }
+
     if (scanAbortControllerRef.current) {
       scanAbortControllerRef.current.abort();
+      scanAbortControllerRef.current = null;
     }
 
     // Immediate offline short-circuit: never show a stuck spinner when navigator.onLine is false
     if (!network.isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      inFlightScanFingerprintRef.current = null;
       setCapturedImage(image);
       setActivePendingScanId(pendingId || null);
       setScanRetryStatus(null);
+      setPendingSaveError(null);
       setScanError(t('offline_banner_text'));
       setViewState('CAMERA');
       return;
     }
 
+    const requestOwnerId = activeOwnerIdRef.current;
+    scanSessionSeqRef.current += 1;
+    const requestSeq = scanSessionSeqRef.current;
+
     const controller = new AbortController();
     scanAbortControllerRef.current = controller;
+    inFlightScanFingerprintRef.current = fingerprint;
+
+    const isStaleRequest = () =>
+      controller.signal.aborted ||
+      requestSeq !== scanSessionSeqRef.current ||
+      activeOwnerIdRef.current !== requestOwnerId;
 
     setCapturedImage(image);
     setActivePendingScanId(pendingId || null);
     setScanRetryStatus(null);
+    setPendingSaveError(null);
     setScanError(null);
     setViewState('SCANNING');
     
@@ -299,6 +448,10 @@ function MainApp() {
       };
 
       const { commonFoods } = await import('./data/foodDatabase');
+      if (isStaleRequest()) {
+        return;
+      }
+
       const foodIndex = commonFoods.map(f => ({
         id: f.id,
         name: f.name,
@@ -337,7 +490,7 @@ function MainApp() {
         } as any;
       };
 
-      const result = await FoodRecognitionPipeline.process(image, {
+      const result = await pipelineProcessFn(image, {
         userProfile,
         foodIndex,
         fetchFoodKnowledgeById,
@@ -346,34 +499,39 @@ function MainApp() {
         retryDelayMs: network.captureProfile.retryDelayMs,
         signal: controller.signal,
         onRetry: (attempt, maxAttempts) => {
-          setScanRetryStatus({ attempt, maxAttempts });
+          if (!isStaleRequest()) {
+            setScanRetryStatus({ attempt, maxAttempts });
+          }
         }
       });
 
-      if (controller.signal.aborted) {
+      if (isStaleRequest()) {
         return;
       }
 
       if (pendingId) {
-        setPendingScans(removePendingScan(activeOwnerId, pendingId));
+        setPendingScans(removePendingScan(requestOwnerId, pendingId));
       }
 
       setScanRetryStatus(null);
       setActivePendingScanId(null);
+      setPendingSaveError(null);
       setScanError(null);
       setRecognitionResult(result);
       setViewState('RESULTS');
     } catch (error: any) {
-      if (controller.signal.aborted) {
+      if (isStaleRequest()) {
         return;
       }
       console.warn("Pipeline failed", error);
       setScanRetryStatus(null);
+      setPendingSaveError(null);
       setScanError(error?.message || t('recognition_error_desc'));
       setViewState('CAMERA');
     } finally {
       if (scanAbortControllerRef.current === controller) {
         scanAbortControllerRef.current = null;
+        inFlightScanFingerprintRef.current = null;
       }
     }
   };
@@ -387,6 +545,7 @@ function MainApp() {
   };
 
   const handleSaveMeal = async () => {
+    if (isSavingMealRef.current) return;
     if (!recognitionResult) {
       setViewState('DASHBOARD');
       return;
@@ -398,38 +557,48 @@ function MainApp() {
       return;
     }
 
-    const savedRecords: ConsumptionRecord[] = [];
-    for (const item of readyItems) {
-      if (!item.foodKnowledge) continue;
-      const scaled = getScanItemNutrition(item);
-      if (!scaled.valid) continue;
+    isSavingMealRef.current = true;
+    const ownerAtStart = activeOwnerIdRef.current;
 
-      const rec: ConsumptionRecord = {
-        id: Date.now().toString() + Math.random().toString(),
-        name: item.foodKnowledge.name || item.detectedLabel,
-        calories: scaled.calories,
-        protein: scaled.protein,
-        carbs: scaled.carbs,
-        fat: scaled.fat,
-        servings: parseFloat(scaled.multiplier.toFixed(4)),
-        mealCategory: 'Lunch',
-        timestamp: Date.now(),
-        foodId: item.foodKnowledge.id,
-        servingSizeText: item.foodKnowledge.servingSizes?.medium
-      };
-      await addConsumption(rec);
-      savedRecords.push(rec);
+    try {
+      const savedRecords: ConsumptionRecord[] = [];
+      for (const item of readyItems) {
+        if (activeOwnerIdRef.current !== ownerAtStart) return;
+        if (!item.foodKnowledge) continue;
+        const scaled = getScanItemNutrition(item);
+        if (!scaled.valid) continue;
+
+        const rec: ConsumptionRecord = {
+          id: Date.now().toString() + Math.random().toString(),
+          name: item.foodKnowledge.name || item.detectedLabel,
+          calories: scaled.calories,
+          protein: scaled.protein,
+          carbs: scaled.carbs,
+          fat: scaled.fat,
+          servings: parseFloat(scaled.multiplier.toFixed(4)),
+          mealCategory: 'Lunch',
+          timestamp: Date.now(),
+          foodId: item.foodKnowledge.id,
+          servingSizeText: item.estimatedPortion.confirmedUnitLabel || item.foodKnowledge.servingSizes?.medium
+        };
+        await addConsumption(rec);
+        savedRecords.push(rec);
+      }
+
+      if (activeOwnerIdRef.current !== ownerAtStart) return;
+
+      if (savedRecords.length === 0) {
+        setViewState('RESULTS');
+        return;
+      }
+
+      setViewState('DASHBOARD');
+      setCapturedImage(null);
+      setRecognitionResult(null);
+      showInlineUndoToast(savedRecords, !network.isOnline);
+    } finally {
+      isSavingMealRef.current = false;
     }
-
-    if (savedRecords.length === 0) {
-      setViewState('RESULTS');
-      return;
-    }
-
-    setViewState('DASHBOARD');
-    setCapturedImage(null);
-    setRecognitionResult(null);
-    showInlineUndoToast(savedRecords, !network.isOnline);
   };
 
   return (
@@ -625,6 +794,7 @@ function MainApp() {
                             onOpenOnboarding={handleOpenOnboarding}
                             onStartScan={handleStartScan}
                             onOpenArena={() => setViewState('ARENA')}
+                            onOpenMonthlyRecap={handleOpenMonthlyRecap}
                             pendingScans={pendingScans}
                             isOnline={network.isOnline}
                             onAnalyzePendingScan={(item) => handleImageCaptured(item.image, item.id)}
@@ -665,6 +835,7 @@ function MainApp() {
                               setLogMealContext({ meal: 'Snacks', food: validFood, record: null });
                               setCurrentTab('Meals');
                             }} 
+                            onOpenMonthlyRecap={handleOpenMonthlyRecap}
                           />
                         </motion.div>
                       )}
@@ -680,6 +851,23 @@ function MainApp() {
                           <SettingsView 
                             onOpenOnboarding={handleOpenOnboarding} 
                             onOpenWelcome={handleOpenWelcome}
+                            onPreviewMonthlyRecap={
+                              isDevPreviewAllowed()
+                                ? () => {
+                                    const now = new Date();
+                                    handleOpenMonthlyRecap(now.getFullYear(), now.getMonth());
+                                  }
+                                : undefined
+                            }
+                            devProPreview={devProPreview}
+                            onToggleDevProPreview={
+                              isDevPreviewAllowed()
+                                ? (next) => {
+                                    setDevProPreviewOverride(activeOwnerId, next);
+                                    setDevProPreview(next);
+                                  }
+                                : undefined
+                            }
                           />
                         </motion.div>
                       )}
@@ -717,12 +905,22 @@ function MainApp() {
                   {/* Bottom Navigation (safe-area aware for 360px-412px mobile devices) */}
                   <div
                     data-testid="bottom-nav"
-                    className="bg-white border-t border-gray-100 min-h-[80px] flex justify-around items-center px-3 sm:px-6 pt-1 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] relative z-10 shrink-0"
+                    className={`min-h-[76px] flex justify-around items-center px-3 sm:px-6 pt-1 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] relative z-10 shrink-0 transition-colors ${
+                      currentTab === 'Analytics'
+                        ? 'bg-[#091C14]/95 backdrop-blur-md border-t border-[#153427]'
+                        : 'bg-white border-t border-gray-100'
+                    }`}
                   >
                     <button 
                       type="button"
                       onClick={() => setCurrentTab('Home')} 
-                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${currentTab === 'Home' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${
+                        currentTab === 'Home'
+                          ? 'text-emerald-600'
+                          : currentTab === 'Analytics'
+                          ? 'text-[#9BB5A8] hover:text-[#F4F7F5]'
+                          : 'text-gray-400 hover:text-gray-600'
+                      }`}
                     >
                       <Home size={22} />
                       <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_home')}</span>
@@ -737,7 +935,13 @@ function MainApp() {
                     <button 
                       type="button"
                       onClick={() => { setLogMealContext({ meal: 'Snacks', food: null, record: null }); setCurrentTab('Meals'); }} 
-                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center mr-6 sm:mr-8 min-w-0 active:scale-95 transition-all ${currentTab === 'Meals' ? 'text-emerald-600' : 'text-gray-400 hover:text-emerald-600'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center mr-6 sm:mr-8 min-w-0 active:scale-95 transition-all ${
+                        currentTab === 'Meals'
+                          ? 'text-emerald-600'
+                          : currentTab === 'Analytics'
+                          ? 'text-[#9BB5A8] hover:text-[#F4F7F5]'
+                          : 'text-gray-400 hover:text-emerald-600'
+                      }`}
                     >
                       <Utensils size={22} />
                       <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_meals')}</span>
@@ -752,14 +956,18 @@ function MainApp() {
                     <button 
                       type="button"
                       onClick={() => setCurrentTab('Analytics')} 
-                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center ml-6 sm:ml-8 min-w-0 active:scale-95 transition-all ${currentTab === 'Analytics' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center ml-6 sm:ml-8 min-w-0 active:scale-95 transition-all ${
+                        currentTab === 'Analytics'
+                          ? 'text-[#34D399]'
+                          : 'text-gray-400 hover:text-gray-600'
+                      }`}
                     >
                       <PieChart size={22} />
-                      <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_insights')}</span>
+                      <span className="text-[10px] mt-1 font-semibold truncate max-w-[64px]">{t('nav_insights')}</span>
                       {currentTab === 'Analytics' && (
                         <motion.span
                           layoutId={prefersReducedMotion ? undefined : 'activeNavBar'}
-                          className="absolute bottom-0.5 w-5 h-0.5 rounded-full bg-emerald-600"
+                          className="absolute -top-1 w-8 h-0.5 rounded-full bg-[#34D399]"
                           transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                         />
                       )}
@@ -767,7 +975,13 @@ function MainApp() {
                     <button 
                       type="button"
                       onClick={() => setCurrentTab('Settings')} 
-                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${currentTab === 'Settings' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`relative min-h-[44px] min-w-[44px] p-2 flex flex-col items-center justify-center min-w-0 active:scale-95 transition-all ${
+                        currentTab === 'Settings'
+                          ? 'text-emerald-600'
+                          : currentTab === 'Analytics'
+                          ? 'text-[#9BB5A8] hover:text-[#F4F7F5]'
+                          : 'text-gray-400 hover:text-gray-600'
+                      }`}
                     >
                       <User size={22} />
                       <span className="text-[10px] mt-1 font-medium truncate max-w-[64px]">{t('nav_profile')}</span>
@@ -782,16 +996,29 @@ function MainApp() {
                   </div>
                   
                   {/* Floating Scan Button */}
-                  <div className="absolute bottom-[calc(60px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-20">
+                  <div
+                    className={`absolute left-1/2 -translate-x-1/2 z-20 transition-all ${
+                      currentTab === 'Analytics'
+                        ? 'bottom-[calc(38px+env(safe-area-inset-bottom,0px))]'
+                        : 'bottom-[calc(60px+env(safe-area-inset-bottom,0px))]'
+                    }`}
+                  >
                     <motion.button 
                       type="button"
                       whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
                       transition={{ duration: 0.15 }}
                       onClick={handleStartScan}
                       aria-label={t('scan_photo')}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center border-4 border-white transition-colors"
+                      className={`p-3.5 rounded-full flex items-center justify-center border-4 transition-colors ${
+                        currentTab === 'Analytics'
+                          ? 'bg-[#34D399] hover:bg-emerald-300 text-[#071610] border-[#091C14] shadow-lg shadow-[#34D399]/20'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white border-white shadow-lg shadow-emerald-600/30 p-4'
+                      }`}
                     >
-                      <Camera size={26} className="fill-emerald-600" />
+                      <Camera
+                        size={currentTab === 'Analytics' ? 24 : 26}
+                        className={currentTab === 'Analytics' ? 'stroke-[2.25]' : 'fill-emerald-600'}
+                      />
                     </motion.button>
                   </div>
                 </motion.div>
@@ -815,6 +1042,13 @@ function MainApp() {
                       setCurrentTab('Meals');
                     }}
                     onQueueOfflinePhoto={handleQueueOfflinePhoto}
+                    onManagePendingScans={() => {
+                      setViewState('DASHBOARD');
+                      setCurrentTab('Home');
+                    }}
+                    onRemovePendingScan={handleRemovePendingScan}
+                    pendingScans={pendingScans}
+                    onBarcodeProductConfirm={handleBarcodeProductConfirm}
                     onBarcodeDetected={() => {
                       setViewState('DASHBOARD');
                       setLogMealContext({ meal: 'Snacks', food: null, record: null });
@@ -902,76 +1136,164 @@ function MainApp() {
                   />
                 </motion.div>
               )}
+              {viewState === 'MONTHLY_RECAP' && (
+                <motion.div
+                  key="monthly-recap"
+                  className="absolute inset-0 z-50 bg-[#08241A]"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.26, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <MonthlyRecapView
+                    ownerId={activeOwnerId}
+                    allConsumptions={allConsumptions}
+                    primaryGoal={settings.profile?.primaryGoal}
+                    targetYear={monthlyRecapTarget.year}
+                    targetMonthIndex={monthlyRecapTarget.monthIndex}
+                    isPro={isProActive}
+                    onClose={() => setViewState('DASHBOARD')}
+                    onQuickLogShortcut={() => {
+                      setViewState('DASHBOARD');
+                      setLogMealContext({ meal: 'Lunch', food: null, record: null });
+                      setCurrentTab('Meals');
+                    }}
+                  />
+                </motion.div>
+              )}
             </AnimatePresence>
           </div>
 
-          {/* Recoverable Vision Pipeline Error State */}
+          {/* Recoverable Vision Pipeline & Offline Storage Error State */}
           {scanError && (
-            <div className="absolute inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-center justify-center p-6 animate-in fade-in">
+            <div
+              data-testid="scan-error-dialog"
+              className="absolute inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-in fade-in"
+            >
               <div 
-                className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-gray-100 space-y-4"
+                className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full shadow-2xl border border-gray-100 space-y-4"
                 role="alertdialog"
                 aria-modal="true"
               >
                 <div className="flex items-start gap-3">
-                  <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shrink-0">
-                    <AlertCircle className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-900">{t('recognition_unavailable')}</h3>
+                  {capturedImage ? (
+                    <img
+                      src={capturedImage.image}
+                      alt={t('camera_offline_preserved_photo_alt')}
+                      data-testid="scan-error-preserved-preview"
+                      className="w-12 h-12 rounded-2xl object-cover border border-gray-200 shrink-0 bg-gray-100"
+                    />
+                  ) : (
+                    <div className="p-3 bg-amber-100 text-amber-600 rounded-2xl shrink-0">
+                      <AlertCircle className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-gray-900">
+                      {pendingSaveError ? t('camera_offline_save_failed_title') : t('recognition_unavailable')}
+                    </h3>
                     <p className="text-sm text-gray-600 mt-1 leading-relaxed">
-                      {scanError || t('recognition_error_desc')}
+                      {pendingSaveError
+                        ? pendingSaveError.reason === 'QUEUE_FULL'
+                          ? t('camera_offline_queue_full_desc', {
+                              n: pendingSaveError.existingCount,
+                              max: pendingSaveError.maxScans
+                            })
+                          : pendingSaveError.reason === 'STORAGE_UNAVAILABLE'
+                          ? t('camera_offline_storage_unavailable_desc')
+                          : pendingSaveError.existingCount > 0
+                          ? t('camera_offline_storage_full_desc', { n: pendingSaveError.existingCount })
+                          : t('camera_offline_storage_full_empty_desc')
+                        : scanError || t('recognition_error_desc')}
                     </p>
+                    {capturedImage && !pendingSaveError && (
+                      <p className="text-xs text-emerald-700 font-medium mt-1.5">
+                        {t('scan_error_photo_preserved_hint')}
+                      </p>
+                    )}
                   </div>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                   <button
                     type="button"
+                    data-testid="scan-error-retry-btn"
                     onClick={() => {
                       setScanError(null);
+                      setPendingSaveError(null);
                       if (capturedImage) {
-                        handleImageCaptured(capturedImage);
+                        handleImageCaptured(capturedImage, activePendingScanId || undefined);
                       }
                     }}
-                    className="w-full sm:flex-1 py-3 px-4 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition-colors text-center order-2 sm:order-1"
+                    className="w-full sm:flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-gray-200 text-gray-800 font-semibold hover:bg-gray-50 transition-colors text-center text-sm order-2 sm:order-1"
                   >
                     {capturedImage ? t('retry_analysis') : t('retry_photo')}
                   </button>
                   <button
                     type="button"
+                    data-testid="scan-error-manual-btn"
                     onClick={() => {
                       setScanError(null);
+                      setPendingSaveError(null);
                       setViewState('DASHBOARD');
-                      setLogMealContext({ meal: 'Lunch', food: null });
+                      setLogMealContext({ meal: 'Lunch', food: null, record: null });
                       setCurrentTab('Meals');
                     }}
-                    className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors shadow-sm text-center order-1 sm:order-2"
+                    className="w-full sm:flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors shadow-sm text-center text-sm order-1 sm:order-2"
                   >
                     {t('log_manually')}
                   </button>
                 </div>
                 {capturedImage && (
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
                     <button
                       type="button"
                       data-testid="scan-error-save-later-btn"
                       onClick={() => {
                         if (!activePendingScanId) {
-                          handleQueueOfflinePhoto(capturedImage);
+                          const res = handleQueueOfflinePhoto(capturedImage);
+                          if ('reason' in res) {
+                            setPendingSaveError({
+                              reason: res.reason,
+                              existingCount: res.existingCount,
+                              maxScans: res.maxScans
+                            });
+                            return;
+                          }
                         }
+                        setPendingSaveError(null);
                         setScanError(null);
                         setActivePendingScanId(null);
                         setViewState('DASHBOARD');
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 py-1.5"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] text-xs font-bold text-emerald-700 hover:text-emerald-800 py-1.5"
                     >
                       <Clock className="w-3.5 h-3.5" />
-                      <span>{t('scan_save_for_later_btn')}</span>
+                      <span>
+                        {pendingSaveError ? t('camera_offline_retry_save_btn') : t('scan_save_for_later_btn')}
+                      </span>
                     </button>
+                    {pendingSaveError && pendingScans.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="scan-error-manage-storage-btn"
+                        onClick={() => {
+                          setPendingSaveError(null);
+                          setScanError(null);
+                          setViewState('DASHBOARD');
+                          setCurrentTab('Home');
+                        }}
+                        className="min-h-[40px] text-xs font-bold text-amber-700 hover:text-amber-800 py-1.5"
+                      >
+                        {t('camera_offline_manage_storage_btn', { n: pendingScans.length })}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setScanError(null)}
-                      className="text-xs font-semibold text-gray-500 hover:text-gray-700 py-1.5"
+                      onClick={() => {
+                        setPendingSaveError(null);
+                        setScanError(null);
+                      }}
+                      className="min-h-[40px] text-xs font-semibold text-gray-500 hover:text-gray-700 py-1.5"
                     >
                       {t('retry_photo')}
                     </button>

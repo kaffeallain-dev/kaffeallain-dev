@@ -164,17 +164,27 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
               {confirmedItems.map((item, idx) => {
                 const scaled = getScanItemNutrition(item);
                 if (!scaled.valid) return null;
+                const unitLabel = item.estimatedPortion.confirmedUnitLabel;
                 return (
                   <div
                     key={item.detectionId || idx}
                     className="bg-white p-3.5 rounded-2xl border border-gray-100 shadow-xs flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 text-sm truncate">
-                        {item.foodKnowledge?.name}
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="font-semibold text-gray-900 text-sm truncate">
+                          {item.foodKnowledge?.name}
+                        </p>
+                        {item.isUncataloguedEstimate && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">
+                            {t('scan_estimated_badge')}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-500">
-                        {scaled.confirmedGrams}g ({scaled.basisGrams}g = 1×)
+                        {unitLabel
+                          ? unitLabel
+                          : `${scaled.confirmedGrams}g (${scaled.basisGrams}g = 1×)`}
                       </p>
                     </div>
                     <div className="text-right shrink-0">

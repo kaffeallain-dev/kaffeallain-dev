@@ -94,19 +94,50 @@ export class FoodTaxonomy {
     if (normalizedName.includes('popcorn') || normalizedName.includes('chips')) return { category: 'SNACK', family: 'FRIED_SNACK' };
 
     if (normalizedName.includes('water') && !normalizedName.includes('watermelon') && !normalizedName.includes('fufu')) return { category: 'BEVERAGE', family: 'WATER' };
-    if (normalizedName.includes('juice') || normalizedName.includes('folere') || normalizedName.includes('lemonade') || normalizedName.includes('ginger')) return { category: 'BEVERAGE', family: 'JUICE' };
-    if (normalizedName.includes('soda') || normalizedName.includes('malt')) return { category: 'BEVERAGE', family: 'SODA' };
-    if (normalizedName.includes('beer') || normalizedName.includes('wine')) return { category: 'BEVERAGE', family: 'ALCOHOL' };
-    if (normalizedName.includes('coffee') || normalizedName.includes('tea')) return { category: 'BEVERAGE', family: 'HOT_BEVERAGE' };
+    if (normalizedName.includes('juice') || normalizedName.includes('folere') || normalizedName.includes('bissap') || normalizedName.includes('lemonade') || normalizedName.includes('ginger') || normalizedName.includes('gnamakoudji')) return { category: 'BEVERAGE', family: 'JUICE' };
+    if (
+      normalizedName.includes('soda') ||
+      normalizedName.includes('malt') ||
+      normalizedName.includes('coca') ||
+      normalizedName.includes('coke') ||
+      normalizedName.includes('cola') ||
+      normalizedName.includes('fanta') ||
+      normalizedName.includes('sprite') ||
+      normalizedName.includes('top ') ||
+      normalizedName === 'top' ||
+      normalizedName.includes('planet') ||
+      normalizedName.includes('djino') ||
+      normalizedName.includes('vimto')
+    ) return { category: 'BEVERAGE', family: 'SODA' };
+    if (
+      normalizedName.includes('beer') ||
+      normalizedName.includes('wine') ||
+      normalizedName.includes('guinness') ||
+      normalizedName.includes('stout') ||
+      normalizedName.includes('lager') ||
+      normalizedName.includes('castel') ||
+      normalizedName.includes('mutzig') ||
+      normalizedName.includes('beaufort') ||
+      normalizedName.includes('kadji') ||
+      normalizedName.includes('isenbeck') ||
+      normalizedName.includes('33 export') ||
+      normalizedName.includes('matango') ||
+      normalizedName.includes('smirnoff') ||
+      normalizedName.includes('booster') ||
+      normalizedName.includes('cider')
+    ) return { category: 'BEVERAGE', family: 'ALCOHOL' };
+    if (normalizedName.includes('coffee') || normalizedName.includes('tea') || normalizedName.includes('milo') || normalizedName.includes('chocolat')) return { category: 'BEVERAGE', family: 'HOT_BEVERAGE' };
     if (normalizedName.includes('energy drink')) return { category: 'BEVERAGE', family: 'ENERGY_DRINK' };
     
-    if (normalizedName.includes('milk') || normalizedName.includes('cheese') || normalizedName.includes('kossam') || normalizedName.includes('yoghurt')) return { category: 'DAIRY' };
+    if (normalizedName.includes('milk') || normalizedName.includes('cheese') || normalizedName.includes('kossam') || normalizedName.includes('yoghurt') || normalizedName.includes('yogurt') || normalizedName.includes('yaourt')) return { category: 'DAIRY' };
     
     if (normalizedName.includes('apple') || normalizedName.includes('banana') || normalizedName.includes('mango') || normalizedName.includes('pineapple') || normalizedName.includes('papaya') || normalizedName.includes('watermelon') || normalizedName.includes('avocado') || normalizedName.includes('orange') || normalizedName.includes('guava') || normalizedName.includes('plum')) return { category: 'FRUIT' };
 
     if (normalizedName.includes('salad') || normalizedName.includes('vegetable')) return { category: 'VEGETABLE' };
 
-    if (normalizedName.includes('mayonnaise') || normalizedName.includes('ketchup') || normalizedName.includes('butter') || normalizedName.includes('margarine')) return { category: 'CONDIMENT' };
+    if (normalizedName.includes('palm oil') || normalizedName.includes('vegetable oil') || normalizedName.includes('groundnut oil') || normalizedName.includes('cooking oil')) return { category: 'OIL_FAT' };
+
+    if (normalizedName.includes('mayonnaise') || normalizedName.includes('ketchup') || normalizedName.includes('butter') || normalizedName.includes('margarine') || normalizedName.includes('piment') || normalizedName.includes('pepper sauce') || normalizedName.includes('sugar')) return { category: 'CONDIMENT' };
     
     if (normalizedName.includes('pizza') || normalizedName.includes('burger') || normalizedName.includes('shawarma')) return { category: 'MIXED_MEAL' };
 

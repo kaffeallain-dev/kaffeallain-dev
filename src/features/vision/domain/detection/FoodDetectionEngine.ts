@@ -36,6 +36,9 @@ export class FoodDetectionEngine {
       const needsCloud = detections.length === 0 || 
                          detections.some(d => d.confidence < this.CONFIDENCE_THRESHOLD || d.isUnknown);
 
+      let status: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED' | undefined;
+      let statusMessage: string | undefined;
+
       if (needsCloud) {
         if (!request.base64Data) {
           throw new FoodDetectionServiceError(
@@ -46,8 +49,10 @@ export class FoodDetectionEngine {
           );
         }
 
-        const cloudDetections = await this.runCloudInference(request);
-        detections = cloudDetections;
+        const cloudResult = await this.runCloudInference(request);
+        detections = cloudResult.detections;
+        status = cloudResult.status;
+        statusMessage = cloudResult.statusMessage;
         source = 'CLOUD_VISION';
       }
 
@@ -64,7 +69,9 @@ export class FoodDetectionEngine {
       return {
         detections: finalDetections,
         processingTimeMs,
-        source
+        source,
+        status,
+        statusMessage
       };
 
     } catch (error) {
@@ -95,7 +102,13 @@ export class FoodDetectionEngine {
    * and bounded automatic retries for transient weak-network/5xx/429 failures.
    * Throws FoodDetectionServiceError on any persistent network failure, non-2xx HTTP status, or invalid payload.
    */
-  private static async runCloudInference(request: FoodDetectionRequest): Promise<DetectedFood[]> {
+  private static async runCloudInference(
+    request: FoodDetectionRequest
+  ): Promise<{
+    detections: DetectedFood[];
+    status?: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED';
+    statusMessage?: string;
+  }> {
     if (!request.base64Data) {
       throw new FoodDetectionServiceError(
         "Missing image data for food analysis.",
@@ -331,7 +344,7 @@ export class FoodDetectionEngine {
       const imgW = request.imageWidth > 0 ? request.imageWidth : 640;
       const imgH = request.imageHeight > 0 ? request.imageHeight : 640;
 
-      return result.foods
+      const mappedDetections: DetectedFood[] = result.foods
         .filter((food: any) => food && typeof food.detectedName === "string" && food.detectedName.trim().length > 0)
         .map((food: any, idx: number) => {
           const rawConf = typeof food.confidence === "number" && Number.isFinite(food.confidence)
@@ -346,6 +359,31 @@ export class FoodDetectionEngine {
           const boxW = Math.round(imgW * scale);
           const boxH = Math.round(imgH * scale);
 
+          const alternatives = Array.isArray(food.alternatives)
+            ? food.alternatives
+                .filter((alt: any) => alt && typeof alt.foodId === "string" && typeof alt.name === "string")
+                .slice(0, 3)
+                .map((alt: any) => ({ foodId: alt.foodId, name: alt.name }))
+            : undefined;
+
+          const uncataloguedEstimate =
+            food.uncataloguedEstimate &&
+            typeof food.uncataloguedEstimate === "object" &&
+            typeof food.uncataloguedEstimate.calories === "number"
+              ? {
+                  portionLabel:
+                    typeof food.uncataloguedEstimate.portionLabel === "string" &&
+                    food.uncataloguedEstimate.portionLabel.trim().length > 0
+                      ? food.uncataloguedEstimate.portionLabel.trim()
+                      : "1 standard serving",
+                  calories: Math.max(0, Math.round(food.uncataloguedEstimate.calories)),
+                  protein: Math.max(0, Math.round((Number(food.uncataloguedEstimate.protein) || 0) * 10) / 10),
+                  carbs: Math.max(0, Math.round((Number(food.uncataloguedEstimate.carbs) || 0) * 10) / 10),
+                  fat: Math.max(0, Math.round((Number(food.uncataloguedEstimate.fat) || 0) * 10) / 10),
+                  isEstimate: true as const
+                }
+              : undefined;
+
           return {
             detectionId: `cloud-${idx}`,
             foodName: food.detectedName.trim(),
@@ -354,9 +392,33 @@ export class FoodDetectionEngine {
             portion: null,
             estimatedWeight: null,
             isUnknown: confidence < this.CONFIDENCE_THRESHOLD,
-            category: typeof food.category === "string" ? food.category : undefined
+            category: typeof food.category === "string" ? food.category : undefined,
+            matched: typeof food.matched === "boolean" ? food.matched : undefined,
+            matchedFoodId: typeof food.matchedFoodId === "string" ? food.matchedFoodId : undefined,
+            matchedFoodName: typeof food.matchedFoodName === "string" ? food.matchedFoodName : undefined,
+            suggestedPortionLabel:
+              typeof food.suggestedPortionLabel === "string" && food.suggestedPortionLabel.trim().length > 0
+                ? food.suggestedPortionLabel.trim()
+                : undefined,
+            alternatives,
+            uncataloguedEstimate
           };
         });
+
+      const status: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED' | undefined =
+        result.status === 'MATCHED' ||
+        result.status === 'PARTIAL_ESTIMATE' ||
+        result.status === 'UNRECOGNIZED'
+          ? result.status
+          : mappedDetections.length === 0
+            ? 'UNRECOGNIZED'
+            : undefined;
+
+      return {
+        detections: mappedDetections,
+        status,
+        statusMessage: typeof result.message === "string" ? result.message : undefined
+      };
     }
 
     throw (

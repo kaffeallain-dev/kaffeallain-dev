@@ -43,22 +43,36 @@ export function useCameraEngine() {
   const isMountedRef = useRef<boolean>(true);
   const activeStreamRef = useRef<MediaStream | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const permissionRequestSeqRef = useRef<number>(0);
+  const isCapturingRef = useRef<boolean>(false);
+
+  const releaseActiveStream = useCallback(() => {
+    if (activeStreamRef.current) {
+      CameraEngine.stopTracks(activeStreamRef.current);
+      activeStreamRef.current = null;
+    }
+    if (videoRef.current && videoRef.current.srcObject) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      permissionRequestSeqRef.current += 1;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
-      if (activeStreamRef.current) {
-        CameraEngine.stopTracks(activeStreamRef.current);
-        activeStreamRef.current = null;
-      }
+      releaseActiveStream();
     };
-  }, []);
+  }, [releaseActiveStream]);
 
   const requestPermissions = useCallback(async () => {
+    permissionRequestSeqRef.current += 1;
+    const requestSeq = permissionRequestSeqRef.current;
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -68,8 +82,8 @@ export function useCameraEngine() {
     try {
       const stream = await CameraEngine.requestStream(state.facingMode, { signal: ac.signal });
 
-      // If unmounted or cancelled while getUserMedia was resolving (late stream arrival):
-      if (!isMountedRef.current || ac.signal.aborted) {
+      // Late stream resolving after unmount, cancellation, or a newer request:
+      if (!isMountedRef.current || ac.signal.aborted || requestSeq !== permissionRequestSeqRef.current) {
         CameraEngine.stopTracks(stream);
         return;
       }
@@ -97,7 +111,7 @@ export function useCameraEngine() {
         liveMetrics: null
       }));
     } catch (err: any) {
-      if (ac.signal.aborted || !isMountedRef.current) {
+      if (ac.signal.aborted || !isMountedRef.current || requestSeq !== permissionRequestSeqRef.current) {
         return;
       }
       console.warn("Camera permission denied or not available", err);
@@ -165,10 +179,12 @@ export function useCameraEngine() {
   }, [state.capabilities.zoom]);
 
   const toggleCameraType = useCallback(() => {
-    if (activeStreamRef.current) {
-      CameraEngine.stopTracks(activeStreamRef.current);
-      activeStreamRef.current = null;
+    permissionRequestSeqRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
     }
+    releaseActiveStream();
     setState(prev => ({
       ...prev,
       stream: null,
@@ -178,7 +194,7 @@ export function useCameraEngine() {
       liveMetrics: null,
       facingMode: prev.facingMode === 'user' ? 'environment' : 'user'
     }));
-  }, []);
+  }, [releaseActiveStream]);
 
   // Automatically re-acquire stream when facingMode changes after initial grant
   const prevFacingModeRef = useRef(state.facingMode);
@@ -190,8 +206,9 @@ export function useCameraEngine() {
   }, [state.facingMode, requestPermissions]);
 
   const takePicture = useCallback(async (options?: CameraEngineOptions): Promise<ProcessedImageResult | null> => {
-    if (state.isProcessing || !videoRef.current) return null;
+    if (isCapturingRef.current || !videoRef.current) return null;
 
+    isCapturingRef.current = true;
     try {
       setState(prev => ({ ...prev, isProcessing: true }));
       const result = await CameraEngine.captureFromVideo(videoRef.current, options);
@@ -200,15 +217,17 @@ export function useCameraEngine() {
       console.error("[useCameraEngine] Error taking picture:", error);
       throw error;
     } finally {
+      isCapturingRef.current = false;
       if (isMountedRef.current) {
         setState(prev => ({ ...prev, isProcessing: false }));
       }
     }
-  }, [state.isProcessing]);
+  }, []);
 
   const pickFromGallery = useCallback(async (options?: CameraEngineOptions): Promise<ProcessedImageResult | null> => {
-    if (state.isProcessing) return null;
+    if (isCapturingRef.current) return null;
 
+    isCapturingRef.current = true;
     try {
       setState(prev => ({ ...prev, isProcessing: true }));
       const result = await CameraEngine.pickFromGallery(options);
@@ -217,11 +236,12 @@ export function useCameraEngine() {
       console.error("[useCameraEngine] Error picking from gallery:", error);
       throw error;
     } finally {
+      isCapturingRef.current = false;
       if (isMountedRef.current) {
         setState(prev => ({ ...prev, isProcessing: false }));
       }
     }
-  }, [state.isProcessing]);
+  }, []);
 
   return {
     videoRef,
