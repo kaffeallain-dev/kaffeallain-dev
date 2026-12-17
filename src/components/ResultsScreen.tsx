@@ -40,12 +40,17 @@ import {
   LocalPortionUnitOption,
   ContainerPortionOption
 } from '../lib/engagementHelpers';
+import {
+  getUsualPortionSuggestion,
+  type UsualPortionSuggestion
+} from '../features/vision/data/foodMemoryStore';
 
 interface Props {
   result: FoodRecognitionResult;
   onConfirm: (result: FoodRecognitionResult) => void;
   onRetake: () => void;
   onManualAdd?: (food?: FoodItemTemplate | null) => void;
+  ownerId?: string;
 }
 
 interface ItemUiState {
@@ -61,6 +66,7 @@ interface ItemUiState {
   touchedRefGrams: boolean;
   isPreselected: boolean;
   userConfirmedIdentity: boolean;
+  ignoredUsualPrompt?: boolean;
   conflictMessage: string | null;
   conflictCompositeId: string | null;
   conflictCompositeName: string | null;
@@ -94,7 +100,7 @@ function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolea
   };
 }
 
-export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Props) {
+export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerId = 'guest' }: Props) {
   const { t, lang } = useI18n();
 
   const initialReview = useMemo(() => {
@@ -536,6 +542,58 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
     });
   };
 
+  const handleAcceptUsualPortion = (index: number, usual: UsualPortionSuggestion) => {
+    const item = items[index];
+    if (!item || !item.foodKnowledge) return;
+    const baseGrams = item.estimatedPortion.baseServingGrams;
+    const targetGrams = usual.usualGrams > 0 ? usual.usualGrams : baseGrams || 100;
+    const unitLabel = usual.usualUnitLabel || null;
+    updateUiState(index, {
+      gramsDraft: String(targetGrams),
+      refGramsDraft: baseGrams ? '' : String(baseGrams || targetGrams),
+      selectedPreset: (usual.usualPresetKey as PortionPresetKey) || 'custom',
+      selectedUnitLabel: unitLabel,
+      touchedGrams: true,
+      ignoredUsualPrompt: true
+    });
+    setItems(prev => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        estimatedPortion: {
+          ...updated[index].estimatedPortion,
+          estimatedWeight: targetGrams,
+          referenceServingGrams: baseGrams ? null : targetGrams,
+          confirmedUnitLabel: unitLabel,
+          confidence: 0.75,
+          portionConfidenceLevel: 'user_entered',
+          selectedPreset: (usual.usualPresetKey as PortionPresetKey) || 'custom',
+          isConfirmed: true,
+          portionDescription: unitLabel
+            ? t('scan_portion_unit_confirmed', { unit: unitLabel })
+            : t('scan_portion_user_entered', { g: targetGrams }),
+          errorMargin: null
+        }
+      };
+      return updated;
+    });
+  };
+
+  const handleEditUsualPortion = (index: number, usual: UsualPortionSuggestion) => {
+    const targetGrams = usual.usualGrams > 0 ? usual.usualGrams : '';
+    updateUiState(index, {
+      gramsDraft: targetGrams ? String(targetGrams) : uiStates[index]?.gramsDraft || '',
+      selectedPreset: 'custom',
+      selectedUnitLabel: usual.usualUnitLabel || null,
+      touchedGrams: true,
+      ignoredUsualPrompt: true
+    });
+  };
+
+  const handleIgnoreUsualPortion = (index: number) => {
+    updateUiState(index, { ignoredUsualPrompt: true });
+  };
+
   const handleEditPortion = (index: number) => {
     setItems(prev => {
       const updated = [...prev];
@@ -893,13 +951,35 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                     )}
                   </div>
 
-                  {/* Separated Food Identity Confidence vs Portion Weight Confidence */}
+                  {/* Separated Food Identity Confidence vs Catalogue Match Confidence vs Portion Confidence */}
                   <div className="mt-1.5 space-y-1 text-xs">
-                    <p className="text-gray-500">
+                    <p className="text-gray-500" data-testid={`scan-food-id-confidence-${idx}`}>
                       <span className="font-medium text-gray-600">{t('scan_identity_confidence_label')}:</span>{' '}
                       {formatIdentityConfidence(item.detectionConfidence)}
                     </p>
-                    <p className="text-gray-500">
+                    <p className="text-gray-500" data-testid={`scan-catalogue-confidence-${idx}`}>
+                      <span className="font-medium text-gray-600">
+                        {lang === 'fr' ? 'Correspondance catalogue' : 'Catalogue match'}:
+                      </span>{' '}
+                      <span className={isFoodMatched ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                        {isFoodMatched
+                          ? item.match.matchConfidence >= 0.8
+                            ? lang === 'fr'
+                              ? 'Forte'
+                              : 'Strong'
+                            : lang === 'fr'
+                              ? 'Confirmée par vous'
+                              : 'Confirmed'
+                          : item.match.decision === 'AMBIGUOUS'
+                            ? lang === 'fr'
+                              ? 'Plusieurs options'
+                              : 'Multiple options'
+                            : lang === 'fr'
+                              ? 'À confirmer'
+                              : 'Needs selection'}
+                      </span>
+                    </p>
+                    <p className="text-gray-500" data-testid={`scan-portion-confidence-${idx}`}>
                       <span className="font-medium text-gray-600">{t('scan_portion_confidence_label')}:</span>{' '}
                       <span className={isPortionConfirmed ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
                         {isPortionConfirmed && item.estimatedPortion.confirmedUnitLabel
@@ -1288,6 +1368,71 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                         )}
                       </div>
 
+                      {/* Smart Food Memory: "Use your usual portion?" (never auto-applied or claimed as photo-measured) */}
+                      {(() => {
+                        if (ui.ignoredUsualPrompt) return null;
+                        const usual = getUsualPortionSuggestion(ownerId, {
+                          catalogueFoodId: item.foodKnowledge?.id,
+                          foodName: item.foodKnowledge?.name,
+                          detectedLabel: item.detectedLabel
+                        });
+                        if (!usual) return null;
+                        return (
+                          <div
+                            data-testid={`scan-usual-portion-prompt-${idx}`}
+                            className="bg-emerald-50/90 border border-emerald-200 rounded-xl p-2.5 space-y-2"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="text-xs font-bold text-emerald-900">
+                                {lang === 'fr'
+                                  ? `Utiliser votre portion habituelle (${usual.usualUnitLabel}${usual.usualGrams > 0 ? ` · ~${usual.usualGrams}g` : ''}) ?`
+                                  : `Use your usual portion (${usual.usualUnitLabel}${usual.usualGrams > 0 ? ` · ~${usual.usualGrams}g` : ''})?`}
+                              </p>
+                              <p className="text-[11px] text-emerald-800/90 leading-snug">
+                                {lang === 'fr' ? usual.sourceNoteFr : usual.sourceNoteEn}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                data-testid={`scan-usual-accept-${idx}`}
+                                onClick={() => handleAcceptUsualPortion(idx, usual)}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                              >
+                                {lang === 'fr' ? 'Accepter' : 'Accept'}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`scan-usual-edit-${idx}`}
+                                onClick={() => handleEditUsualPortion(idx, usual)}
+                                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold transition-colors"
+                              >
+                                {lang === 'fr' ? 'Modifier' : 'Edit'}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`scan-usual-ignore-${idx}`}
+                                onClick={() => handleIgnoreUsualPortion(idx)}
+                                className="px-3 py-1.5 rounded-lg text-gray-600 hover:text-gray-900 text-xs font-semibold"
+                              >
+                                {lang === 'fr' ? 'Ignorer' : 'Ignore'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Optional Visual Reference Cue */}
+                      <p className="text-[11px] text-gray-500 leading-snug">
+                        {item.foodKnowledge.category === 'Drinks'
+                          ? lang === 'fr'
+                            ? 'Repère visuel : 1 verre standard ≈ 250 ml, 1 canette ≈ 330 ml, 1 bouteille moyenne ≈ 500 ml.'
+                            : 'Visual guide: 1 standard glass ≈ 250ml, 1 can ≈ 330ml, 1 medium bottle ≈ 500ml.'
+                          : lang === 'fr'
+                            ? 'Repère visuel : 1 paume ≈ 100g de poisson/viande, 1 poing ≈ 150–200g de riz/féculent, 1 louche ≈ 120g de sauce.'
+                            : 'Visual guide: 1 palm ≈ 100g fish/meat, 1 fist ≈ 150–200g rice/starch, 1 ladle ≈ 120g soup/stew.'}
+                      </p>
+
                       {/* Case A: Documented serving weight in grams -> Small/Regular/Large estimates (0.5x / 1x / 1.5x) */}
                       {baseServingGrams !== null && portionOptions.length > 0 ? (
                         <div className="space-y-1.5">
@@ -1464,6 +1609,19 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd }: Prop
                           </div>
                         )}
                       </div>
+
+                      {parsedDraftGrams !== null &&
+                        (parsedDraftGrams > 1200 || (baseServingGrams !== null && parsedDraftGrams > baseServingGrams * 3.5)) && (
+                          <div
+                            data-testid={`scan-portion-warning-${idx}`}
+                            role="status"
+                            className="bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 text-[11px] text-amber-900 font-medium leading-snug"
+                          >
+                            {lang === 'fr'
+                              ? `Portion inhabituellement élevée (${parsedDraftGrams}g). Vérifiez le chiffre avant de confirmer si ce n’est pas un plat partagé.`
+                              : `Unusually large portion (${parsedDraftGrams}g). Double-check the number before confirming unless this is a shared serving.`}
+                          </div>
+                        )}
 
                       {previewNutrition && previewNutrition.valid && (
                         <p className="text-xs text-emerald-700 font-medium">

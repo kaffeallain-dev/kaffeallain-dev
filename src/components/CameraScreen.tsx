@@ -44,8 +44,14 @@ interface Props {
   onClose: () => void;
   onManualEntry?: () => void;
   onQueueOfflinePhoto?: (image: ProcessedImageResult) => EnqueuePendingScanResult | boolean | void;
+  onReplaceOldestOfflinePhoto?: (
+    expectedOldestId: string,
+    image: ProcessedImageResult,
+    expectedOwnerId?: string
+  ) => EnqueuePendingScanResult;
   onManagePendingScans?: () => void;
   onRemovePendingScan?: (id: string) => void;
+  activeOwnerId?: string;
   pendingScans?: PendingScanItem[];
   onBarcodeDetected?: (barcodeValue: string) => void;
   onBarcodeProductConfirm?: (product: BarcodeLookupMatch) => void;
@@ -64,8 +70,9 @@ export function CameraScreen({
   onClose,
   onManualEntry,
   onQueueOfflinePhoto,
+  onReplaceOldestOfflinePhoto,
   onManagePendingScans,
-  onRemovePendingScan,
+  activeOwnerId,
   pendingScans = [],
   onBarcodeDetected,
   onBarcodeProductConfirm,
@@ -93,6 +100,8 @@ export function CameraScreen({
     existingCount: number;
     maxScans: number;
     image: ProcessedImageResult;
+    ownerId?: string;
+    expectedOldestId: string | null;
   } | null>(null);
   const [autoCaptureEnabled, setAutoCaptureEnabled] = useState(false);
   const [autoLockProgress, setAutoLockProgress] = useState(0);
@@ -114,6 +123,16 @@ export function CameraScreen({
   useEffect(() => {
     captureModeRef.current = captureMode;
   }, [captureMode]);
+
+  // Clear transient offline capture/error state whenever the active account changes
+  useEffect(() => {
+    setOfflineSaveError(null);
+    setQueuedFeedback(null);
+    if (queuedFeedbackTimerRef.current !== null) {
+      clearTimeout(queuedFeedbackTimerRef.current);
+      queuedFeedbackTimerRef.current = null;
+    }
+  }, [activeOwnerId]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -248,80 +267,129 @@ export function CameraScreen({
 
   const effectivePendingCount = pendingScans.length > 0 ? pendingScans.length : pendingCount;
 
+  const applyLocalQueueOutcome = useCallback(
+    (
+      img: ProcessedImageResult,
+      outcome: EnqueuePendingScanResult | boolean | void,
+      ownerAtAction?: string
+    ) => {
+      if (!isMountedRef.current) return;
+      if (queuedFeedbackTimerRef.current !== null) {
+        clearTimeout(queuedFeedbackTimerRef.current);
+        queuedFeedbackTimerRef.current = null;
+      }
+
+      const isStructuredResult =
+        Boolean(outcome) && typeof outcome === 'object' && 'ok' in (outcome as any);
+
+      if (outcome === false) {
+        const oldestId = pendingScans.length > 0 ? pendingScans[pendingScans.length - 1].id : null;
+        setQueuedFeedback(null);
+        setOfflineSaveError({
+          reason: 'STORAGE_FULL',
+          existingCount: effectivePendingCount,
+          maxScans: MAX_PENDING_SCANS,
+          image: img,
+          ownerId: ownerAtAction ?? activeOwnerId,
+          expectedOldestId: oldestId
+        });
+        return;
+      }
+
+      if (isStructuredResult && !(outcome as EnqueuePendingScanResult).ok) {
+        const fail = outcome as Extract<EnqueuePendingScanResult, { ok: false }>;
+        const queueForOldest = fail.queue.length > 0 ? fail.queue : pendingScans;
+        const oldestId =
+          queueForOldest.length > 0 ? queueForOldest[queueForOldest.length - 1].id : null;
+        setQueuedFeedback(null);
+        setOfflineSaveError({
+          reason: fail.reason,
+          existingCount: fail.existingCount,
+          maxScans: fail.maxScans,
+          image: img,
+          ownerId: ownerAtAction ?? activeOwnerId,
+          expectedOldestId: oldestId
+        });
+        return;
+      }
+
+      const deduplicated =
+        isStructuredResult &&
+        Boolean((outcome as Extract<EnqueuePendingScanResult, { ok: true }>).deduplicated);
+
+      setOfflineSaveError(null);
+      triggerHaptic([20, 30, 20]);
+      setQueuedFeedback({ deduplicated });
+      queuedFeedbackTimerRef.current = setTimeout(() => {
+        queuedFeedbackTimerRef.current = null;
+        if (isMountedRef.current) {
+          setQueuedFeedback(null);
+        }
+      }, 3000);
+    },
+    [pendingScans, effectivePendingCount, activeOwnerId]
+  );
+
+  const savePhotoLocally = useCallback(
+    (img: ProcessedImageResult, ownerAtAction?: string) => {
+      if (!isMountedRef.current || !onQueueOfflinePhoto) return;
+      let outcome: EnqueuePendingScanResult | boolean | void;
+      try {
+        outcome = onQueueOfflinePhoto(img);
+      } catch {
+        outcome = false;
+      }
+      applyLocalQueueOutcome(img, outcome, ownerAtAction);
+    },
+    [onQueueOfflinePhoto, applyLocalQueueOutcome]
+  );
+
   const submitCapturedImage = useCallback(
     (img: ProcessedImageResult) => {
       if (!isMountedRef.current) return;
       if (!network.isOnline && onQueueOfflinePhoto) {
-        if (queuedFeedbackTimerRef.current !== null) {
-          clearTimeout(queuedFeedbackTimerRef.current);
-          queuedFeedbackTimerRef.current = null;
-        }
-        let outcome: EnqueuePendingScanResult | boolean | void;
-        try {
-          outcome = onQueueOfflinePhoto(img);
-        } catch {
-          outcome = false;
-        }
-
-        const isStructuredResult =
-          Boolean(outcome) && typeof outcome === 'object' && 'ok' in (outcome as any);
-
-        if (outcome === false) {
-          setQueuedFeedback(null);
-          setOfflineSaveError({
-            reason: 'STORAGE_FULL',
-            existingCount: effectivePendingCount,
-            maxScans: MAX_PENDING_SCANS,
-            image: img
-          });
-          return;
-        }
-
-        if (isStructuredResult && !(outcome as EnqueuePendingScanResult).ok) {
-          const fail = outcome as Extract<EnqueuePendingScanResult, { ok: false }>;
-          setQueuedFeedback(null);
-          setOfflineSaveError({
-            reason: fail.reason,
-            existingCount: fail.existingCount,
-            maxScans: fail.maxScans,
-            image: img
-          });
-          return;
-        }
-
-        const deduplicated =
-          isStructuredResult && Boolean((outcome as Extract<EnqueuePendingScanResult, { ok: true }>).deduplicated);
-
-        setOfflineSaveError(null);
-        triggerHaptic([20, 30, 20]);
-        setQueuedFeedback({ deduplicated });
-        queuedFeedbackTimerRef.current = setTimeout(() => {
-          queuedFeedbackTimerRef.current = null;
-          if (isMountedRef.current) {
-            setQueuedFeedback(null);
-          }
-        }, 3000);
+        savePhotoLocally(img, activeOwnerId);
         return;
       }
       setOfflineSaveError(null);
       onCapture(img);
     },
-    [network.isOnline, onQueueOfflinePhoto, onCapture, effectivePendingCount]
+    [network.isOnline, onQueueOfflinePhoto, savePhotoLocally, activeOwnerId, onCapture]
   );
 
   const handleRetryOfflineSave = useCallback(() => {
-    if (!offlineSaveError) return;
-    submitCapturedImage(offlineSaveError.image);
-  }, [offlineSaveError, submitCapturedImage]);
+    if (!offlineSaveError || !onQueueOfflinePhoto) return;
+    // Stay strictly local when retrying an offline save, even if connectivity returns
+    savePhotoLocally(offlineSaveError.image, offlineSaveError.ownerId);
+  }, [offlineSaveError, onQueueOfflinePhoto, savePhotoLocally]);
 
   const handleRemoveOldestAndRetry = useCallback(() => {
-    if (!offlineSaveError || !onRemovePendingScan || pendingScans.length === 0) return;
-    // pendingScans is sorted newest-first, so the last element is the oldest saved photo
-    const oldest = pendingScans[pendingScans.length - 1];
-    if (!oldest) return;
-    onRemovePendingScan(oldest.id);
-    submitCapturedImage(offlineSaveError.image);
-  }, [offlineSaveError, onRemovePendingScan, pendingScans, submitCapturedImage]);
+    if (!offlineSaveError || !onReplaceOldestOfflinePhoto) return;
+    const targetOldestId =
+      offlineSaveError.expectedOldestId ??
+      (pendingScans.length > 0 ? pendingScans[pendingScans.length - 1].id : null);
+    if (!targetOldestId) return;
+
+    // Atomic single-write replacement in localStorage — never deletes before saving and stays local even after reconnect
+    let outcome: EnqueuePendingScanResult;
+    try {
+      outcome = onReplaceOldestOfflinePhoto(
+        targetOldestId,
+        offlineSaveError.image,
+        offlineSaveError.ownerId
+      );
+    } catch {
+      outcome = {
+        ok: false,
+        reason: 'STORAGE_UNAVAILABLE',
+        existingCount: offlineSaveError.existingCount,
+        maxScans: offlineSaveError.maxScans,
+        queue: pendingScans
+      };
+    }
+
+    applyLocalQueueOutcome(offlineSaveError.image, outcome, offlineSaveError.ownerId);
+  }, [offlineSaveError, onReplaceOldestOfflinePhoto, pendingScans, applyLocalQueueOutcome]);
 
   const handleCapture = useCallback(async () => {
     if (captureInFlightRef.current || captureModeRef.current === 'barcode') return;
@@ -1060,6 +1128,10 @@ export function CameraScreen({
                           n: offlineSaveError.existingCount,
                           max: offlineSaveError.maxScans
                         })
+                      : offlineSaveError.reason === 'CORRUPT_STORAGE'
+                      ? t('camera_offline_corrupt_storage_desc')
+                      : offlineSaveError.reason === 'STALE_ACTION'
+                      ? t('camera_offline_stale_action_desc')
                       : offlineSaveError.reason === 'STORAGE_UNAVAILABLE'
                       ? t('camera_offline_storage_unavailable_desc')
                       : offlineSaveError.existingCount > 0
@@ -1093,19 +1165,21 @@ export function CameraScreen({
                 )}
               </div>
 
-              {(pendingScans.length > 0 && onRemovePendingScan) || (onManagePendingScans && offlineSaveError.existingCount > 0) ? (
+              {(Boolean(onReplaceOldestOfflinePhoto) && (pendingScans.length > 0 || Boolean(offlineSaveError.expectedOldestId))) ||
+              (onManagePendingScans && offlineSaveError.existingCount > 0) ? (
                 <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
-                  {pendingScans.length > 0 && onRemovePendingScan && (
-                    <button
-                      type="button"
-                      data-testid="camera-offline-remove-oldest"
-                      onClick={handleRemoveOldestAndRetry}
-                      className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
-                    >
-                      <Trash2 size={13} />
-                      <span>{t('camera_offline_remove_oldest_btn')}</span>
-                    </button>
-                  )}
+                  {onReplaceOldestOfflinePhoto &&
+                    (pendingScans.length > 0 || Boolean(offlineSaveError.expectedOldestId)) && (
+                      <button
+                        type="button"
+                        data-testid="camera-offline-remove-oldest"
+                        onClick={handleRemoveOldestAndRetry}
+                        className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <Trash2 size={13} />
+                        <span>{t('camera_offline_remove_oldest_btn')}</span>
+                      </button>
+                    )}
                   {onManagePendingScans && offlineSaveError.existingCount > 0 && (
                     <button
                       type="button"

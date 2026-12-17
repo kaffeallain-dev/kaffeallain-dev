@@ -87,10 +87,11 @@ export interface UserProfile {
   startWeightKg?: number;
   targetWeightKg?: number;
   activityLevel?: 'Sedentary' | 'Lightly Active' | 'Moderately Active' | 'Very Active';
-  primaryGoal?: 'Lose Weight' | 'Maintain Weight' | 'Gain Weight' | 'Build Muscle' | 'Eat Healthier';
+  primaryGoal?: 'Lose Weight' | 'Maintain Weight' | 'Gain Weight' | 'Build Muscle' | 'Eat Healthier' | 'Explore';
   healthConditions?: string[];
   preferences?: string[];
   onboardingCompleted?: boolean;
+  weightHistory?: WeightEntry[];
 }
 
 export interface UserSettings {
@@ -101,6 +102,7 @@ export interface UserSettings {
   language?: 'en' | 'fr';
   theme?: 'light' | 'dark';
   verifiedOwnerUid?: string;
+  completedLogDates?: Record<string, boolean>;
 }
 
 export type AppLanguage = 'en' | 'fr';

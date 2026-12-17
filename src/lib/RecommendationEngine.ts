@@ -63,7 +63,7 @@ export interface DailySummaryResult {
   goalProgress: string;
 }
 
-export type InsightTimeWindow = '7d' | 'today' | '14d';
+export type InsightTimeWindow = '7d' | 'today' | '14d' | '30d';
 
 export type InsightInformationStatus =
   | 'empty'
@@ -459,8 +459,10 @@ export class RecommendationEngine {
         if (g === 'Gain Weight') return 'prendre du poids';
         if (g === 'Maintain Weight') return 'maintenir votre poids';
         if (g === 'Eat Healthier') return 'manger plus équilibré';
+        if (g === 'Explore') return 'explorer vos habitudes';
         return g.toLowerCase();
       }
+      if (g === 'Explore') return 'exploring your habits';
       return g.toLowerCase();
     };
 
@@ -673,7 +675,7 @@ export class RecommendationEngine {
     const timeWindow: InsightTimeWindow = options?.timeWindow || '7d';
     const lang: 'en' | 'fr' = options?.lang || 'en';
     const nowTs = options?.now ?? Date.now();
-    const windowDays = timeWindow === 'today' ? 1 : timeWindow === '14d' ? 14 : 7;
+    const windowDays = timeWindow === 'today' ? 1 : timeWindow === '14d' ? 14 : timeWindow === '30d' ? 30 : 7;
     const dailyGoal = Number.isFinite(dailyGoalInput) && (dailyGoalInput as number) > 0 ? Math.round(dailyGoalInput as number) : 2000;
 
     const windowLabel =
@@ -682,11 +684,15 @@ export class RecommendationEngine {
           ? 'Aujourd’hui'
           : timeWindow === '14d'
           ? '14 derniers jours'
+          : timeWindow === '30d'
+          ? '30 derniers jours'
           : '7 derniers jours'
         : timeWindow === 'today'
         ? 'Today'
         : timeWindow === '14d'
         ? 'Last 14 days'
+        : timeWindow === '30d'
+        ? 'Last 30 days'
         : 'Last 7 days';
 
     const validDateStrs = new Set(
@@ -746,6 +752,7 @@ export class RecommendationEngine {
         if (g === 'Gain Weight') return 'Prendre du poids';
         if (g === 'Maintain Weight') return 'Maintenir le poids';
         if (g === 'Eat Healthier') return 'Manger plus sainement';
+        if (g === 'Explore') return 'Explorer';
       }
       return g;
     };

@@ -229,13 +229,12 @@ test('1. Insights removes all daily calorie target comparisons, bars/lines, over
         });
       };
 
-      // A) Empty state
+      // A) Empty state (simplified: hides 0/7 technical details and empty macro toggle)
       await renderWithLogs([]);
       assert.ok(container.querySelector('[data-testid="insights-empty-today"]'));
-      assert.ok(
-        (container.textContent || '').includes(lang === 'fr' ? '0/7' : '0/7'),
-        'Empty state must show 0/7 logged days'
-      );
+      assert.ok(container.querySelector('[data-testid="insights-empty-log-cta"]'));
+      assert.equal(container.querySelector('[data-testid="insights-details-toggle"]'), null);
+      assert.ok(!(container.textContent || '').includes('0/7'), 'Simplified empty state must hide 0/7 technical details');
 
       // B) Partial state (1 meal)
       await renderWithLogs([multiDayLogs[0]]);

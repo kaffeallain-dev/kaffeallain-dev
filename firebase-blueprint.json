@@ -8,7 +8,8 @@
         "userId": { "type": "string", "maxLength": 128 },
         "dailyGoal": { "type": "number" },
         "onboardingCompleted": { "type": "boolean" },
-        "profile": { "type": "object" },
+        "profile": { "type": "object", "description": "User demographics, primaryGoal (incl. Explore), dietary restrictions, and optional weightHistory" },
+        "completedLogDates": { "type": "object", "description": "Optional map of local YYYY-MM-DD keys explicitly marked complete by the user" },
         "updatedAt": { "type": "string" }
       },
       "required": ["userId", "dailyGoal"]

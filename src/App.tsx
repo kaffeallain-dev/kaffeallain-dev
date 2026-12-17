@@ -30,14 +30,14 @@ import {
   PendingScanItem,
   EnqueuePendingScanResult,
   EnqueuePendingScanFailureReason,
-  MAX_PENDING_SCANS,
-  computePendingScanFingerprint,
   loadPendingScans,
   enqueuePendingScanWithStatus,
+  replaceOldestPendingScanWithStatus,
   removePendingScan
 } from './features/vision/data/pendingScanQueue';
 import { safeStorageGetItem, safeStorageSetItem } from './lib/safeStorage';
 import MonthlyRecapView from './features/recap/MonthlyRecapView';
+import WeeklyRecapView from './features/recap/WeeklyRecapView';
 import {
   getDevProPreviewOverride,
   setDevProPreviewOverride,
@@ -45,9 +45,11 @@ import {
   isDevPreviewAllowed
 } from './features/entitlements/proEntitlement';
 import { BarcodeLookupMatch } from './features/vision/data/barcodeLookup';
+import { recordConfirmedScanMeal } from './features/vision/data/foodMemoryStore';
+import { getCompletedDatesForOwner } from './features/nutrition/nutritionIntelligenceEngine';
 
 type Tab = 'Home' | 'Meals' | 'Analytics' | 'Settings';
-type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA' | 'MONTHLY_RECAP';
+type ViewState = 'WELCOME' | 'ONBOARDING' | 'DASHBOARD' | 'CAMERA' | 'SCANNING' | 'RESULTS' | 'SUMMARY' | 'ARENA' | 'MONTHLY_RECAP' | 'WEEKLY_RECAP';
 
 export interface MainAppProps {
   /** Optional dependency injection for isolated synthetic pipeline tests. */
@@ -109,7 +111,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
   const isDeliberateReopenRef = useRef(false);
   const scanAbortControllerRef = useRef<AbortController | null>(null);
   const scanSessionSeqRef = useRef<number>(0);
-  const inFlightScanFingerprintRef = useRef<string | null>(null);
+  const inFlightScanImageRef = useRef<string | null>(null);
   const isSavingMealRef = useRef<boolean>(false);
   const undoToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -155,7 +157,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
         scanAbortControllerRef.current.abort();
         scanAbortControllerRef.current = null;
       }
-      inFlightScanFingerprintRef.current = null;
+      inFlightScanImageRef.current = null;
       if (undoToastTimerRef.current) {
         clearTimeout(undoToastTimerRef.current);
       }
@@ -213,7 +215,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
       scanAbortControllerRef.current.abort();
       scanAbortControllerRef.current = null;
     }
-    inFlightScanFingerprintRef.current = null;
+    inFlightScanImageRef.current = null;
     isSavingMealRef.current = false;
 
     if (undoToastTimerRef.current) {
@@ -231,7 +233,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
     setUndoToast(null);
     setLogMealContext({ meal: 'Snacks', food: null, record: null });
     setViewState(prev =>
-      prev === 'CAMERA' || prev === 'SCANNING' || prev === 'RESULTS' || prev === 'SUMMARY'
+      prev === 'CAMERA' || prev === 'SCANNING' || prev === 'RESULTS' || prev === 'SUMMARY' || prev === 'WEEKLY_RECAP' || prev === 'MONTHLY_RECAP'
         ? 'DASHBOARD'
         : prev
     );
@@ -323,7 +325,29 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
     const ownerAtCall = activeOwnerIdRef.current;
     const result = enqueuePendingScanWithStatus(ownerAtCall, image);
     if (activeOwnerIdRef.current === ownerAtCall) {
-      setPendingScans(result.queue);
+      if (!('reason' in result) || result.reason !== 'CORRUPT_STORAGE') {
+        setPendingScans(result.queue);
+      }
+    }
+    return result;
+  };
+
+  const handleReplaceOldestOfflinePhoto = (
+    expectedOldestId: string,
+    image: ProcessedImageResult,
+    expectedOwnerId?: string
+  ): EnqueuePendingScanResult => {
+    const currentOwner = activeOwnerIdRef.current;
+    const result = replaceOldestPendingScanWithStatus({
+      ownerId: currentOwner,
+      expectedOwnerId: expectedOwnerId ?? currentOwner,
+      expectedOldestId,
+      image
+    });
+    if (activeOwnerIdRef.current === currentOwner) {
+      if (!('reason' in result) || result.reason !== 'CORRUPT_STORAGE') {
+        setPendingScans(result.queue);
+      }
     }
     return result;
   };
@@ -342,7 +366,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
       scanAbortControllerRef.current.abort();
       scanAbortControllerRef.current = null;
     }
-    inFlightScanFingerprintRef.current = null;
+    inFlightScanImageRef.current = null;
     setScanRetryStatus(null);
 
     if (capturedImage && !activePendingScanId) {
@@ -365,13 +389,11 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
   };
 
   const handleImageCaptured = async (image: ProcessedImageResult, pendingId?: string) => {
-    const fingerprint = computePendingScanFingerprint(image);
-
-    // Prevent duplicate simultaneous submissions of the exact same photo
+    // Prevent duplicate simultaneous submissions of the exact same full image payload
     if (
       scanAbortControllerRef.current &&
       !scanAbortControllerRef.current.signal.aborted &&
-      inFlightScanFingerprintRef.current === fingerprint
+      inFlightScanImageRef.current === image.image
     ) {
       return;
     }
@@ -383,7 +405,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
 
     // Immediate offline short-circuit: never show a stuck spinner when navigator.onLine is false
     if (!network.isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-      inFlightScanFingerprintRef.current = null;
+      inFlightScanImageRef.current = null;
       setCapturedImage(image);
       setActivePendingScanId(pendingId || null);
       setScanRetryStatus(null);
@@ -399,7 +421,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
 
     const controller = new AbortController();
     scanAbortControllerRef.current = controller;
-    inFlightScanFingerprintRef.current = fingerprint;
+    inFlightScanImageRef.current = image.image;
 
     const isStaleRequest = () =>
       controller.signal.aborted ||
@@ -531,7 +553,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
     } finally {
       if (scanAbortControllerRef.current === controller) {
         scanAbortControllerRef.current = null;
-        inFlightScanFingerprintRef.current = null;
+        inFlightScanImageRef.current = null;
       }
     }
   };
@@ -591,6 +613,25 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
         setViewState('RESULTS');
         return;
       }
+
+      // Learn confirmed food & portion preferences strictly per owner (zero raw photos stored)
+      recordConfirmedScanMeal(
+        ownerAtStart,
+        readyItems
+          .filter(it => Boolean(it.foodKnowledge))
+          .map(it => {
+            const scaled = getScanItemNutrition(it);
+            return {
+              detectedLabel: it.detectedLabel,
+              catalogueFoodId: it.foodKnowledge!.id,
+              foodName: it.foodKnowledge!.name || it.detectedLabel,
+              grams: it.estimatedPortion.estimatedWeight ?? undefined,
+              unitLabel: it.estimatedPortion.confirmedUnitLabel || it.foodKnowledge!.servingSizes?.medium,
+              presetKey: it.estimatedPortion.selectedPreset,
+              servings: scaled.valid ? scaled.multiplier : 1
+            };
+          })
+      );
 
       setViewState('DASHBOARD');
       setCapturedImage(null);
@@ -836,6 +877,8 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
                               setCurrentTab('Meals');
                             }} 
                             onOpenMonthlyRecap={handleOpenMonthlyRecap}
+                            onOpenWeeklyRecap={() => setViewState('WEEKLY_RECAP')}
+                            onOpenSettings={() => setCurrentTab('Settings')}
                           />
                         </motion.div>
                       )}
@@ -1042,11 +1085,13 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
                       setCurrentTab('Meals');
                     }}
                     onQueueOfflinePhoto={handleQueueOfflinePhoto}
+                    onReplaceOldestOfflinePhoto={handleReplaceOldestOfflinePhoto}
                     onManagePendingScans={() => {
                       setViewState('DASHBOARD');
                       setCurrentTab('Home');
                     }}
                     onRemovePendingScan={handleRemovePendingScan}
+                    activeOwnerId={activeOwnerId}
                     pendingScans={pendingScans}
                     onBarcodeProductConfirm={handleBarcodeProductConfirm}
                     onBarcodeDetected={() => {
@@ -1086,6 +1131,7 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
                 >
                   <ResultsScreen 
                     result={recognitionResult} 
+                    ownerId={activeOwnerId}
                     onConfirm={handleResultsConfirmed} 
                     onRetake={() => setViewState('CAMERA')}
                     onManualAdd={(food) => {
@@ -1161,6 +1207,30 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
                   />
                 </motion.div>
               )}
+              {viewState === 'WEEKLY_RECAP' && (
+                <motion.div
+                  key="weekly-recap"
+                  className="absolute inset-0 z-50 bg-[#071610]"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.26, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <WeeklyRecapView
+                    ownerId={activeOwnerId}
+                    consumptions={allConsumptions}
+                    profile={settings.profile}
+                    completedLogDates={getCompletedDatesForOwner(activeOwnerId, settings.completedLogDates)}
+                    onClose={() => setViewState('DASHBOARD')}
+                    onLogFood={(food) => {
+                      const validFood = (food && typeof food === 'object' && 'name' in food && typeof food.name === 'string' && food.name.trim().length > 0) ? food : null;
+                      setViewState('DASHBOARD');
+                      setLogMealContext({ meal: 'Lunch', food: validFood, record: null });
+                      setCurrentTab('Meals');
+                    }}
+                  />
+                </motion.div>
+              )}
             </AnimatePresence>
           </div>
 
@@ -1199,6 +1269,10 @@ export function MainApp({ pipelineProcessFn = FoodRecognitionPipeline.process }:
                               n: pendingSaveError.existingCount,
                               max: pendingSaveError.maxScans
                             })
+                          : pendingSaveError.reason === 'CORRUPT_STORAGE'
+                          ? t('camera_offline_corrupt_storage_desc')
+                          : pendingSaveError.reason === 'STALE_ACTION'
+                          ? t('camera_offline_stale_action_desc')
                           : pendingSaveError.reason === 'STORAGE_UNAVAILABLE'
                           ? t('camera_offline_storage_unavailable_desc')
                           : pendingSaveError.existingCount > 0

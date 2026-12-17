@@ -37,6 +37,17 @@ import {
   isProfileSufficientForTarget
 } from '../lib/personalization';
 import { safeStorageRemoveItem } from '../lib/safeStorage';
+import {
+  clearCompletedDatesForOwner,
+  evaluatePersonalNutritionProfile
+} from '../features/nutrition/nutritionIntelligenceEngine';
+import { clearFoodMemory, getFoodMemoryCount } from '../features/vision/data/foodMemoryStore';
+import {
+  clearEngagementState,
+  loadEngagementState,
+  setReminderPreference,
+  type GentleReminderPreference
+} from '../features/engagement/engagementStore';
 
 export default function SettingsView({ 
   onOpenOnboarding,
@@ -75,10 +86,17 @@ export default function SettingsView({
   );
   const [showSavedMsg, setShowSavedMsg] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showClearLearnedConfirm, setShowClearLearnedConfirm] = useState(false);
+  const [learnedClearedMsg, setLearnedClearedMsg] = useState(false);
   const [importStatus, setImportStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const activeOwnerId = user?.uid || settings.id || 'guest';
+  const [learnedMemoryCount, setLearnedMemoryCount] = useState<number>(() => getFoodMemoryCount(activeOwnerId));
+  const [reminderPref, setReminderPref] = useState<GentleReminderPreference>(
+    () => loadEngagementState(activeOwnerId).reminder
+  );
 
   const [profile, setProfile] = useState<UserProfile>({
     preferences: settings.profile?.preferences || [],
@@ -89,10 +107,12 @@ export default function SettingsView({
     weightKg: settings.profile?.weightKg || undefined,
     targetWeightKg: settings.profile?.targetWeightKg || undefined,
     activityLevel: settings.profile?.activityLevel || undefined,
-    primaryGoal: settings.profile?.primaryGoal || undefined
+    primaryGoal: settings.profile?.primaryGoal || undefined,
+    weightHistory: settings.profile?.weightHistory || []
   });
 
   const targetDetails = calculateDailyTargetDetailed(profile);
+  const nutritionEval = evaluatePersonalNutritionProfile(profile, lang, parseInt(goal, 10) || undefined);
   const isTargetAuto = targetDetails.valid && parseInt(goal, 10) === targetDetails.targetCalories;
   const isPregnantOrBreastfeeding = hasPregnancyOrBreastfeedingCondition(profile);
 
@@ -145,9 +165,12 @@ export default function SettingsView({
       weightKg: settings.profile?.weightKg || undefined,
       targetWeightKg: settings.profile?.targetWeightKg || undefined,
       activityLevel: settings.profile?.activityLevel || undefined,
-      primaryGoal: settings.profile?.primaryGoal || undefined
+      primaryGoal: settings.profile?.primaryGoal || undefined,
+      weightHistory: settings.profile?.weightHistory || []
     });
-  }, [settings]);
+    setLearnedMemoryCount(getFoodMemoryCount(activeOwnerId));
+    setReminderPref(loadEngagementState(activeOwnerId).reminder);
+  }, [settings, activeOwnerId]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -162,11 +185,52 @@ export default function SettingsView({
   const handleSaveGoal = async () => {
     const newGoal = parseInt(goal, 10);
     if (!isNaN(newGoal) && newGoal > 0) {
-      const finalProfile = { ...profile, startWeightKg: settings.profile?.startWeightKg || profile.weightKg };
+      const existingHistory = settings.profile?.weightHistory || [];
+      const weightChanged =
+        typeof profile.weightKg === 'number' &&
+        Number.isFinite(profile.weightKg) &&
+        profile.weightKg !== settings.profile?.weightKg;
+      const nextWeightHistory = weightChanged
+        ? [...existingHistory, { id: `wt-${Date.now()}`, timestamp: Date.now(), weightKg: profile.weightKg! }].slice(-60)
+        : existingHistory;
+      const finalProfile = {
+        ...profile,
+        startWeightKg: settings.profile?.startWeightKg || profile.weightKg,
+        weightHistory: nextWeightHistory
+      };
       await updateSettings({ ...settings, dailyGoal: newGoal, profile: finalProfile });
       setShowSavedMsg(true);
       setTimeout(() => setShowSavedMsg(false), 2000);
     }
+  };
+
+  const handleToggleReminder = () => {
+    const next: GentleReminderPreference = {
+      ...reminderPref,
+      enabled: !reminderPref.enabled
+    };
+    setReminderPreference(activeOwnerId, next);
+    setReminderPref(next);
+  };
+
+  const handleReminderWindowChange = (windowVal: GentleReminderPreference['preferredWindow']) => {
+    const next: GentleReminderPreference = {
+      ...reminderPref,
+      preferredWindow: windowVal
+    };
+    setReminderPreference(activeOwnerId, next);
+    setReminderPref(next);
+  };
+
+  const handleClearLearnedPreferences = () => {
+    clearFoodMemory(activeOwnerId);
+    clearEngagementState(activeOwnerId);
+    clearCompletedDatesForOwner(activeOwnerId);
+    setLearnedMemoryCount(0);
+    setReminderPref({ enabled: false, preferredWindow: 'dinner' });
+    setShowClearLearnedConfirm(false);
+    setLearnedClearedMsg(true);
+    setTimeout(() => setLearnedClearedMsg(false), 2500);
   };
 
   const calculateGoal = () => {
@@ -748,6 +812,7 @@ export default function SettingsView({
                 <option value="Gain Weight">{t('goal_gain_weight')}</option>
                 <option value="Build Muscle">{t('goal_build_muscle')}</option>
                 <option value="Eat Healthier">{t('goal_eat_healthier')}</option>
+                <option value="Explore">{lang === 'fr' ? 'Explorer sans objectif précis' : 'Explore without a specific goal'}</option>
               </select>
             </div>
           </div>
@@ -884,13 +949,14 @@ export default function SettingsView({
             </div>
           )}
 
-          <p className="text-sm text-gray-600 leading-relaxed px-1">
-            {targetDetails.valid
-              ? isTargetAuto
-                ? t('goal_estimated_desc')
-                : t('goal_manual_desc')
-              : t('goal_calc_unavailable_hint')}
+          <p data-testid="goal-plain-explanation" className="text-sm text-gray-600 leading-relaxed px-1">
+            {nutritionEval.explanation}
           </p>
+          {nutritionEval.weightTrend.hasTrend && nutritionEval.weightTrend.summaryText && (
+            <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
+              {nutritionEval.weightTrend.summaryText}
+            </p>
+          )}
 
           <div className="pt-4 border-t border-gray-50">
             <button
@@ -984,6 +1050,127 @@ export default function SettingsView({
               onChange={handleImportFile}
               className="hidden"
             />
+          </div>
+
+          {/* Personalisation, Gentle Reminders & Learned Preferences Privacy Control */}
+          <div className="pt-4 border-t border-gray-100 space-y-3">
+            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-gray-900">
+                    {lang === 'fr' ? 'Rappels doux dans l’application' : 'Gentle in-app check-in reminders'}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    {lang === 'fr'
+                      ? 'Un petit rappel bienveillant pour noter votre repas, sans pression ni pénalité.'
+                      : 'Optional, friendly prompt to log meals — never punitive if you skip a day.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderPref.enabled}
+                  data-testid="gentle-reminder-toggle"
+                  onClick={handleToggleReminder}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors ${
+                    reminderPref.enabled ? 'bg-emerald-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition ${
+                      reminderPref.enabled ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+              {reminderPref.enabled && (
+                <div className="flex gap-2 pt-1">
+                  {(['lunch', 'dinner', 'both'] as const).map(win => (
+                    <button
+                      key={win}
+                      type="button"
+                      onClick={() => handleReminderWindowChange(win)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                        reminderPref.preferredWindow === win
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50'
+                      }`}
+                    >
+                      {win === 'lunch'
+                        ? lang === 'fr'
+                          ? 'Midi'
+                          : 'Lunch'
+                        : win === 'dinner'
+                          ? lang === 'fr'
+                            ? 'Soir'
+                            : 'Dinner'
+                          : lang === 'fr'
+                            ? 'Les deux'
+                            : 'Both'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl border border-gray-200 bg-gray-50/70 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-gray-900">
+                    {lang === 'fr' ? 'Préférences & mémoire alimentaire apprises' : 'Learned food memory & preferences'}
+                  </p>
+                  <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">
+                    {lang === 'fr'
+                      ? `${learnedMemoryCount} portion(s) habituelle(s) mémorisée(s) localement pour ce compte (aucune photo brute enregistrée).`
+                      : `${learnedMemoryCount} usual portion(s) remembered locally for this account (zero raw photos stored).`}
+                  </p>
+                </div>
+              </div>
+
+              {learnedClearedMsg && (
+                <p data-testid="learned-cleared-feedback" className="text-xs font-semibold text-emerald-700">
+                  {lang === 'fr'
+                    ? 'Préférences apprises effacées pour ce compte.'
+                    : 'Learned preferences cleared for this account.'}
+                </p>
+              )}
+
+              {!showClearLearnedConfirm ? (
+                <button
+                  type="button"
+                  data-testid="clear-learned-preferences-btn"
+                  onClick={() => setShowClearLearnedConfirm(true)}
+                  className="w-full py-2.5 px-3.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-50 text-amber-900 font-bold text-xs transition-colors text-left"
+                >
+                  {lang === 'fr' ? 'Effacer mes préférences apprises' : 'Clear learned preferences'}
+                </button>
+              ) : (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                  <p className="text-xs font-medium text-amber-900">
+                    {lang === 'fr'
+                      ? 'Effacer vos portions habituelles, plats sauvegardés et retours du coach pour ce compte ? Vos repas enregistrés restent intacts.'
+                      : 'Reset your usual portions, saved meal ideas, and coach feedback for this account? Your logged meals stay intact.'}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowClearLearnedConfirm(false)}
+                      className="flex-1 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-xs font-semibold"
+                    >
+                      {t('btn_cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="confirm-clear-learned-btn"
+                      onClick={handleClearLearnedPreferences}
+                      className="flex-1 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                    >
+                      {lang === 'fr' ? 'Confirmer' : 'Confirm reset'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="pt-4 border-t border-gray-50">

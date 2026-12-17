@@ -22,9 +22,11 @@ import { createRoot } from 'react-dom/client';
 import {
   MAX_PENDING_SCANS,
   clearPendingScans,
+  computePendingScanFingerprint,
   enqueuePendingScanWithStatus,
   loadPendingScans,
-  removePendingScan
+  removePendingScan,
+  replaceOldestPendingScanWithStatus
 } from '../src/features/vision/data/pendingScanQueue';
 import {
   computeOpenFoodFactsNutrition,
@@ -249,7 +251,8 @@ test('2. CameraScreen verifies storage before confirming offline photo, shows EN
       let storageFull = true;
       let manualEntryClicked = false;
       let manageStorageClicked = false;
-      let removedIds: string[] = [];
+      let manualRemovedIds: string[] = [];
+      let replacedOldestCalls: Array<{ oldestId: string; ownerId?: string }> = [];
       let queueCalls = 0;
 
       const existingSaved = [
@@ -265,6 +268,7 @@ test('2. CameraScreen verifies storage before confirming offline photo, shows EN
         await act(async () => {
           root.render(
             React.createElement(CameraScreen, {
+              activeOwnerId: 'guest',
               onCapture: () => {
                 throw new Error('Offline capture must not call online onCapture');
               },
@@ -276,8 +280,25 @@ test('2. CameraScreen verifies storage before confirming offline photo, shows EN
                 manageStorageClicked = true;
               },
               onRemovePendingScan: (id: string) => {
-                removedIds.push(id);
+                manualRemovedIds.push(id);
+              },
+              onReplaceOldestOfflinePhoto: (
+                oldestId: string,
+                img: ProcessedImageResult,
+                ownerId?: string
+              ) => {
+                replacedOldestCalls.push({ oldestId, ownerId });
                 storageFull = false;
+                return {
+                  ok: true as const,
+                  deduplicated: false,
+                  replacedOldestId: oldestId,
+                  item: { id: 'new-1', ownerId: 'guest', capturedAt: Date.now(), image: img },
+                  queue: [
+                    { id: 'new-1', ownerId: 'guest', capturedAt: Date.now(), image: img },
+                    existingSaved[0]
+                  ]
+                };
               },
               pendingScans: existingSaved,
               pendingCount: existingSaved.length,
@@ -338,17 +359,18 @@ test('2. CameraScreen verifies storage before confirming offline photo, shows EN
         const manageBtn = container.querySelector('[data-testid="camera-offline-manage-storage"]') as HTMLButtonElement;
         assert.ok(retryBtn && manualBtn && removeOldestBtn && manageBtn, `[${lang}] All recovery options must render`);
 
-        // Clicking Remove Oldest frees space (removes oldest 'old-1') and immediately retries saving the preserved photo!
+        // Clicking Remove oldest & save performs atomic replacement without calling separate onRemovePendingScan
         await act(async () => {
           removeOldestBtn.click();
           await Promise.resolve();
         });
-        assert.deepEqual(removedIds, ['old-1'], 'Remove Oldest must remove the oldest saved photo');
-        assert.equal(queueCalls, 2);
+        assert.deepEqual(manualRemovedIds, [], 'Remove oldest & save must NEVER delete before saving via onRemovePendingScan');
+        assert.deepEqual(replacedOldestCalls, [{ oldestId: 'old-1', ownerId: 'guest' }]);
+        assert.equal(queueCalls, 1);
         assert.equal(container.querySelector('[data-testid="camera-offline-save-error"]'), null);
         assert.ok(
           container.querySelector('[data-testid="camera-offline-queued-toast"]'),
-          `[${lang}] Verified retry save must display confirmation toast`
+          `[${lang}] Verified atomic replacement must display confirmation toast`
         );
 
         // Verify Manual Log & Manage Storage callbacks remain reachable on storage failure
@@ -833,3 +855,637 @@ test('5. Insights verification across 360px, 375px, and 412px (EN & FR): exact 1
     }
   }
 });
+
+test('6. Atomic replaceOldestPendingScanWithStatus: single setItem + verification, quota failure safety, corrupt state protection, fingerprint collision & legacy full-image equality, duplicate safety, stale owner/oldest rejection, and preserved manual removal', () => {
+  const { dom, restore } = setupDom(375);
+
+  try {
+    const owner = 'user-atomic';
+    const key = `mboafit_pending_scans_${owner}`;
+    const realStorage = dom.window.localStorage;
+
+    const makeCollidingPair = (): [ProcessedImageResult, ProcessedImageResult] => {
+      const head = 'H'.repeat(70);
+      const mid = 'M'.repeat(70);
+      const tail = 'T'.repeat(70);
+      // Differ ONLY between head/mid and mid/tail so length, head(64), mid(64), and tail(64) are identical!
+      const imgA: ProcessedImageResult = {
+        ...makePhoto('col_a'),
+        image: `${head}AAA_DIFF_1${mid}AAA_DIFF_2${tail}`
+      };
+      const imgB: ProcessedImageResult = {
+        ...makePhoto('col_b'),
+        image: `${head}BBB_DIFF_1${mid}BBB_DIFF_2${tail}`
+      };
+      assert.equal(imgA.image.length, imgB.image.length);
+      assert.equal(
+        computePendingScanFingerprint(imgA),
+        computePendingScanFingerprint(imgB),
+        'Test pair must intentionally collide on fingerprint'
+      );
+      assert.notEqual(imgA.image, imgB.image);
+      return [imgA, imgB];
+    };
+
+    clearPendingScans(owner);
+
+    // Seed 2 legacy/standard entries: old-1 (legacy without fingerprint) and old-2 (with colliding fingerprint)
+    const [collideA, collideB] = makeCollidingPair();
+    const legacyPhoto = makePhoto('legacy_no_fp');
+    realStorage.setItem(
+      key,
+      JSON.stringify([
+        {
+          id: 'old-2',
+          ownerId: owner,
+          capturedAt: 2000,
+          image: collideA,
+          fingerprint: computePendingScanFingerprint(collideA)
+        },
+        {
+          id: 'old-1',
+          ownerId: owner,
+          capturedAt: 1000,
+          image: legacyPhoto
+          // Intentionally omit fingerprint to simulate legacy stored entry
+        }
+      ])
+    );
+
+    // 6a. Fingerprint collision MUST NOT be falsely treated as duplicate!
+    const collideEnqueue = enqueuePendingScanWithStatus(owner, collideB);
+    assert.equal(collideEnqueue.ok, true);
+    if (collideEnqueue.ok) {
+      assert.equal(collideEnqueue.deduplicated, false, 'Colliding fingerprint with different full image must NOT deduplicate');
+    }
+    assert.equal(loadPendingScans(owner).length, 3);
+
+    // Legacy entry without fingerprint MUST still deduplicate on exact full-image equality
+    const legacyDup = enqueuePendingScanWithStatus(owner, { ...legacyPhoto });
+    assert.equal(legacyDup.ok, true);
+    if (legacyDup.ok) {
+      assert.equal(legacyDup.deduplicated, true, 'Legacy entry without fingerprint must deduplicate on full image equality');
+      assert.equal(legacyDup.item.id, 'old-1');
+    }
+    assert.equal(loadPendingScans(owner).length, 3);
+
+    // Instrument storage to count exact setItem and removeItem calls
+    let setItemCalls = 0;
+    let removeItemCalls = 0;
+    let forceQuotaError = false;
+    const instrumentedStorage = {
+      getItem: (k: string) => realStorage.getItem(k),
+      removeItem: (k: string) => {
+        removeItemCalls += 1;
+        realStorage.removeItem(k);
+      },
+      clear: () => realStorage.clear(),
+      key: (i: number) => realStorage.key(i),
+      get length() {
+        return realStorage.length;
+      },
+      setItem: (k: string, v: string) => {
+        setItemCalls += 1;
+        if (forceQuotaError) {
+          const err = new Error('QuotaExceededError: full');
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+        realStorage.setItem(k, v);
+      }
+    };
+    Object.defineProperty(dom.window, 'localStorage', { value: instrumentedStorage, configurable: true });
+    (globalThis as any).localStorage = instrumentedStorage;
+
+    // 6b. Quota failure during atomic replacement NEVER discards oldest or any existing photo
+    forceQuotaError = true;
+    setItemCalls = 0;
+    removeItemCalls = 0;
+    const quotaFail = replaceOldestPendingScanWithStatus({
+      ownerId: owner,
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-1',
+      image: makePhoto('replacement_big')
+    });
+    assert.equal(quotaFail.ok, false);
+    if (!quotaFail.ok) {
+      assert.equal(quotaFail.reason, 'STORAGE_FULL');
+      assert.equal(quotaFail.existingCount, 3);
+    }
+    assert.equal(removeItemCalls, 0, 'Must NEVER call removeItem during replacement');
+    assert.equal(setItemCalls, 1, 'Must attempt exactly one atomic setItem');
+    assert.equal(loadPendingScans(owner).length, 3, 'All 3 existing photos must remain intact after quota failure');
+    assert.ok(loadPendingScans(owner).some(p => p.id === 'old-1'), 'Oldest photo must remain preserved on quota failure');
+
+    // 6c. Stale owner rejection -> zero writes, all existing photos preserved
+    forceQuotaError = false;
+    setItemCalls = 0;
+    removeItemCalls = 0;
+    const staleOwner = replaceOldestPendingScanWithStatus({
+      ownerId: 'user-other',
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-1',
+      image: makePhoto('stale_owner_img')
+    });
+    assert.equal(staleOwner.ok, false);
+    if (!staleOwner.ok) {
+      assert.equal(staleOwner.reason, 'STALE_ACTION');
+    }
+    assert.equal(setItemCalls, 0);
+    assert.equal(removeItemCalls, 0);
+    assert.equal(loadPendingScans(owner).length, 3);
+
+    // 6d. Stale expectedOldestId rejection -> zero writes, all existing photos preserved
+    const staleOldest = replaceOldestPendingScanWithStatus({
+      ownerId: owner,
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-2', // old-1 is actually oldest!
+      image: makePhoto('stale_oldest_img')
+    });
+    assert.equal(staleOldest.ok, false);
+    if (!staleOldest.ok) {
+      assert.equal(staleOldest.reason, 'STALE_ACTION');
+    }
+    assert.equal(setItemCalls, 0);
+    assert.equal(removeItemCalls, 0);
+    assert.equal(loadPendingScans(owner).length, 3);
+
+    // 6e. Duplicate during replacement (matching existing collideA) -> zero writes, oldest NOT discarded!
+    const dupReplace = replaceOldestPendingScanWithStatus({
+      ownerId: owner,
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-1',
+      image: { ...collideA }
+    });
+    assert.equal(dupReplace.ok, true);
+    if (dupReplace.ok) {
+      assert.equal(dupReplace.deduplicated, true);
+      assert.equal(dupReplace.replacedOldestId, null);
+      assert.equal(dupReplace.item.id, 'old-2');
+    }
+    assert.equal(setItemCalls, 0, 'Duplicate replacement must perform zero writes');
+    assert.equal(removeItemCalls, 0);
+    assert.ok(loadPendingScans(owner).some(p => p.id === 'old-1'), 'Duplicate replacement must NOT discard oldest photo');
+
+    // 6f. Valid atomic replacement -> EXACTLY ONE setItem, zero removeItem, read-back verified
+    const replacementImg = makePhoto('replacement_verified');
+    const successReplace = replaceOldestPendingScanWithStatus({
+      ownerId: owner,
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-1',
+      image: replacementImg
+    });
+    assert.equal(successReplace.ok, true);
+    if (successReplace.ok) {
+      assert.equal(successReplace.deduplicated, false);
+      assert.equal(successReplace.replacedOldestId, 'old-1');
+      assert.equal(successReplace.queue.length, 3);
+      assert.ok(!successReplace.queue.some(p => p.id === 'old-1'));
+      assert.ok(successReplace.queue.some(p => p.image.image === replacementImg.image));
+      assert.ok(successReplace.queue.some(p => p.id === 'old-2'));
+    }
+    assert.equal(setItemCalls, 1, 'Successful atomic replacement must use exactly one localStorage.setItem');
+    assert.equal(removeItemCalls, 0, 'Successful atomic replacement must never call removeItem');
+
+    // 6g. Separate manual removal remains preserved
+    const afterManualRemove = removePendingScan(owner, 'old-2');
+    assert.equal(afterManualRemove.length, 2);
+    assert.ok(!afterManualRemove.some(p => p.id === 'old-2'));
+
+    // 6h. Unreadable / corrupt storage state -> refuses overwrite, preserves raw string untouched
+    const corruptRaw = '{corrupt-json-payload';
+    realStorage.setItem(key, corruptRaw);
+    setItemCalls = 0;
+    removeItemCalls = 0;
+
+    const corruptEnqueue = enqueuePendingScanWithStatus(owner, makePhoto('after_corrupt'));
+    assert.equal(corruptEnqueue.ok, false);
+    if (!corruptEnqueue.ok) {
+      assert.equal(corruptEnqueue.reason, 'CORRUPT_STORAGE');
+    }
+    const corruptReplace = replaceOldestPendingScanWithStatus({
+      ownerId: owner,
+      expectedOwnerId: owner,
+      expectedOldestId: 'old-1',
+      image: makePhoto('after_corrupt_replace')
+    });
+    assert.equal(corruptReplace.ok, false);
+    if (!corruptReplace.ok) {
+      assert.equal(corruptReplace.reason, 'CORRUPT_STORAGE');
+    }
+    assert.equal(setItemCalls, 0, 'Corrupt storage must never be overwritten');
+    assert.equal(removeItemCalls, 0, 'Corrupt storage must never be deleted');
+    assert.equal(realStorage.getItem(key), corruptRaw, 'Raw corrupt storage must stay untouched');
+  } finally {
+    restore();
+  }
+});
+
+test('7. CameraScreen keeps new capture for retry on replacement quota failure and keeps replacement strictly local even after reconnect', async () => {
+  const { dom, restore } = setupDom(360);
+  const origCaptureFromVideo = CameraEngine.captureFromVideo;
+
+  const mockTrack = {
+    kind: 'video',
+    getCapabilities: () => ({ torch: false }),
+    applyConstraints: async () => {},
+    stop: () => {}
+  };
+  const mockStream = {
+    getVideoTracks: () => [mockTrack],
+    getTracks: () => [mockTrack]
+  } as unknown as MediaStream;
+
+  let isOnline = false;
+  setMockNavigator({
+    get onLine() {
+      return isOnline;
+    },
+    language: 'en-US',
+    mediaDevices: { getUserMedia: async () => mockStream }
+  });
+
+  dom.window.localStorage.setItem('mboafit_lang', 'en');
+  const owner = 'user-reconnect';
+  clearPendingScans(owner);
+
+  // Fill queue to MAX_PENDING_SCANS (5)
+  for (let i = 1; i <= MAX_PENDING_SCANS; i += 1) {
+    const seeded = enqueuePendingScanWithStatus(owner, makePhoto(`seed_${i}`));
+    assert.equal(seeded.ok, true);
+  }
+  const initialQueue = loadPendingScans(owner);
+  const oldestId = initialQueue[initialQueue.length - 1].id;
+
+  const newCapture = makePhoto('captured_offline_for_replace');
+  CameraEngine.captureFromVideo = async () => newCapture;
+
+  let onlineCaptureCalls = 0;
+  let forceQuotaOnReplace = true;
+  const realStorage = dom.window.localStorage;
+  const gatedStorage = {
+    getItem: (k: string) => realStorage.getItem(k),
+    removeItem: (k: string) => realStorage.removeItem(k),
+    clear: () => realStorage.clear(),
+    key: (i: number) => realStorage.key(i),
+    get length() {
+      return realStorage.length;
+    },
+    setItem: (k: string, v: string) => {
+      if (forceQuotaOnReplace && k === `mboafit_pending_scans_${owner}`) {
+        const err = new Error('QuotaExceededError');
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+      realStorage.setItem(k, v);
+    }
+  };
+  Object.defineProperty(dom.window, 'localStorage', { value: gatedStorage, configurable: true });
+  (globalThis as any).localStorage = gatedStorage;
+
+  const { CameraScreen } = await import('../src/components/CameraScreen');
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+
+  try {
+    const renderCam = async (queueSnapshot = loadPendingScans(owner)) => {
+      await act(async () => {
+        root.render(
+          React.createElement(CameraScreen, {
+            activeOwnerId: owner,
+            pendingScans: queueSnapshot,
+            pendingCount: queueSnapshot.length,
+            onCapture: () => {
+              onlineCaptureCalls += 1;
+            },
+            onClose: () => {},
+            onQueueOfflinePhoto: (img: ProcessedImageResult) => enqueuePendingScanWithStatus(owner, img),
+            onReplaceOldestOfflinePhoto: (
+              expectedOldestId: string,
+              img: ProcessedImageResult,
+              expectedOwnerId?: string
+            ) =>
+              replaceOldestPendingScanWithStatus({
+                ownerId: owner,
+                expectedOwnerId,
+                expectedOldestId,
+                image: img
+              })
+          })
+        );
+        await new Promise(r => setTimeout(r, 25));
+      });
+    };
+
+    await renderCam();
+
+    // 7a. Capture while offline & queue is full -> error card appears with new capture preserved
+    const shutter = container.querySelector('[data-testid="camera-capture-btn"]') as HTMLButtonElement;
+    await act(async () => {
+      shutter.click();
+      await new Promise(r => setTimeout(r, 20));
+    });
+    assert.ok(container.querySelector('[data-testid="camera-offline-save-error"]'));
+
+    // 7b. Tap "Remove oldest & save" while quota fails -> oldest MUST stay intact & new capture MUST stay preserved for retry!
+    const removeOldestBtn = container.querySelector('[data-testid="camera-offline-remove-oldest"]') as HTMLButtonElement;
+    await act(async () => {
+      removeOldestBtn.click();
+      await Promise.resolve();
+    });
+    assert.equal(loadPendingScans(owner).length, MAX_PENDING_SCANS);
+    assert.ok(loadPendingScans(owner).some(p => p.id === oldestId), 'Oldest photo must NOT be discarded when replacement fails');
+    const errorCardAfterFail = container.querySelector('[data-testid="camera-offline-save-error"]');
+    assert.ok(errorCardAfterFail, 'Error card must remain open with captured photo preserved for retry');
+    const preservedImg = errorCardAfterFail.querySelector('img') as HTMLImageElement;
+    assert.equal(preservedImg?.getAttribute('src'), newCapture.image, 'New capture must stay preserved in same session');
+
+    // 7c. Device RECONNECTS online while error card is open; free storage and retry "Remove oldest & save"
+    // Replacement MUST stay strictly local (NEVER invoke online onCapture)!
+    isOnline = true;
+    forceQuotaOnReplace = false;
+    await act(async () => {
+      dom.window.dispatchEvent(new dom.window.Event('online'));
+      await new Promise(r => setTimeout(r, 15));
+    });
+
+    const removeOldestAfterReconnect = container.querySelector(
+      '[data-testid="camera-offline-remove-oldest"]'
+    ) as HTMLButtonElement;
+    assert.ok(removeOldestAfterReconnect);
+    await act(async () => {
+      removeOldestAfterReconnect.click();
+      await Promise.resolve();
+    });
+
+    assert.equal(onlineCaptureCalls, 0, 'Replacement after reconnect MUST stay local and never call online onCapture');
+    assert.equal(container.querySelector('[data-testid="camera-offline-save-error"]'), null);
+    assert.ok(container.querySelector('[data-testid="camera-offline-queued-toast"]'));
+
+    const finalQueue = loadPendingScans(owner);
+    assert.equal(finalQueue.length, MAX_PENDING_SCANS);
+    assert.ok(!finalQueue.some(p => p.id === oldestId), 'Oldest photo replaced cleanly once storage succeeded');
+    assert.ok(finalQueue.some(p => p.image.image === newCapture.image), 'Preserved new photo saved locally');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    CameraEngine.captureFromVideo = origCaptureFromVideo;
+    restoreNavigator();
+    restore();
+  }
+});
+
+test('8. InsightsView simplified empty Today/7/14 views (EN & FR, 360/375/412px), Log Food CTA opening manual picker in MainApp, and preserved populated 14-day view', async () => {
+  const fixedNow = new Date(2026, 6, 15, 14, 0, 0);
+
+  // 8a. Empty Today / 7 Days / 14 Days across EN & FR and 360px / 375px / 412px
+  const matrix: Array<{ width: number; lang: 'en' | 'fr' }> = [
+    { width: 360, lang: 'en' },
+    { width: 375, lang: 'fr' },
+    { width: 412, lang: 'en' },
+    { width: 412, lang: 'fr' }
+  ];
+
+  for (const { width, lang } of matrix) {
+    const { dom, restore } = setupDom(width);
+    dom.window.localStorage.setItem('mboafit_lang', lang);
+
+    const { InsightsView } = await import('../src/features/insights/presentation/InsightsView');
+    const container = dom.window.document.getElementById('root')!;
+    const root = createRoot(container);
+    let logFoodCalls = 0;
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(
+            DataContext.Provider,
+            {
+              value: {
+                settings: { id: 'guest', dailyGoal: 2000, profile: { primaryGoal: 'Lose Weight' } },
+                allConsumptions: [],
+                selectedDateConsumptions: []
+              } as any
+            },
+            React.createElement(InsightsView, {
+              onLogFood: () => {
+                logFoodCalls += 1;
+              },
+              now: fixedNow
+            })
+          )
+        );
+      });
+
+      for (const tabId of ['today', '7d', '14d'] as const) {
+        const tabBtn = container.querySelector(`[data-testid="window-btn-${tabId}"]`) as HTMLButtonElement;
+        assert.ok(tabBtn, `[${width}px/${lang}] Range control ${tabId} must render`);
+        await act(async () => {
+          tabBtn.click();
+        });
+
+        // Must render simplified heading, short explanation, and Log Food CTA
+        const headline = container.querySelector('[data-testid="weekly-insight-headline"]')?.textContent || '';
+        const explanation = container.querySelector('[data-testid="insights-missing-info"]')?.textContent || '';
+        const cta = container.querySelector('[data-testid="insights-empty-log-cta"]') as HTMLButtonElement;
+        assert.ok(headline.trim().length > 0, `[${width}px/${lang}/${tabId}] Heading must render`);
+        assert.ok(explanation.trim().length > 0, `[${width}px/${lang}/${tabId}] Explanation must render`);
+        assert.ok(cta, `[${width}px/${lang}/${tabId}] Log Food CTA must render`);
+        if (lang === 'fr') {
+          assert.match(headline, /Aucun repas enregistré/i);
+          assert.match(explanation, /Enregistrez un repas/i);
+        } else {
+          assert.match(headline, /No meals logged/i);
+          assert.match(explanation, /Log a meal/i);
+        }
+
+        // Must hide 0/0 technical details, empty macro toggle, and all charts/cards
+        assert.equal(container.querySelector('[data-testid="weekly-insight-denominator"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-details-toggle"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-details-panel"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-activity-chart"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-7day-timeline"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-today-meals-list"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-nutrient-balance-card"]'), null);
+        assert.equal(container.querySelector('[data-testid="insights-kpi-strip"]'), null);
+
+        const bodyText = container.textContent || '';
+        assert.ok(!bodyText.includes('0/7') && !bodyText.includes('0/14') && !bodyText.includes('0/1') && !bodyText.includes('0/0'));
+        assert.ok(!bodyText.includes('Missing information:'));
+        assert.ok(!bodyText.includes('2000') && !bodyText.includes('2,000'));
+      }
+
+      const ctaBtn = container.querySelector('[data-testid="insights-empty-log-cta"]') as HTMLButtonElement;
+      await act(async () => {
+        ctaBtn.click();
+      });
+      assert.equal(logFoodCalls, 1);
+
+      // 8b. Populated 14-day view preserves all 14 bars, two-week trend, macros, top drivers, and collapsed details toggle
+      const populated14dLogs: ConsumptionRecord[] = [
+        {
+          id: 'p14-1',
+          name: 'Ndolé & Plantain',
+          calories: 640,
+          protein: 30,
+          carbs: 52,
+          fat: 34,
+          servings: 1,
+          mealCategory: 'Lunch',
+          timestamp: new Date(2026, 6, 15, 12, 30, 0).getTime()
+        },
+        {
+          id: 'p14-2',
+          name: 'Rice and Stew',
+          calories: 550,
+          protein: 15,
+          carbs: 84,
+          fat: 14,
+          servings: 1,
+          mealCategory: 'Dinner',
+          timestamp: new Date(2026, 6, 10, 19, 0, 0).getTime()
+        },
+        {
+          id: 'p14-3',
+          name: 'Eru and Water Fufu',
+          calories: 760,
+          protein: 28,
+          carbs: 66,
+          fat: 36,
+          servings: 1,
+          mealCategory: 'Lunch',
+          timestamp: new Date(2026, 6, 4, 13, 0, 0).getTime()
+        }
+      ];
+
+      await act(async () => {
+        root.render(
+          React.createElement(
+            DataContext.Provider,
+            {
+              value: {
+                settings: { id: 'guest', dailyGoal: 2000, profile: { primaryGoal: 'Lose Weight' } },
+                allConsumptions: populated14dLogs,
+                selectedDateConsumptions: [populated14dLogs[0]]
+              } as any
+            },
+            React.createElement(InsightsView, {
+              onLogFood: () => {},
+              now: fixedNow
+            })
+          )
+        );
+      });
+
+      const btn14d = container.querySelector('[data-testid="window-btn-14d"]') as HTMLButtonElement;
+      await act(async () => {
+        btn14d.click();
+      });
+
+      assert.equal(
+        container.querySelectorAll('[data-testid="chart-bar-logged"], [data-testid="chart-bar-unlogged"]').length,
+        14,
+        `[${width}px/${lang}] Populated 14 Days must draw 14 day slots`
+      );
+      assert.equal(container.querySelectorAll('[data-testid="chart-bar-logged"]').length, 3);
+      assert.ok(container.querySelector('[data-testid="insights-14d-trend-card"]'));
+      assert.ok(container.querySelector('[data-testid="insights-nutrient-balance-card"]'));
+      assert.ok(container.querySelector('[data-testid="insights-top-dishes-card"]'));
+      assert.ok(container.querySelector('[data-testid="insights-details-toggle"]'));
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      restore();
+    }
+  }
+
+  // 8c. End-to-end inside MainApp: clicking Log Food from empty InsightsView opens manual picker (LogFoodView)
+  const { dom, restore } = setupDom(360);
+  dom.window.localStorage.setItem('mboafit_lang', 'en');
+  dom.window.localStorage.setItem('mboafit_welcome_seen', 'true');
+  dom.window.localStorage.setItem('mboafit_onboarding_guest', 'true');
+
+  const { MainApp } = await import('../src/App');
+  const container = dom.window.document.getElementById('root')!;
+  const root = createRoot(container);
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          AuthContext.Provider,
+          {
+            value: {
+              user: null,
+              loading: false,
+              isOnline: true,
+              signInWithGoogle: async () => {},
+              signOut: async () => {},
+              authError: null
+            } as any
+          },
+          React.createElement(
+            DataContext.Provider,
+            {
+              value: {
+                settings: { id: 'guest', dailyGoal: 2000, onboardingCompleted: true, profile: {} },
+                updateSettings: async () => {},
+                selectedDate: fixedNow,
+                setSelectedDate: () => {},
+                selectedDateConsumptions: [],
+                allConsumptions: [],
+                addConsumption: async () => {},
+                updateConsumption: async () => {},
+                deleteConsumption: async () => {},
+                customFoods: [],
+                addCustomFood: async () => {},
+                deleteCustomFood: async () => {},
+                refreshData: async () => {},
+                clearAllData: async () => {},
+                isCloudSynced: false,
+                syncStatus: 'idle',
+                syncError: null,
+                retrySync: async () => {},
+                showImportPrompt: false,
+                importLocalData: async () => ({ importedMeals: 0, importedCustomFoods: 0 }),
+                dismissImportPrompt: () => {},
+                isLoading: false
+              } as any
+            },
+            React.createElement(MainApp)
+          )
+        )
+      );
+      await new Promise(r => setTimeout(r, 30));
+    });
+
+    // Open Insights tab
+    const navButtons = Array.from(container.querySelectorAll('[data-testid="bottom-nav"] button')) as HTMLButtonElement[];
+    const insightsNavBtn = navButtons.find(b => /Insights/i.test(b.textContent || ''))!;
+    assert.ok(insightsNavBtn, 'Bottom nav must include Insights tab');
+    await act(async () => {
+      insightsNavBtn.click();
+      await new Promise(r => setTimeout(r, 20));
+    });
+
+    const emptyLogCta = container.querySelector('[data-testid="insights-empty-log-cta"]') as HTMLButtonElement;
+    assert.ok(emptyLogCta, 'Empty Insights tab must display Log Food CTA');
+    await act(async () => {
+      emptyLogCta.click();
+      await new Promise(r => setTimeout(r, 20));
+    });
+
+    // Verify manual food picker (LogFoodView) opened
+    const searchInput = container.querySelector('input[type="text"], input[type="search"]');
+    assert.ok(searchInput, 'Clicking Log Food in empty Insights must open the manual food picker (LogFoodView)');
+    assert.equal(container.querySelector('[data-testid="insights-view"]'), null);
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    restore();
+  }
+});
+

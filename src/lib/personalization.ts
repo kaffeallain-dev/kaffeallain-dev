@@ -479,6 +479,7 @@ export function calculateDailyTargetDetailed(profInput: any): DailyTargetDetaile
     }
     case 'Maintain Weight':
     case 'Eat Healthier':
+    case 'Explore':
     default:
       target = tdee;
       break;

@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import {
   MAX_DETECT_FOOD_JSON_LIMIT,
   createDetectFoodGuardMiddleware,
@@ -9,6 +9,12 @@ import {
 } from "./src/server/detectFoodGuards";
 import { commonFoods } from "./src/data/foodDatabase";
 import { buildDetectFoodPayload } from "./src/server/detectFoodCatalogMatcher";
+import {
+  BoundedTtlCache,
+  sanitizeCoachRequestPayload,
+  validateAiCoachOutput,
+  type ValidatedAiCoachResponse
+} from "./src/server/nutritionCoachGuards";
 
 async function startServer() {
   const app = express();
@@ -197,6 +203,140 @@ Return JSON matching the schema.`;
         error: "Unable to analyze this photo right now. Please retry or log your meal manually.",
         code: "DETECTION_FAILED",
         retryable: true
+      });
+    }
+  });
+
+  const nutritionCoachCache = new BoundedTtlCache<ValidatedAiCoachResponse>(5 * 60 * 1000, 200);
+  const nutritionCoachInFlight = new Map<string, Promise<ValidatedAiCoachResponse | null>>();
+
+  app.post("/api/nutrition-coach", detectFoodGuard, async (req, res) => {
+    try {
+      const sanitized = sanitizeCoachRequestPayload(req.body, commonFoods);
+      if (!('payload' in sanitized)) {
+        return res.status(400).json({ error: sanitized.error, code: "INVALID_REQUEST" });
+      }
+      const { payload } = sanitized;
+
+      const cacheKey = JSON.stringify(payload);
+      const cached = nutritionCoachCache.get(cacheKey);
+      if (cached) {
+        return res.json(cached);
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          error: "AI coaching narration is not configured on this server.",
+          code: "SERVICE_UNCONFIGURED"
+        });
+      }
+
+      const existingPromise = nutritionCoachInFlight.get(cacheKey);
+      if (existingPromise) {
+        const deduped = await existingPromise;
+        if (deduped) return res.json(deduped);
+        return res.status(502).json({ error: "Coaching narration unavailable.", code: "INVALID_AI_RESPONSE" });
+      }
+
+      const allowedIds = new Set(payload.allowedFoods.map(f => f.id));
+
+      const task = (async (): Promise<ValidatedAiCoachResponse | null> => {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build'
+            }
+          }
+        });
+
+        const langName = payload.lang === "fr" ? "French (Cameroonian everyday tone)" : "English (Cameroonian everyday tone)";
+        const prompt = `You are MboaFit's friendly Cameroonian nutrition companion.
+Rewrite the deterministic observation below into warm, concise, practical everyday coaching in ${langName}.
+STRICT RULES:
+- Never invent numbers, calories, or unlogged meals.
+- Never claim unlogged days are 0 kcal or assume meals were skipped.
+- Never make medical diagnoses or suggest extreme restriction.
+- If you suggest a dish, ONLY pick an ID from allowedFoods (or omit recommendedFoodId).
+- Keep each field to 1 short, clear sentence (max 190 chars).
+
+Context JSON:
+${JSON.stringify(payload)}`;
+
+        const config = {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              whatINoticed: { type: Type.STRING },
+              whyItMatters: { type: Type.STRING },
+              oneThingToTry: { type: Type.STRING },
+              recommendedFoodId: { type: Type.STRING }
+            },
+            required: ["whatINoticed", "whyItMatters", "oneThingToTry"]
+          }
+        };
+
+        const isTransient = (err: any) => {
+          const msg = String(err?.message || "");
+          const status = err?.status ?? err?.statusCode;
+          return status === 503 || msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("overloaded");
+        };
+
+        let response;
+        try {
+          response = await ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: prompt,
+            config
+          });
+        } catch (err: any) {
+          if (isTransient(err)) {
+            response = await ai.models.generateContent({
+              model: "gemini-3.5-flash-lite",
+              contents: prompt,
+              config: {
+                responseMimeType: "application/json",
+                responseSchema: config.responseSchema
+              }
+            });
+          } else {
+            throw err;
+          }
+        }
+
+        const parsed = JSON.parse(response.text || "");
+        const validated = validateAiCoachOutput(parsed, allowedIds);
+        if (!('value' in validated)) {
+          return null;
+        }
+        nutritionCoachCache.set(cacheKey, validated.value);
+        return validated.value;
+      })();
+
+      nutritionCoachInFlight.set(cacheKey, task);
+      try {
+        const validated = await task;
+        if (!validated) {
+          return res.status(502).json({
+            error: "AI coaching output did not pass safety validation.",
+            code: "INVALID_AI_RESPONSE"
+          });
+        }
+        return res.json(validated);
+      } finally {
+        nutritionCoachInFlight.delete(cacheKey);
+      }
+    } catch (error: any) {
+      const status = error?.status ?? error?.statusCode;
+      if (status === 429) {
+        return res.status(429).json({ error: "Coaching service is temporarily busy.", code: "QUOTA_EXCEEDED" });
+      }
+      return res.status(503).json({
+        error: "AI coaching narration is temporarily unavailable.",
+        code: "COACH_UNAVAILABLE"
       });
     }
   });

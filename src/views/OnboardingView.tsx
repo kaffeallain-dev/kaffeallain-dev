@@ -102,9 +102,18 @@ export default function OnboardingView({
     } else {
       safeStorageSetItem(`onboarding_completed_${ownerId}`, 'true');
     }
+    const existingWeightHistory = settings.profile?.weightHistory || [];
+    const nextWeightHistory =
+      typeof profile.weightKg === 'number' && Number.isFinite(profile.weightKg)
+        ? [
+            ...existingWeightHistory,
+            { id: `wt-${Date.now()}`, timestamp: Date.now(), weightKg: profile.weightKg }
+          ]
+        : existingWeightHistory;
     const finalProfile: UserProfile = { 
       ...profile, 
       startWeightKg: profile.weightKg, 
+      weightHistory: nextWeightHistory,
       onboardingCompleted: true 
     };
     const dailyGoal = calculateDailyTarget(finalProfile);
@@ -372,7 +381,8 @@ export default function OnboardingView({
               { val: 'Gain Weight', label: t('goal_gain_weight') },
               { val: 'Build Muscle', label: t('goal_build_muscle') },
               { val: 'Maintain Weight', label: t('goal_maintain_weight') },
-              { val: 'Eat Healthier', label: t('goal_eat_healthier') }
+              { val: 'Eat Healthier', label: t('goal_eat_healthier') },
+              { val: 'Explore', label: lang === 'fr' ? 'Explorer sans objectif précis' : 'Explore without a specific goal' }
             ].map(({ val, label }) => (
               <button 
                 key={val} 

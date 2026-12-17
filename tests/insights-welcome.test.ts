@@ -297,23 +297,32 @@ test('3. Empty history & incomplete/unknown ingredients: treats unlogged days an
     assert.ok(viewEl.className.includes('pb-44'));
     assert.ok(container.querySelector('[data-testid="insights-bottom-clearance"]'));
 
-    assert.ok(
-      container.querySelector('[data-testid="weekly-insight-denominator"]')?.textContent?.includes('0/7 days'),
-      'Empty state must display truthful 0/7 days denominator'
+    assert.equal(
+      container.querySelector('[data-testid="weekly-insight-denominator"]'),
+      null,
+      'Simplified empty state must hide 0/7 technical denominator details'
     );
     assert.ok(
-      container.querySelector('[data-testid="insights-missing-info"]')?.textContent?.includes('Missing information:'),
-      'Empty state must explain what information is missing'
+      container.querySelector('[data-testid="weekly-insight-headline"]')?.textContent?.includes('No meals logged'),
+      'Empty state must show short localized heading'
     );
-    // Details & macros are collapsed by default on mobile; expand to verify Why am I seeing this?
-    assert.equal(container.querySelector('[data-testid="weekly-insight-why"]'), null, 'Details must be collapsed by default');
-    const toggleBtn = container.querySelector('[data-testid="insights-details-toggle"]') as HTMLButtonElement;
-    await act(async () => {
-      toggleBtn.click();
-    });
     assert.ok(
-      container.querySelector('[data-testid="weekly-insight-why"]')?.textContent?.includes('treated as unknown, not 0 kcal'),
-      'Empty state Why am I seeing this? must explain that unlogged days are treated as unknown, not 0 kcal'
+      container.querySelector('[data-testid="insights-missing-info"]')?.textContent?.includes('Log a meal'),
+      'Empty state must show short localized explanation'
+    );
+    assert.ok(
+      container.querySelector('[data-testid="insights-empty-log-cta"]'),
+      'Empty state must show Log Food CTA'
+    );
+    assert.equal(
+      container.querySelector('[data-testid="insights-details-toggle"]'),
+      null,
+      'Empty state must hide empty macro/details toggle'
+    );
+    assert.equal(
+      container.querySelector('[data-testid="weekly-insight-why"]'),
+      null,
+      'Empty state must not show details panel'
     );
     assert.equal(
       container.querySelector('[data-testid="insights-suggestion-card"]'),
@@ -338,6 +347,16 @@ test('3. Empty history & incomplete/unknown ingredients: treats unlogged days an
       );
     });
 
+    // Details & macros are collapsed by default on populated views; expand to verify incomplete banner & Why explanation
+    const toggleBtn = container.querySelector('[data-testid="insights-details-toggle"]') as HTMLButtonElement;
+    assert.ok(toggleBtn, 'Populated view must keep details & macros toggle');
+    await act(async () => {
+      toggleBtn.click();
+    });
+    assert.ok(
+      container.querySelector('[data-testid="weekly-insight-why"]')?.textContent?.includes('treated as unknown, not 0 kcal'),
+      'Why am I seeing this? must explain that unlogged days are treated as unknown, not 0 kcal'
+    );
     const incompleteBanner = container.querySelector('[data-testid="incomplete-data-banner"]');
     assert.ok(incompleteBanner, 'Must display incomplete ingredient data banner when details are expanded');
     assert.ok(

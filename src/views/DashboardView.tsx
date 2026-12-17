@@ -16,7 +16,9 @@ import {
   WifiOff,
   RotateCcw,
   Sparkles,
-  Droplets
+  Droplets,
+  Bookmark,
+  CheckCircle2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format, isToday, isYesterday, addDays, subDays } from "date-fns";
@@ -38,6 +40,12 @@ import {
   isMonthlyRecapBannerDismissed,
   dismissMonthlyRecapBanner
 } from "../features/recap/monthlyRecapEngine";
+import {
+  loadEngagementState,
+  completeWeeklyChallenge,
+  toggleSavedFood,
+  type OwnerEngagementState
+} from "../features/engagement/engagementStore";
 
 export default function DashboardView({
   onLogFood,
@@ -107,6 +115,9 @@ export default function DashboardView({
   const [isRecapBannerDismissed, setIsRecapBannerDismissed] = useState<boolean>(() =>
     isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
   );
+  const [engagementState, setEngagementState] = useState<OwnerEngagementState>(() =>
+    loadEngagementState(activeOwnerId)
+  );
 
   // Reload owner-scoped prompt dismissal cleanly on Guest <-> Firebase UID switch
   useEffect(() => {
@@ -117,6 +128,7 @@ export default function DashboardView({
     setIsRecapBannerDismissed(
       isMonthlyRecapBannerDismissed(activeOwnerId, monthlyRecapWindow.monthKey)
     );
+    setEngagementState(loadEngagementState(activeOwnerId));
     setDismissedFactKey(null);
   }, [profilePromptDismissKey, user, activeOwnerId, monthlyRecapWindow.monthKey]);
 
@@ -217,6 +229,18 @@ export default function DashboardView({
     }
     return null;
   }, [selectedDateConsumptions]);
+
+  const savedMealTemplates = useMemo(() => {
+    if (!engagementState.savedFoodIds.length) return [];
+    const lookup = new Map<string, FoodItemTemplate>();
+    for (const f of [...customFoods, ...commonFoods]) {
+      lookup.set(f.id, f);
+    }
+    return engagementState.savedFoodIds
+      .map((id) => lookup.get(id))
+      .filter((f): f is FoodItemTemplate => Boolean(f))
+      .slice(0, 3);
+  }, [engagementState.savedFoodIds, customFoods]);
 
   return (
     <div className="min-h-full bg-gray-50 pb-36 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
@@ -587,6 +611,7 @@ export default function DashboardView({
                          settings.profile.primaryGoal === 'Gain Weight' ? t('goal_gain_weight') :
                          settings.profile.primaryGoal === 'Build Muscle' ? t('goal_build_muscle') :
                          settings.profile.primaryGoal === 'Maintain Weight' ? t('goal_maintain_weight') :
+                         settings.profile.primaryGoal === 'Explore' ? (lang === 'fr' ? 'Explorer mes habitudes' : 'Explore & understand') :
                          t('goal_eat_healthier'))
                       : t('no_goal_set')}
                   </span>
@@ -847,6 +872,81 @@ export default function DashboardView({
                           <Plus className="w-4 h-4 text-gray-400 group-hover:text-emerald-600" />
                         </div>
                       </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        {/* ACTIVE PERSONAL WEEKLY CHALLENGE (SHOWN ONLY WHEN USER ACCEPTED ONE) */}
+        {engagementState.activeChallenge && (
+          <section className="mb-6">
+            <div
+              data-testid="dashboard-active-challenge-card"
+              className="bg-white rounded-3xl p-4 border border-emerald-200/80 shadow-sm flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  {lang === 'fr' ? 'Défi personnel de la semaine' : 'Personal weekly focus'}
+                </p>
+                <p className="text-sm font-bold text-gray-900 mt-0.5 leading-snug">
+                  {lang === 'fr'
+                    ? engagementState.activeChallenge.titleFr
+                    : engagementState.activeChallenge.titleEn}
+                </p>
+              </div>
+              {engagementState.activeChallenge.completedAt ? (
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{lang === 'fr' ? 'Fait' : 'Done'}</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="dashboard-complete-challenge-btn"
+                  onClick={() => setEngagementState(completeWeeklyChallenge(activeOwnerId))}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition-colors"
+                >
+                  {lang === 'fr' ? 'Marquer fait' : 'Mark done'}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* SAVED MEAL IDEAS (SHOWN ONLY WHEN USER SAVED DISHES) */}
+        {isToday(selectedDate) && savedMealTemplates.length > 0 && (
+          <section className="mb-6">
+            <h2 className="text-sm font-bold text-gray-600 tracking-tight flex items-center gap-1.5 mb-3">
+              <Bookmark className="w-4 h-4 text-emerald-600" />
+              <span>{lang === 'fr' ? 'Idées de repas enregistrées' : 'Saved meal ideas'}</span>
+            </h2>
+            <div
+              data-testid="dashboard-saved-meals-card"
+              className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden"
+            >
+              <ul className="divide-y divide-gray-50">
+                {savedMealTemplates.map((food) => (
+                  <li key={`saved-${food.id}`} className="flex items-center justify-between gap-2 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() => onLogFood(getCurrentMealCategory(), food)}
+                      className="flex-1 min-w-0 text-left hover:opacity-80 transition-opacity"
+                    >
+                      <p className="font-semibold text-gray-900 text-sm truncate">{food.name}</p>
+                      <p className="text-xs text-gray-500 mt-0.5 truncate tabular-nums">
+                        {food.servingSizeText} · ~{Math.round(food.calories)} kcal
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEngagementState(toggleSavedFood(activeOwnerId, food.id))}
+                      aria-label={lang === 'fr' ? 'Retirer des favoris' : 'Remove saved meal'}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 shrink-0"
+                    >
+                      <X className="w-4 h-4" />
                     </button>
                   </li>
                 ))}
