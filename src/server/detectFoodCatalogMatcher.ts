@@ -1,9 +1,19 @@
 import type { FoodItemTemplate } from '../types';
+import {
+  sanitizeBox2d,
+  sanitizeCookingStyle,
+  sanitizeVisibleIngredients,
+  type BoundingBox2d
+} from './googleVisualHelpers';
 
 export interface RawGeminiDetectedFood {
   detectedName: string;
   confidence: number;
   estimatedAreaPercentage?: number;
+  box_2d?: unknown;
+  box2d?: unknown;
+  cookingStyle?: string;
+  visibleIngredients?: unknown;
   category?: string;
   suggestedPortionLabel?: string;
   estimatedCalories?: number;
@@ -22,6 +32,9 @@ export interface UncataloguedNutritionEstimate {
 }
 
 export interface EnrichedDetectedFood extends RawGeminiDetectedFood {
+  box2d?: BoundingBox2d;
+  cookingStyle?: string;
+  visibleIngredients?: string[];
   matched: boolean;
   matchedFoodId?: string;
   matchedFoodName?: string;
@@ -39,11 +52,25 @@ function normalizeToken(value: string): string {
     .trim();
 }
 
-function extractVolumeHintMl(text: string): number | null {
-  const lower = text.toLowerCase();
-  const mlMatch = lower.match(/\b(125|150|250|300|330|500|650)\s*ml\b/);
+function extractVolumeHintMl(rawText: string): number | null {
+  const lower = (rawText || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  const litersMatch = lower.match(/\b(\d+(?:\.\d+)?)\s*l\b/);
+  if (litersMatch) {
+    const liters = parseFloat(litersMatch[1]);
+    if (Number.isFinite(liters) && liters > 0) return Math.round(liters * 1000);
+  }
+  const dlMatch = lower.match(/\b(\d+(?:\.\d+)?)\s*dl\b/);
+  if (dlMatch) {
+    const dl = parseFloat(dlMatch[1]);
+    if (Number.isFinite(dl) && dl > 0) return Math.round(dl * 100);
+  }
+  const clMatch = lower.match(/\b(\d+(?:\.\d+)?)\s*cl\b/);
+  if (clMatch) {
+    const cl = parseFloat(clMatch[1]);
+    if (Number.isFinite(cl) && cl > 0) return Math.round(cl * 10);
+  }
+  const mlMatch = lower.match(/\b(125|150|250|300|330|500|650|1000|1500)\s*ml\b/);
   if (mlMatch) return parseInt(mlMatch[1], 10);
-  if (/\b1\.5\s*l\b|\b1500\s*ml\b/.test(lower)) return 1500;
   if (/\bbig\b|\bgrande\b|\blarge\b|\b650\b/.test(lower)) return 650;
   if (/\bsmall\b|\bpetite\b|\bcan\b|\bcanette\b|\b330\b/.test(lower)) return 330;
   if (/\bpet\b|\bplastic\b|\b500\b/.test(lower)) return 500;
@@ -59,30 +86,40 @@ function extractVolumeHintMl(text: string): number | null {
 function resolveBrandAliasId(
   normalizedName: string,
   portionHint: string,
+  rawName: string,
   catalog: FoodItemTemplate[]
 ): string | null {
   const combined = `${normalizedName} ${normalizeToken(portionHint)}`.trim();
-  const vol = extractVolumeHintMl(combined);
+  const vol = extractVolumeHintMl(`${rawName} ${portionHint}`);
   const hasId = (id: string) => catalog.some(f => f.id === id);
 
-  // Coca-Cola Zero / Diet
-  if (/\b(coca cola zero|coke zero|coca zero|diet coke|diet cola|diet soda|coca sans sucre)\b/.test(combined)) {
+  // Exclude bulk/family bottles (>750ml) from matching single-can/500ml catalog rows
+  const isBulkVolume = vol !== null && vol >= 1000;
+  const isZeroOrLight = /\b(zero|diet|light|sans sucre|sugar free|no sugar|max)\b/.test(combined);
+
+  // Coca-Cola Zero / Diet / Light / Sans Sucre
+  if (/\b(coca cola|coke|coca|cola)\b/.test(combined) && isZeroOrLight) {
+    if (isBulkVolume) return null;
     const id = vol === 500 ? 'dr20' : 'dr19';
     if (hasId(id)) return id;
   }
 
   // Coca-Cola regular
-  if (/\b(coca cola|coke|coca)\b/.test(combined) && !/\bzero\b|\bdiet\b/.test(combined)) {
-    const id = vol === 500 || /\bbottle\b|\bbouteille\b/.test(combined)
-      ? 'dr17'
-      : vol === 250 || /\bglass\b|\bverre\b/.test(combined)
-        ? 'dr18'
-        : 'dr16';
+  if (/\b(coca cola|coke|coca)\b/.test(combined) && !isZeroOrLight) {
+    if (isBulkVolume) return null;
+    const id =
+      vol === 330
+        ? 'dr16'
+        : vol === 500 || (vol === null && /\bbottle\b|\bbouteille\b/.test(combined))
+          ? 'dr17'
+          : vol === 250 || /\bglass\b|\bverre\b/.test(combined)
+            ? 'dr18'
+            : 'dr16';
     if (hasId(id)) return id;
   }
 
-  // Guinness
-  if (/\bguinness\b/.test(combined) && !/\bmalta\b/.test(combined)) {
+  // Guinness (guard against non-alcoholic 0.0 / zero)
+  if (/\bguinness\b/.test(combined) && !/\bmalta\b|\b0\s*0\b|\bzero\b|\bsans alcool\b|\bnon alcoholic\b/.test(combined)) {
     const id = vol === 650 || /\bbig\b|\bgrande\b|\blarge\b/.test(combined) ? 'alc2' : 'alc1';
     if (hasId(id)) return id;
   }
@@ -94,25 +131,29 @@ function resolveBrandAliasId(
 
   // Top soda (Cameroon)
   if (/\b(top grenadine|top ananas|top orange|top pamplemousse|top citron|top soda|grand top|jus top)\b/.test(combined) || normalizedName === 'top') {
+    if (isBulkVolume) return null;
     const id = vol === 650 ? 'dr22' : vol === 250 ? 'dr23' : 'dr21';
     if (hasId(id)) return id;
   }
 
   // Fanta
   if (/\bfanta\b|\borange soda\b/.test(combined)) {
-    const id = vol === 500 || /\bbottle\b|\bbouteille\b/.test(combined) ? 'dr25' : 'dr24';
+    if (isZeroOrLight || isBulkVolume) return null;
+    const id = vol === 500 || (vol === null && /\bbottle\b|\bbouteille\b/.test(combined)) ? 'dr25' : 'dr24';
     if (hasId(id)) return id;
   }
 
   // Sprite
   if (/\bsprite\b|\b7up\b|\blemon lime soda\b/.test(combined)) {
-    const id = vol === 500 || /\bbottle\b|\bbouteille\b/.test(combined) ? 'dr27' : 'dr26';
+    if (isZeroOrLight || isBulkVolume) return null;
+    const id = vol === 500 || (vol === null && /\bbottle\b|\bbouteille\b/.test(combined)) ? 'dr27' : 'dr26';
     if (hasId(id)) return id;
   }
 
   // Planet / Djino / Vimto
   if (/\b(planet|djino|d jino|vimto)\b/.test(combined)) {
-    const id = vol === 500 || /\bbottle\b|\bbouteille\b/.test(combined) ? 'dr29' : 'dr28';
+    if (isZeroOrLight || isBulkVolume) return null;
+    const id = vol === 500 || (vol === null && /\bbottle\b|\bbouteille\b/.test(combined)) ? 'dr29' : 'dr28';
     if (hasId(id)) return id;
   }
 
@@ -135,14 +176,19 @@ function resolveBrandAliasId(
   if (/\bisenbeck\b/.test(combined)) {
     return vol === 650 ? (hasId('alc14') ? 'alc14' : null) : (hasId('alc13') ? 'alc13' : null);
   }
-  if (/\b(smirnoff ice|booster|sweet cider)\b/.test(combined) && hasId('alc18')) {
+  if (/\b(smirnoff ice|booster cider|booster whisky|booster cola|sweet cider)\b/.test(combined) && !/\benergy\b/.test(combined) && hasId('alc18')) {
     return 'alc18';
   }
   if (/\b(palm wine|matango|mimbo|vin de palme)\b/.test(combined)) {
     return vol === 500 ? (hasId('alc16') ? 'alc16' : null) : (hasId('alc15') ? 'alc15' : null);
   }
-  if (/\b(red wine|white wine|vin rouge|vin blanc)\b/.test(combined) && hasId('alc17')) {
+  if (/\b(red wine|white wine|vin rouge|vin blanc)\b/.test(combined) && !/\b(vinegar|vinaigre|sauce)\b/.test(combined) && hasId('alc17')) {
     return 'alc17';
+  }
+
+  // Coconut water before plain bottled water
+  if (/\b(coconut water|eau de coco)\b/.test(combined)) {
+    return hasId('fr10') ? 'fr10' : null;
   }
 
   // Foléré / Hibiscus / Ginger / Water
@@ -154,10 +200,14 @@ function resolveBrandAliasId(
   if (/\b(gnamakoudji|ginger juice|jus de gingembre|tangawisi)\b/.test(combined) && hasId('dr35')) {
     return 'dr35';
   }
-  if (/\b(bottled water|mineral water|tangui|supermont|source du pays|eau minerale|water bottle)\b/.test(combined) && hasId('dr37')) {
+  if (
+    /\b(bottled water|mineral water|tangui|supermont|source du pays|eau minerale|water bottle)\b/.test(combined) &&
+    !/\b(coconut|coco|sparkling|tonic|flavored|flavoured)\b/.test(combined) &&
+    hasId('dr37')
+  ) {
     return 'dr37';
   }
-  if (/\b(milo|ovaltine|hot chocolate|chocolat chaud)\b/.test(combined) && hasId('dr39')) {
+  if (/\b(milo|ovaltine|hot chocolate|chocolat chaud)\b/.test(combined) && !/\b(cereal|bar|bars|biscuit|cookies?|nugget)\b/.test(combined) && hasId('dr39')) {
     return 'dr39';
   }
   if (/\b(palm oil|red oil|huile rouge|huile de palme)\b/.test(combined)) {
@@ -173,16 +223,16 @@ function resolveBrandAliasId(
   return null;
 }
 
-function scoreCatalogItem(normalizedQuery: string, queryTokens: string[], item: FoodItemTemplate): number {
+function scoreCatalogItem(normalizedQuery: string, queryTokens: string[], item: FoodItemTemplate, isBulkOrSpecialVariant: boolean): number {
   const normName = normalizeToken(item.name);
   const normAliases = (item.aliases || []).map(normalizeToken).filter(Boolean);
 
-  if (normName === normalizedQuery) return 1.0;
-  if (normAliases.includes(normalizedQuery)) return 0.95;
-
-  // Starts-with or clean containment match
-  if (normName.startsWith(`${normalizedQuery} `) || normName.includes(`(${normalizedQuery}`)) return 0.88;
-  if (normAliases.some(a => a === normalizedQuery || a.startsWith(`${normalizedQuery} `))) return 0.85;
+  if (!isBulkOrSpecialVariant) {
+    if (normName === normalizedQuery) return 1.0;
+    if (normAliases.includes(normalizedQuery)) return 0.95;
+    if (normName.startsWith(`${normalizedQuery} `) || normName.includes(`(${normalizedQuery}`)) return 0.88;
+    if (normAliases.some(a => a === normalizedQuery || a.startsWith(`${normalizedQuery} `))) return 0.85;
+  }
 
   if (queryTokens.length === 0) return 0;
   const targetTokens = new Set([
@@ -197,8 +247,9 @@ function scoreCatalogItem(normalizedQuery: string, queryTokens: string[], item: 
   if (overlap === 0) return 0;
 
   const precision = overlap / queryTokens.length;
-  const recall = overlap / Math.max(1, normName.split(' ').length);
-  return Number(((precision * 0.65) + (recall * 0.25)).toFixed(3));
+  const recall = Math.min(1, overlap / Math.max(1, normName.split(' ').length));
+  const rawScore = Number(((precision * 0.65) + (recall * 0.25)).toFixed(3));
+  return isBulkOrSpecialVariant ? Math.min(0.65, rawScore) : rawScore;
 }
 
 function clampFiniteNonNegative(value: unknown, fallback: number, max: number): number {
@@ -233,39 +284,75 @@ export function matchDetectedFoodsToCatalog(
         : 0.25;
     const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : 'other';
     const portionHint = typeof raw.suggestedPortionLabel === 'string' ? raw.suggestedPortionLabel.trim() : '';
+    const box2d = sanitizeBox2d(raw.box_2d ?? raw.box2d);
+    const cookingStyle = sanitizeCookingStyle(raw.cookingStyle);
+    const visibleIngredients = sanitizeVisibleIngredients(raw.visibleIngredients);
+    const visualMeta = {
+      ...(box2d ? { box2d } : {}),
+      ...(cookingStyle ? { cookingStyle } : {}),
+      ...(visibleIngredients ? { visibleIngredients } : {})
+    };
 
     const normalizedQuery = normalizeToken(detectedName);
     const queryTokens = normalizedQuery.split(' ').filter(t => t.length >= 2);
+    const vol = extractVolumeHintMl(`${detectedName} ${portionHint}`);
+    const isSpecialVariant =
+      (vol !== null && vol >= 1000) ||
+      /\b(cereal|biscuit|vinegar|vinaigre|0\s*0|non alcoholic|sans alcool|coconut|energy)\b/.test(normalizedQuery) ||
+      (/\b(fanta|sprite|planet|djino|vimto|7up)\b/.test(normalizedQuery) &&
+        /\b(zero|diet|light|sans sucre|sugar free|no sugar)\b/.test(normalizedQuery));
 
     // 1. Check explicit brand/local alias match first
-    const brandId = resolveBrandAliasId(normalizedQuery, portionHint, catalog);
+    const brandId = resolveBrandAliasId(normalizedQuery, portionHint, detectedName, catalog);
     let primaryFood: FoodItemTemplate | null = brandId
       ? catalog.find(f => f.id === brandId) || null
       : null;
 
     // 2. Score all catalog items for primary fallback + top-3 swap alternatives
     const scored = catalog
-      .map(item => ({ item, score: scoreCatalogItem(normalizedQuery, queryTokens, item) }))
+      .map(item => ({ item, score: scoreCatalogItem(normalizedQuery, queryTokens, item, isSpecialVariant) }))
       .filter(s => s.score >= 0.45)
       .sort((a, b) => b.score - a.score);
 
-    if (!primaryFood && scored.length > 0 && scored[0].score >= 0.72) {
+    if (!primaryFood && !isSpecialVariant && scored.length > 0 && scored[0].score >= 0.72) {
       primaryFood = scored[0].item;
     }
 
-    const alternatives = scored
-      .filter(s => !primaryFood || s.item.id !== primaryFood.id)
-      .slice(0, 3)
-      .map(s => ({ foodId: s.item.id, name: s.item.name }));
+    const alternatives: Array<{ foodId: string; name: string }> = [];
+    const seenAltIds = new Set<string>(primaryFood ? [primaryFood.id] : []);
 
-    // If primaryFood has explicit alternatives in the same category, pad up to 3 swap chips
+    // Prefer explicit catalog alternatives first
+    if (primaryFood && Array.isArray(primaryFood.alternatives)) {
+      for (const altRef of primaryFood.alternatives) {
+        if (alternatives.length >= 3) break;
+        const normAltRef = normalizeToken(altRef);
+        const foundAlt = catalog.find(
+          f =>
+            !seenAltIds.has(f.id) &&
+            (f.id === altRef || normalizeToken(f.name) === normAltRef)
+        );
+        if (foundAlt) {
+          seenAltIds.add(foundAlt.id);
+          alternatives.push({ foodId: foundAlt.id, name: foundAlt.name });
+        }
+      }
+    }
+
+    for (const s of scored) {
+      if (alternatives.length >= 3) break;
+      if (!seenAltIds.has(s.item.id)) {
+        seenAltIds.add(s.item.id);
+        alternatives.push({ foodId: s.item.id, name: s.item.name });
+      }
+    }
+
+    // Pad remaining slots with same-category peers
     if (primaryFood && alternatives.length < 3) {
       const sameCategoryPeers = catalog
         .filter(
           f =>
-            f.id !== primaryFood!.id &&
-            f.category === primaryFood!.category &&
-            !alternatives.some(a => a.foodId === f.id)
+            !seenAltIds.has(f.id) &&
+            f.category === primaryFood!.category
         )
         .slice(0, 3 - alternatives.length)
         .map(f => ({ foodId: f.id, name: f.name }));
@@ -277,6 +364,7 @@ export function matchDetectedFoodsToCatalog(
         detectedName,
         confidence,
         estimatedAreaPercentage,
+        ...visualMeta,
         category,
         suggestedPortionLabel: portionHint || primaryFood.servingSizeText,
         matched: true,
@@ -285,34 +373,56 @@ export function matchDetectedFoodsToCatalog(
         alternatives: alternatives.slice(0, 3)
       });
     } else {
-      // Graceful uncatalogued fallback — NEVER drop or error out a recognized real food/drink
-      const estCalories = Math.round(clampFiniteNonNegative(raw.estimatedCalories, 150, 2500));
-      const estProtein = clampFiniteNonNegative(raw.estimatedProtein, 4, 200);
-      const estCarbs = clampFiniteNonNegative(raw.estimatedCarbs, 20, 350);
-      const estFat = clampFiniteNonNegative(raw.estimatedFat, 5, 180);
-      const safePortionLabel = portionHint || (category.toLowerCase().includes('drink') || category.toLowerCase().includes('beverage') ? '1 bottle/glass' : '1 serving');
+      const hasValidCalories =
+        typeof raw.estimatedCalories === 'number' &&
+        Number.isFinite(raw.estimatedCalories) &&
+        raw.estimatedCalories > 0;
+      const safePortionLabel =
+        portionHint ||
+        (category.toLowerCase().includes('drink') || category.toLowerCase().includes('beverage')
+          ? '1 bottle/glass'
+          : '1 serving');
 
-      results.push({
-        detectedName,
-        confidence,
-        estimatedAreaPercentage,
-        category,
-        suggestedPortionLabel: safePortionLabel,
-        estimatedCalories: estCalories,
-        estimatedProtein: estProtein,
-        estimatedCarbs: estCarbs,
-        estimatedFat: estFat,
-        matched: false,
-        alternatives: alternatives.slice(0, 3),
-        uncataloguedEstimate: {
-          portionLabel: safePortionLabel,
-          calories: estCalories,
-          protein: estProtein,
-          carbs: estCarbs,
-          fat: estFat,
-          isEstimate: true
-        }
-      });
+      if (!hasValidCalories) {
+        results.push({
+          detectedName,
+          confidence,
+          estimatedAreaPercentage,
+          ...visualMeta,
+          category,
+          suggestedPortionLabel: safePortionLabel,
+          matched: false,
+          alternatives: alternatives.slice(0, 3)
+        });
+      } else {
+        const estCalories = Math.round(clampFiniteNonNegative(raw.estimatedCalories, 0, 2500));
+        const estProtein = clampFiniteNonNegative(raw.estimatedProtein, 0, 200);
+        const estCarbs = clampFiniteNonNegative(raw.estimatedCarbs, 0, 350);
+        const estFat = clampFiniteNonNegative(raw.estimatedFat, 0, 180);
+
+        results.push({
+          detectedName,
+          confidence,
+          estimatedAreaPercentage,
+          ...visualMeta,
+          category,
+          suggestedPortionLabel: safePortionLabel,
+          estimatedCalories: estCalories,
+          estimatedProtein: estProtein,
+          estimatedCarbs: estCarbs,
+          estimatedFat: estFat,
+          matched: false,
+          alternatives: alternatives.slice(0, 3),
+          uncataloguedEstimate: {
+            portionLabel: safePortionLabel,
+            calories: estCalories,
+            protein: estProtein,
+            carbs: estCarbs,
+            fat: estFat,
+            isEstimate: true
+          }
+        });
+      }
     }
   }
 

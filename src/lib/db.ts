@@ -392,6 +392,18 @@ export const replaceCustomFoodsAtomic = async (
   await tx.done;
 };
 
+export const clearAllSettings = async (ownerId?: OwnerIdentity | string | null): Promise<void> => {
+  const key = toOwnerKey(ownerId);
+  const database = await getDB(ownerId);
+  await database.clear('settings');
+  for (const wmKey of entityRevisionWatermarks.keys()) {
+    if (wmKey.startsWith(`${key}:`)) {
+      entityRevisionWatermarks.delete(wmKey);
+    }
+  }
+  migratedStoresInMemory.delete(key);
+};
+
 // ==========================================
 // Coalesced Outbox & Atomic Persistence Operations
 // ==========================================

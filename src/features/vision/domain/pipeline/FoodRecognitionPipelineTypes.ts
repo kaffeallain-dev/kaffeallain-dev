@@ -14,6 +14,7 @@ export interface FoodRecognitionConfig {
    * object from an ID returned by the matching engine.
    */
   fetchFoodKnowledgeById: (id: string) => Promise<FoodKnowledge | null>;
+  userHint?: string;
   timeoutMs?: number;
   maxRetries?: number;
   retryDelayMs?: number;
@@ -34,6 +35,9 @@ export interface RecognizedItemDetails {
   foodKnowledge?: FoodKnowledge; 
   nutritionStatus: "matched" | "needs_confirmation";
   suggestedPortionLabel?: string;
+  box2d?: [number, number, number, number];
+  cookingStyle?: string;
+  visibleIngredients?: string[];
   serverMatchedFoodId?: string;
   serverAlternatives?: DetectedFoodAlternative[];
   uncataloguedEstimate?: UncataloguedFoodEstimate;
@@ -50,4 +54,5 @@ export interface FoodRecognitionResult {
   imageQuality?: ImageQualityLevel;
   status?: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED';
   statusMessage?: string;
+  modelUsed?: string;
 }

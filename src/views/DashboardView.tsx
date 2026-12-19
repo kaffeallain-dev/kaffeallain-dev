@@ -46,6 +46,7 @@ import {
   toggleSavedFood,
   type OwnerEngagementState
 } from "../features/engagement/engagementStore";
+import type { FreeScanQuotaSnapshot } from "../features/entitlements/scanQuota";
 
 export default function DashboardView({
   onLogFood,
@@ -59,6 +60,7 @@ export default function DashboardView({
   isOnline = true,
   onAnalyzePendingScan,
   onRemovePendingScan,
+  freeScanQuota = null,
 }: {
   onLogFood: (meal: MealCategory, food?: any, record?: any) => void;
   onOpenSettings: () => void;
@@ -71,6 +73,7 @@ export default function DashboardView({
   isOnline?: boolean;
   onAnalyzePendingScan?: (item: PendingScanItem) => void;
   onRemovePendingScan?: (id: string) => void;
+  freeScanQuota?: FreeScanQuotaSnapshot | null;
 }) {
   const { t, lang } = useI18n();
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -92,9 +95,19 @@ export default function DashboardView({
     0,
   );
   const remainingCalories = Math.max(0, safeDailyGoal - totalCalories);
-  const progressPercentage = Math.min(
-    100,
-    (totalCalories / safeDailyGoal) * 100,
+  const rawProgressPercentage = (totalCalories / safeDailyGoal) * 100;
+  const progressPercentage = Math.min(100, rawProgressPercentage);
+  const macroTotals = useMemo(
+    () =>
+      selectedDateConsumptions.reduce(
+        (acc, item) => ({
+          protein: acc.protein + (Number(item.protein) || 0),
+          carbs: acc.carbs + (Number(item.carbs) || 0),
+          fat: acc.fat + (Number(item.fat) || 0)
+        }),
+        { protein: 0, carbs: 0, fat: 0 }
+      ),
+    [selectedDateConsumptions]
   );
 
   const activeOwnerId = settings.id || 'guest';
@@ -150,10 +163,9 @@ export default function DashboardView({
   ];
 
   const getProgressBg = () => {
-    if (progressPercentage <= 50) return "bg-emerald-500";
-    if (progressPercentage <= 85) return "bg-emerald-400";
-    if (progressPercentage <= 100) return "bg-amber-400";
-    return "bg-red-500";
+    if (rawProgressPercentage <= 85) return "bg-emerald-600";
+    if (rawProgressPercentage <= 100) return "bg-emerald-500";
+    return "bg-amber-500";
   };
 
   const getDisplayDate = () => {
@@ -243,14 +255,14 @@ export default function DashboardView({
   }, [engagementState.savedFoodIds, customFoods]);
 
   return (
-    <div className="min-h-full bg-gray-50 pb-36 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
-      <div className="bg-emerald-600 px-4 pt-safe-top pb-6 rounded-b-[2rem] shadow-sm">
+    <div className="min-h-full bg-[var(--mboa-bg-canvas)] pb-36 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="bg-[#064E3B] px-4 pt-safe-top pb-9 rounded-b-[2rem] shadow-sm">
         <div className="flex justify-between items-center max-w-lg mx-auto w-full pt-4">
           <button
             type="button"
             onClick={() => setSelectedDate(subDays(selectedDate, 1))}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-emerald-100 hover:bg-emerald-700 active:scale-95 rounded-full transition-all"
-            aria-label="Previous day"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-emerald-100 hover:bg-emerald-900/60 active:scale-95 rounded-full transition-all"
+            aria-label={lang === 'fr' ? 'Jour précédent' : 'Previous day'}
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -266,7 +278,7 @@ export default function DashboardView({
                 type="button"
                 data-testid="dashboard-back-to-today"
                 onClick={() => setSelectedDate(new Date())}
-                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-emerald-700/75 hover:bg-emerald-700 px-2.5 py-1 rounded-lg transition-colors"
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-emerald-800/80 hover:bg-emerald-800 px-2.5 py-1 rounded-lg transition-colors"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>{t('back_to_today')}</span>
@@ -277,8 +289,8 @@ export default function DashboardView({
             type="button"
             onClick={() => setSelectedDate(addDays(selectedDate, 1))}
             disabled={isToday(selectedDate)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-emerald-100 hover:bg-emerald-700 active:scale-95 rounded-full transition-all disabled:opacity-30 disabled:hover:bg-transparent"
-            aria-label="Next day"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-emerald-100 hover:bg-emerald-900/60 active:scale-95 rounded-full transition-all disabled:opacity-30 disabled:hover:bg-transparent"
+            aria-label={lang === 'fr' ? 'Jour suivant' : 'Next day'}
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -364,10 +376,20 @@ export default function DashboardView({
             <button 
               type="button"
               onClick={() => (onStartScan ? onStartScan() : onLogFood(getCurrentMealCategory()))}
-              className="w-full min-h-[56px] bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-md shadow-emerald-200/50 rounded-2xl p-4 flex items-center justify-center gap-3 transition-all duration-150"
+              className="w-full min-h-[56px] bg-[#047857] hover:bg-[#065F46] active:scale-[0.98] text-white ring-4 ring-[var(--mboa-bg-canvas)] shadow-sm rounded-2xl p-4 flex items-center justify-center gap-3 transition-all duration-150"
             >
               <Camera className="w-6 h-6" />
               <span className="font-bold text-lg tracking-tight">{t('snap_a_meal')}</span>
+              {freeScanQuota && !freeScanQuota.isUnlimited && (
+                <span
+                  data-testid="dashboard-free-scans-badge"
+                  className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-white/15 text-white shrink-0"
+                >
+                  {freeScanQuota.remaining > 0
+                    ? `${freeScanQuota.remaining}/${freeScanQuota.limit}`
+                    : `0/${freeScanQuota.limit} · PRO`}
+                </span>
+              )}
             </button>
           </div>
         )}
@@ -410,7 +432,9 @@ export default function DashboardView({
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={item.image.image}
-                        alt="Saved meal photo"
+                        alt={t('pending_scan_photo_alt', {
+                          time: format(new Date(item.capturedAt), lang === 'fr' ? 'HH:mm' : 'h:mm a')
+                        })}
                         className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 bg-gray-100"
                       />
                       <div className="min-w-0">
@@ -434,8 +458,8 @@ export default function DashboardView({
                           onClick={() => onAnalyzePendingScan(item)}
                           className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
                             isOnline
-                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95'
-                              : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                              ? 'bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95'
+                              : 'bg-gray-100 text-gray-500 cursor-not-allowed'
                           }`}
                         >
                           {isOnline ? t('pending_scan_analyze_btn') : t('pending_scan_offline_btn')}
@@ -447,7 +471,7 @@ export default function DashboardView({
                           data-testid={`pending-scan-remove-${item.id}`}
                           aria-label={t('pending_scan_remove_aria')}
                           onClick={() => onRemovePendingScan(item.id)}
-                          className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-gray-400 hover:text-red-600 hover:bg-gray-100 transition-colors"
+                          className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-gray-500 hover:text-red-700 hover:bg-gray-100 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -462,7 +486,7 @@ export default function DashboardView({
 
         {/* OPTIONAL SIGN IN BAR (NON-BLOCKING — FULL HOME VISIBLE BEFORE LOGIN) */}
         {!user && (
-          <div className="mb-5 bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-xs flex items-center justify-between gap-3">
+          <div className="mb-5 bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <p className="text-xs font-bold text-gray-900 truncate">{t('local_mode')}</p>
               <p className="text-[11px] text-gray-500 leading-snug">{t('local_mode_desc')}</p>
@@ -486,7 +510,7 @@ export default function DashboardView({
               loggedCalories: totalCalories,
               loggedMealsCount: selectedDateConsumptions.length,
               profile: settings.profile,
-              dailyGoal: settings.dailyGoal,
+              dailyGoal: safeDailyGoal,
               lang
             });
             const ringRadius = 22;
@@ -500,8 +524,8 @@ export default function DashboardView({
               <div 
                 className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm"
                 aria-label={isProfileSufficient 
-                  ? t('aria_personalized_calorie_goal', { goal: settings.dailyGoal }) 
-                  : t('aria_reference_calorie_goal', { goal: settings.dailyGoal })}
+                  ? t('aria_personalized_calorie_goal', { goal: safeDailyGoal }) 
+                  : t('aria_reference_calorie_goal', { goal: safeDailyGoal })}
               >
                 <div className="flex justify-between items-center gap-3 mb-2">
                   <div className="flex items-center gap-3 min-w-0">
@@ -519,15 +543,15 @@ export default function DashboardView({
                           cy="27"
                           r={ringRadius}
                           fill="none"
-                          stroke="#E5E7EB"
                           strokeWidth="5"
+                          className="mboa-ring-track"
                         />
                         <circle
                           cx="27"
                           cy="27"
                           r={ringRadius}
                           fill="none"
-                          stroke={progressPercentage > 100 ? '#F59E0B' : '#059669'}
+                          stroke={rawProgressPercentage > 100 ? '#D97706' : '#059669'}
                           strokeWidth="5"
                           strokeLinecap="round"
                           strokeDasharray={ringCircumference}
@@ -542,7 +566,7 @@ export default function DashboardView({
                       </div>
                       <div className="text-xs font-medium text-gray-500 mt-0.5 tabular-nums">
                         {t('insights_logged_estimate_label')}
-                        {isProfileSufficient && selectedDateConsumptions.length >= 2 && totalCalories <= settings.dailyGoal
+                        {isProfileSufficient && selectedDateConsumptions.length >= 2 && totalCalories <= safeDailyGoal
                           ? ` · ~${Math.round(remainingCalories)} ${t('remaining')}`
                           : ''}
                       </div>
@@ -553,10 +577,27 @@ export default function DashboardView({
                       {isProfileSufficient ? t('goal_personalized_badge') : t('goal_reference_badge')}
                     </div>
                     {isProfileSufficient && (
-                      <div className="text-sm font-bold text-gray-900 tabular-nums">~{settings.dailyGoal} kcal</div>
+                      <div className="text-sm font-bold text-gray-900 tabular-nums">~{safeDailyGoal} kcal</div>
                     )}
                   </div>
                 </div>
+
+                {selectedDateConsumptions.length > 0 && (
+                  <div
+                    data-testid="dashboard-macro-pills"
+                    className="flex flex-wrap items-center gap-1.5 mt-2 tabular-nums"
+                  >
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700">
+                      P ~{Math.round(macroTotals.protein)}g
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700">
+                      {lang === 'fr' ? 'G' : 'C'} ~{Math.round(macroTotals.carbs)}g
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] font-semibold text-gray-700">
+                      {lang === 'fr' ? 'L' : 'F'} ~{Math.round(macroTotals.fat)}g
+                    </span>
+                  </div>
+                )}
                 
                 {/* Show target comparison bar ONLY for a valid personalized adult target on non-partial days */}
                 {isProfileSufficient && selectedDateConsumptions.length >= 2 && (
@@ -604,8 +645,8 @@ export default function DashboardView({
                   )
                 )}
                 
-                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                  <span className="text-xs text-gray-500 font-medium truncate max-w-[170px]">
+                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                  <span className="text-xs text-gray-500 font-medium truncate min-w-0 flex-1">
                     {settings.profile?.primaryGoal 
                       ? (settings.profile.primaryGoal === 'Lose Weight' ? t('goal_lose_weight') :
                          settings.profile.primaryGoal === 'Gain Weight' ? t('goal_gain_weight') :
@@ -642,7 +683,7 @@ export default function DashboardView({
                     <button
                       type="button"
                       onClick={onOpenSettings}
-                      className="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-xl shadow-xs transition-colors shrink-0"
+                      className="text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 rounded-xl shadow-xs transition-colors shrink-0"
                     >
                       {t('edit_profile')}
                     </button>
@@ -651,7 +692,7 @@ export default function DashboardView({
                       <button
                         type="button"
                         onClick={onOpenOnboarding}
-                        className="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-xl shadow-xs transition-colors shrink-0"
+                        className="text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 rounded-xl shadow-xs transition-colors shrink-0"
                       >
                         {t('relaunch_onboarding')}
                       </button>
@@ -660,7 +701,7 @@ export default function DashboardView({
                   <button
                     type="button"
                     onClick={handleDismissPrompt}
-                    className="p-1 text-emerald-700/60 hover:text-emerald-900 rounded-lg hover:bg-emerald-100/50 transition-colors"
+                    className="p-1 text-emerald-700 hover:text-emerald-900 rounded-lg hover:bg-emerald-100/50 transition-colors"
                     aria-label={t('btn_dismiss')}
                     title={t('btn_dismiss')}
                   >
@@ -781,7 +822,7 @@ export default function DashboardView({
                   type="button"
                   data-testid="empty-scan-plate-btn"
                   onClick={() => (onStartScan ? onStartScan() : onLogFood(getCurrentMealCategory()))}
-                  className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-all duration-150"
+                  className="min-h-[48px] px-4 py-2.5 rounded-2xl bg-[#064E3B] hover:bg-[#053D2E] active:scale-[0.98] text-[#FAF8F3] text-sm font-bold inline-flex items-center justify-center gap-2 transition-all duration-150"
                 >
                   <Camera className="w-4 h-4 shrink-0" />
                   <span className="whitespace-nowrap">{t('empty_scan_plate_btn')}</span>
@@ -823,7 +864,7 @@ export default function DashboardView({
                               <button
                                 type="button"
                                 onClick={() => onLogFood(meal, null, item)}
-                                className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center transition-colors"
+                                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center transition-colors"
                               >
                                 {t('review_estimate')}
                               </button>
@@ -839,7 +880,13 @@ export default function DashboardView({
                 <span className="text-xs font-semibold text-gray-600 tabular-nums">
                   {t('meals_logged_today', { n: selectedDateConsumptions.length, unit: selectedDateConsumptions.length === 1 ? t('unit_meal') : t('unit_meals') })}
                 </span>
-                <span className="text-xs font-medium text-gray-400">{t('view_in_meals')}</span>
+                <button
+                  type="button"
+                  onClick={() => onLogFood(getCurrentMealCategory())}
+                  className="text-xs font-semibold text-emerald-700 hover:underline transition-colors"
+                >
+                  {t('view_in_meals')}
+                </button>
               </div>
             </div>
           )}
@@ -869,7 +916,7 @@ export default function DashboardView({
                           ~{Math.round(food.calories)} kcal
                         </span>
                         <div className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center group-hover:border-emerald-500 group-hover:bg-emerald-50 transition-all bg-white">
-                          <Plus className="w-4 h-4 text-gray-400 group-hover:text-emerald-600" />
+                          <Plus className="w-4 h-4 text-gray-500 group-hover:text-emerald-700" />
                         </div>
                       </div>
                     </button>
@@ -907,7 +954,7 @@ export default function DashboardView({
                   type="button"
                   data-testid="dashboard-complete-challenge-btn"
                   onClick={() => setEngagementState(completeWeeklyChallenge(activeOwnerId))}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition-colors"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0 transition-colors"
                 >
                   {lang === 'fr' ? 'Marquer fait' : 'Mark done'}
                 </button>
@@ -944,7 +991,7 @@ export default function DashboardView({
                       type="button"
                       onClick={() => setEngagementState(toggleSavedFood(activeOwnerId, food.id))}
                       aria-label={lang === 'fr' ? 'Retirer des favoris' : 'Remove saved meal'}
-                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 shrink-0"
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>

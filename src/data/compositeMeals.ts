@@ -35,7 +35,7 @@ export const definedComposites = [
     id: 'comp-spaghetti-egg',
     name: 'Spaghetti & Egg',
     aliases: ['spaghetti and egg', 'egg and spaghetti', 'spaghetti egg', 'indomie and egg', 'indomie egg'],
-    componentNames: ['Spaghetti (Boiled)', 'Boiled Eggs'], // Assuming "Spaghetti (Boiled)" and "Boiled Eggs" exist. Let's check exact names.
+    componentNames: ['Spaghetti and Stew', 'Boiled Eggs'], // Assuming "Spaghetti (Boiled)" and "Boiled Eggs" exist. Let's check exact names.
     category: 'Campus Meals',
     servingSizeText: '1 plate',
     bestFor: ['Energy', 'Satiety'],

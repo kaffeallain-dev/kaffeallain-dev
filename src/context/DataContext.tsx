@@ -32,7 +32,7 @@ interface DataContextType {
   deleteCustomFood: (id: string) => Promise<void>;
 
   refreshData: () => Promise<void>;
-  clearAllData: () => Promise<void>;
+  clearAllData: (options?: { includeCloud?: boolean }) => Promise<void>;
 
   // Cloud sync & account lifecycle state
   isCloudSynced: boolean;
@@ -156,8 +156,8 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     await controller.refresh();
   }, [controller]);
 
-  const handleClearAllData = useCallback(async () => {
-    await controller.clearAllData();
+  const handleClearAllData = useCallback(async (options?: { includeCloud?: boolean }) => {
+    await controller.clearAllData(options);
   }, [controller]);
 
   const handleImportLocalData = useCallback(async () => {

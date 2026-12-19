@@ -35,111 +35,144 @@ export type CompatibilityLevel = 'EXACT_COMPATIBLE' | 'FAMILY_COMPATIBLE' | 'CAT
 
 import { FoodAliasRegistry } from '../matching/FoodAliasRegistry';
 
+function hasToken(text: string, pattern: RegExp): boolean {
+  return pattern.test(text);
+}
+
 export class FoodTaxonomy {
 
   public static classifyFoodName(name: string, rawCategory?: string): TaxonomyClassification {
     const normalizedName = FoodAliasRegistry.normalize(name);
     const normalizedCat = rawCategory ? FoodAliasRegistry.normalize(rawCategory) : '';
 
-    
-    // Mixed combo meals combining starch + legume (e.g. Rice and Beans, Beans and Plantain, Beans and Bread)
-    const hasLegumeTerm = normalizedName.includes('bean') || normalizedName.includes('haricot');
-    const hasComboStarchTerm =
-      normalizedName.includes('rice') ||
-      normalizedName.includes('riz') ||
-      normalizedName.includes('plantain') ||
-      normalizedName.includes('bread') ||
-      normalizedName.includes('pain') ||
-      normalizedName.includes('puff puff') ||
-      normalizedName.includes('corn');
+    // Explicitly Ambiguous Queries (must evaluate to UNKNOWN before concrete food matching)
+    if (['koki', 'fufu', 'couscous', 'achu', 'beans'].includes(normalizedName)) {
+      return { category: 'UNKNOWN' };
+    }
+
+    // 1. Oils & Condiments first (prevents "Groundnut Oil" -> NUT, "Red wine vinegar" -> ALCOHOL, "Vegetable Oil" -> VEGETABLE)
+    if (/\b(palm oil|red oil|vegetable oil|groundnut oil|peanut oil|cooking oil|olive oil|sunflower oil|huile rouge|huile de palme|huile vegetale)\b/.test(normalizedName)) {
+      return { category: 'OIL_FAT' };
+    }
+    if (/\b(vinegar|vinaigre|mayonnaise|ketchup|butter|margarine|piment|pepper sauce|hot sauce|chili sauce)\b/.test(normalizedName)) {
+      return { category: 'CONDIMENT' };
+    }
+
+    // 2. Beverages & Hot drinks early (prevents "Hot Chocolate" -> CANDY, "Ginger Juice" / "Milo" conflicts)
+    if (/\b(coffee|espresso|tea|the chaud|tisane|milo|ovaltine|hot chocolate|chocolat chaud|cocoa drink)\b/.test(normalizedName)) {
+      return { category: 'BEVERAGE', family: 'HOT_BEVERAGE' };
+    }
+    if (/\b(energy drink|red bull|monster energy)\b/.test(normalizedName)) {
+      return { category: 'BEVERAGE', family: 'ENERGY_DRINK' };
+    }
+    if (
+      /\b(beer|biere|wine|vin rouge|vin blanc|guinness|stout|lager|castel|mutzig|beaufort|kadji|isenbeck|33 export|matango|mimbo|palm wine|smirnoff ice|booster cider|sweet cider|cider)\b/.test(normalizedName) &&
+      !/\bmalta\b/.test(normalizedName)
+    ) {
+      return { category: 'BEVERAGE', family: 'ALCOHOL' };
+    }
+    if (/\b(soda|malt|malta|maltina|coca|coke|cola|fanta|sprite|7up|top|planet|djino|vimto)\b/.test(normalizedName)) {
+      return { category: 'BEVERAGE', family: 'SODA' };
+    }
+    if (/\b(coconut water|eau de coco|juice|jus|folere|bissap|zobo|lemonade|ginger juice|gnamakoudji|tangawisi|smoothie)\b/.test(normalizedName)) {
+      return { category: 'BEVERAGE', family: 'JUICE' };
+    }
+    if (
+      hasToken(normalizedName, /\b(water|eau|tangui|supermont|source du pays)\b/) &&
+      !hasToken(normalizedName, /\b(watermelon|waterleaf|water fufu)\b/)
+    ) {
+      return { category: 'BEVERAGE', family: 'WATER' };
+    }
+
+    // 3. Mixed combo meals combining starch + legume (e.g. Rice and Beans, Beans and Plantain)
+    const hasLegumeTerm = hasToken(normalizedName, /\b(beans?|haricots?)\b/);
+    const hasComboStarchTerm = hasToken(normalizedName, /\b(rice|riz|plantains?|bread|pain|puff puff|corn)\b/);
     if (hasLegumeTerm && hasComboStarchTerm) {
       return { category: 'MIXED_MEAL' };
     }
+    if (hasToken(normalizedName, /\b(pizza|hamburger|burger|shawarma|sandwich)\b/)) {
+      return { category: 'MIXED_MEAL' };
+    }
 
-    // First, try matching based on food name keywords.
-    if (normalizedName.includes('rice') || normalizedName === 'riz' || normalizedName.includes('riz ')) return { category: 'STARCH', family: 'RICE' };
-    if (normalizedName.includes('plantain')) return { category: 'STARCH', family: 'PLANTAIN' };
-    // Explicitly Ambiguous Queries (Must evaluate to UNKNOWN to avoid blocking valid alias candidates)
-    if (['koki', 'fufu', 'couscous', 'achu'].includes(normalizedName)) return { category: 'UNKNOWN' };
+    // 4. Specific snack compounds BEFORE component words (e.g., "Plantain Chips" -> SNACK, "Popcorn" -> SNACK, "Peanut" -> NUT)
+    if (/\b(plantain chips|potato chips|popcorn|kuli kuli|chin chin|puff puff|accra|fritters)\b/.test(normalizedName)) {
+      return { category: 'SNACK', family: /\bpuff puff\b/.test(normalizedName) ? 'PASTRY' : 'FRIED_SNACK' };
+    }
+    if (/\b(groundnuts?|peanuts?|arachides?|cashews?|almonds?|tiger nuts?|walnuts?)\b/.test(normalizedName)) {
+      return { category: 'SNACK', family: 'NUT' };
+    }
+    if (/\b(biscuits?|cookies?|cake|meat pie|pie|croissant|caravelle|doughnut|donut)\b/.test(normalizedName)) {
+      return { category: 'SNACK', family: 'PASTRY' };
+    }
+    if (/\b(cand(y|ies)|bonbons?|chocolat(e)?)\b/.test(normalizedName)) {
+      return { category: 'SNACK', family: 'CANDY' };
+    }
+    if (/\bice cream\b/.test(normalizedName)) {
+      return { category: 'SNACK', family: 'DAIRY_SNACK' };
+    }
 
-    if (normalizedName.includes('cassava') || normalizedName.includes('bobolo') || normalizedName.includes('miondo') || normalizedName.includes('garri') || normalizedName.includes('water fufu')) return { category: 'STARCH', family: 'CASSAVA' };
-    if (normalizedName.includes('yam')) return { category: 'STARCH', family: 'YAM' };
-    if (normalizedName.includes('potato') || normalizedName.includes('potatoes')) return { category: 'STARCH', family: 'POTATO' };
-    if (normalizedName.includes('pasta') || normalizedName.includes('spaghetti') || normalizedName.includes('macaroni') || normalizedName.includes('indomie')) return { category: 'STARCH', family: 'PASTA' };
-    if (normalizedName.includes('bread') || normalizedName.includes('baguette')) return { category: 'STARCH', family: 'BREAD' };
-    if (normalizedName.includes('fufu') || normalizedName.includes('foufou')) return { category: 'STARCH', family: 'FUFU' };
-    if (normalizedName.includes('corn') || normalizedName.includes('pap ') || normalizedName === 'pap' || normalizedName.includes('koki corn') || normalizedName.includes('koki kon')) return { category: 'STARCH', family: 'CORN' };
-    
-    if (normalizedName.includes('puff puff') || normalizedName.includes('chin chin') || normalizedName.includes('biscuit') || normalizedName.includes('pie') || normalizedName.includes('roll') || normalizedName.includes('caravelle')) return { category: 'SNACK', family: 'PASTRY' };
-    
-    if (normalizedName.includes('fish') || normalizedName.includes('sardine')) return { category: 'PROTEIN', family: 'FISH' };
-    if (normalizedName.includes('chicken') || normalizedName.includes('poulet')) return { category: 'PROTEIN', family: 'CHICKEN' };
-    if (normalizedName.includes('beef') || normalizedName.includes('suya') || normalizedName.includes('soya')) return { category: 'PROTEIN', family: 'BEEF' };
-    if (normalizedName.includes('goat') || normalizedName.includes('kati kati')) return { category: 'PROTEIN', family: 'GOAT' };
-    if (normalizedName.includes('pork')) return { category: 'PROTEIN', family: 'PORK' };
-    if (normalizedName.includes('egg') || normalizedName.includes('omelette')) return { category: 'PROTEIN', family: 'EGG' };
-    if (normalizedName.includes('meat') || normalizedName.includes('kilishi') || normalizedName.includes('kanda') || normalizedName.includes('snails') || normalizedName.includes('tripes') || normalizedName.includes('bongo meat')) return { category: 'PROTEIN', family: 'MEAT' };
+    // 5. Soups & Stews BEFORE protein words (e.g., "Fish Soup" -> SOUP, "Chicken Stew" -> STEW)
+    if (/\b(ndole|eru|kwem|sangah|okro|okra|waterleaf)\b/.test(normalizedName)) {
+      return { category: 'SOUP', family: 'LEAFY_SOUP' };
+    }
+    if (/\b(groundnut soup|peanut soup|egusi|pistache|ogbono)\b/.test(normalizedName)) {
+      return { category: 'SOUP', family: 'NUT_BASED_SOUP' };
+    }
+    if (/\b(fish soup|peppersoup|pepper soup)\b/.test(normalizedName)) {
+      return { category: 'SOUP', family: 'FISH_SOUP' };
+    }
+    if (/\b(achu|yellow soup|light soup|soup|mbongo|bongo tjobi)\b/.test(normalizedName)) {
+      return { category: 'SOUP', family: 'OTHER_SOUP' };
+    }
+    if (/\b(stew|sauce tomate|sauce)\b/.test(normalizedName)) {
+      return { category: 'STEW', family: 'TOMATO_BASED' };
+    }
 
-    if (normalizedName.includes('ndole') || normalizedName.includes('eru') || normalizedName.includes('kwem') || normalizedName.includes('sangah') || normalizedName.includes('okrol') || normalizedName.includes('okro') || normalizedName.includes('waterleaf')) return { category: 'SOUP', family: 'LEAFY_SOUP' };
-    if (normalizedName.includes('groundnut soup') || normalizedName.includes('egusi') || normalizedName.includes('ogbono')) return { category: 'SOUP', family: 'NUT_BASED_SOUP' };
-    if (normalizedName.includes('achu') || normalizedName.includes('yellow soup') || normalizedName.includes('light soup')) return { category: 'SOUP', family: 'OTHER_SOUP' };
-    if (normalizedName.includes('soup')) return { category: 'SOUP', family: 'OTHER_SOUP' };
-    if (normalizedName.includes('stew') || normalizedName.includes('sauce') || normalizedName.includes('bongo tjobi')) return { category: 'STEW', family: 'TOMATO_BASED' };
+    // 6. Vegetables & Fruits BEFORE egg/meat words (prevents "eggplant" -> EGG, "piece of avocado" -> PASTRY)
+    if (/\b(eggplants?|aubergines?|cabbage|spinach|tomatoes?|onions?|carrots?|cucumber|broccoli|green beans|salad|vegetables?|steamed vegetables)\b/.test(normalizedName)) {
+      return { category: 'VEGETABLE' };
+    }
+    if (/\b(apples?|bananas?|mangos?|mangoes|pineapples?|papayas?|watermelons?|avocados?|oranges?|guavas?|plums?|safou|prunes?|pawpaw|mandarin)\b/.test(normalizedName)) {
+      return { category: 'FRUIT' };
+    }
 
-    if (normalizedName.includes('bean') || normalizedName.includes('haricot') || normalizedName.includes('koki') || normalizedName.includes('ekwang') || normalizedName.includes('lentil') || normalizedName.includes('pea')) return { category: 'LEGUME', family: 'LEGUME_PROTEIN' };
+    // 7. Specific dishes whose Cameroonian identity differs from substrings
+    if (/\bkati kati\b/.test(normalizedName)) {
+      return { category: 'PROTEIN', family: 'CHICKEN' };
+    }
+    if (/\bekwang\b/.test(normalizedName)) {
+      return { category: 'STARCH', family: 'CASSAVA' };
+    }
 
-    if (normalizedName.includes('groundnut') || normalizedName.includes('peanut') || normalizedName.includes('tiger nut') || normalizedName.includes('walnut') || normalizedName.includes('kuli kuli')) return { category: 'SNACK', family: 'NUT' };
-    if (normalizedName.includes('cand') || normalizedName.includes('chocolate')) return { category: 'SNACK', family: 'CANDY' };
-    if (normalizedName.includes('ice cream')) return { category: 'SNACK', family: 'DAIRY_SNACK' };
-    if (normalizedName.includes('popcorn') || normalizedName.includes('chips')) return { category: 'SNACK', family: 'FRIED_SNACK' };
+    // 8. Starches
+    if (hasToken(normalizedName, /\b(rice|riz)\b/)) return { category: 'STARCH', family: 'RICE' };
+    if (hasToken(normalizedName, /\bplantains?\b/)) return { category: 'STARCH', family: 'PLANTAIN' };
+    if (hasToken(normalizedName, /\b(cassava|manioc|bobolo|miondo|garri|gari|water fufu)\b/)) return { category: 'STARCH', family: 'CASSAVA' };
+    if (hasToken(normalizedName, /\byams?\b|\bigname\b/)) return { category: 'STARCH', family: 'YAM' };
+    if (hasToken(normalizedName, /\b(sweet potato|sweet potatoes|potato|potatoes|pommes? de terre)\b/)) return { category: 'STARCH', family: 'POTATO' };
+    if (hasToken(normalizedName, /\b(pasta|spaghetti|macaroni|indomie|noodles?)\b/)) return { category: 'STARCH', family: 'PASTA' };
+    if (hasToken(normalizedName, /\b(bread|baguette|pain)\b/)) return { category: 'STARCH', family: 'BREAD' };
+    if (hasToken(normalizedName, /\b(fufu|foufou|couscous)\b/)) return { category: 'STARCH', family: 'FUFU' };
+    if (hasToken(normalizedName, /\b(corn|maize|mais|pap|koki corn|koki kon|corn chaff)\b/) && !/\bcorned\b/.test(normalizedName)) {
+      return { category: 'STARCH', family: 'CORN' };
+    }
 
-    if (normalizedName.includes('water') && !normalizedName.includes('watermelon') && !normalizedName.includes('fufu')) return { category: 'BEVERAGE', family: 'WATER' };
-    if (normalizedName.includes('juice') || normalizedName.includes('folere') || normalizedName.includes('bissap') || normalizedName.includes('lemonade') || normalizedName.includes('ginger') || normalizedName.includes('gnamakoudji')) return { category: 'BEVERAGE', family: 'JUICE' };
-    if (
-      normalizedName.includes('soda') ||
-      normalizedName.includes('malt') ||
-      normalizedName.includes('coca') ||
-      normalizedName.includes('coke') ||
-      normalizedName.includes('cola') ||
-      normalizedName.includes('fanta') ||
-      normalizedName.includes('sprite') ||
-      normalizedName.includes('top ') ||
-      normalizedName === 'top' ||
-      normalizedName.includes('planet') ||
-      normalizedName.includes('djino') ||
-      normalizedName.includes('vimto')
-    ) return { category: 'BEVERAGE', family: 'SODA' };
-    if (
-      normalizedName.includes('beer') ||
-      normalizedName.includes('wine') ||
-      normalizedName.includes('guinness') ||
-      normalizedName.includes('stout') ||
-      normalizedName.includes('lager') ||
-      normalizedName.includes('castel') ||
-      normalizedName.includes('mutzig') ||
-      normalizedName.includes('beaufort') ||
-      normalizedName.includes('kadji') ||
-      normalizedName.includes('isenbeck') ||
-      normalizedName.includes('33 export') ||
-      normalizedName.includes('matango') ||
-      normalizedName.includes('smirnoff') ||
-      normalizedName.includes('booster') ||
-      normalizedName.includes('cider')
-    ) return { category: 'BEVERAGE', family: 'ALCOHOL' };
-    if (normalizedName.includes('coffee') || normalizedName.includes('tea') || normalizedName.includes('milo') || normalizedName.includes('chocolat')) return { category: 'BEVERAGE', family: 'HOT_BEVERAGE' };
-    if (normalizedName.includes('energy drink')) return { category: 'BEVERAGE', family: 'ENERGY_DRINK' };
-    
-    if (normalizedName.includes('milk') || normalizedName.includes('cheese') || normalizedName.includes('kossam') || normalizedName.includes('yoghurt') || normalizedName.includes('yogurt') || normalizedName.includes('yaourt')) return { category: 'DAIRY' };
-    
-    if (normalizedName.includes('apple') || normalizedName.includes('banana') || normalizedName.includes('mango') || normalizedName.includes('pineapple') || normalizedName.includes('papaya') || normalizedName.includes('watermelon') || normalizedName.includes('avocado') || normalizedName.includes('orange') || normalizedName.includes('guava') || normalizedName.includes('plum')) return { category: 'FRUIT' };
+    // 9. Proteins (word-boundary safe so "soya milk" isn't grilled beef unless soy/milk handled below)
+    if (hasToken(normalizedName, /\b(soya milk|soy milk|milk|lait|cheese|fromage|kossam|yoghurt|yogurt|yaourt)\b/)) {
+      return { category: 'DAIRY' };
+    }
+    if (hasToken(normalizedName, /\b(fish|poisson|maquereau|tilapia|carp|catfish|sardines?)\b/)) return { category: 'PROTEIN', family: 'FISH' };
+    if (hasToken(normalizedName, /\b(chicken|poulet)\b/)) return { category: 'PROTEIN', family: 'CHICKEN' };
+    if (hasToken(normalizedName, /\b(corned beef|beef|steak|boeuf|suya|soya)\b/)) return { category: 'PROTEIN', family: 'BEEF' };
+    if (hasToken(normalizedName, /\b(goat|chevre)\b/)) return { category: 'PROTEIN', family: 'GOAT' };
+    if (hasToken(normalizedName, /\b(pork|porc|ham|bacon)\b/)) return { category: 'PROTEIN', family: 'PORK' };
+    if (hasToken(normalizedName, /\b(eggs?|oeufs?|omelette)\b/)) return { category: 'PROTEIN', family: 'EGG' };
+    if (hasToken(normalizedName, /\b(meat|viande|kilishi|kanda|snails?|tripes|bongo meat)\b/)) return { category: 'PROTEIN', family: 'MEAT' };
 
-    if (normalizedName.includes('salad') || normalizedName.includes('vegetable')) return { category: 'VEGETABLE' };
-
-    if (normalizedName.includes('palm oil') || normalizedName.includes('vegetable oil') || normalizedName.includes('groundnut oil') || normalizedName.includes('cooking oil')) return { category: 'OIL_FAT' };
-
-    if (normalizedName.includes('mayonnaise') || normalizedName.includes('ketchup') || normalizedName.includes('butter') || normalizedName.includes('margarine') || normalizedName.includes('piment') || normalizedName.includes('pepper sauce') || normalizedName.includes('sugar')) return { category: 'CONDIMENT' };
-    
-    if (normalizedName.includes('pizza') || normalizedName.includes('burger') || normalizedName.includes('shawarma')) return { category: 'MIXED_MEAL' };
+    // 10. Legumes
+    if (hasToken(normalizedName, /\b(beans?|haricots?|koki|lentils?|peas|chickpeas?)\b/)) {
+      return { category: 'LEGUME', family: 'LEGUME_PROTEIN' };
+    }
 
     // Fallback to rawCategory parsing
     if (normalizedCat.includes('starch') || normalizedCat.includes('swallow')) return { category: 'STARCH' };
@@ -150,12 +183,11 @@ export class FoodTaxonomy {
     if (normalizedCat.includes('drink') || normalizedCat.includes('beverage')) return { category: 'BEVERAGE' };
     if (normalizedCat.includes('fruit')) return { category: 'FRUIT' };
     if (normalizedCat.includes('vegetable')) return { category: 'VEGETABLE' };
-    
+
     return { category: 'UNKNOWN' };
   }
 
   public static classifyDatabaseFood(food: { name: string, category?: string }): TaxonomyClassification {
-    // For database foods, we do the same name/category-based inference
     return this.classifyFoodName(food.name, food.category);
   }
 
@@ -167,40 +199,35 @@ export class FoodTaxonomy {
     const { category: tCat, family: tFam } = targetClass;
 
     if (qCat === 'UNKNOWN' || tCat === 'UNKNOWN') {
-      return 'UNKNOWN'; // If either is unknown, we can't definitively rule it out by taxonomy.
+      return 'UNKNOWN';
     }
 
     if (qCat === tCat) {
       if (qFam && tFam && qFam === tFam) {
-        return 'EXACT_COMPATIBLE'; // Same Category AND Same Family
+        return 'EXACT_COMPATIBLE';
       }
-      return 'CATEGORY_COMPATIBLE'; // Same Category, Different/Unknown Family
+      return 'CATEGORY_COMPATIBLE';
     }
 
-    // Certain cross-category compatibilities
     if ((qCat === 'SOUP' && tCat === 'STEW') || (qCat === 'STEW' && tCat === 'SOUP')) {
       return 'CATEGORY_COMPATIBLE';
     }
-    
     if ((qCat === 'STARCH' && tCat === 'MIXED_MEAL') || (qCat === 'MIXED_MEAL' && tCat === 'STARCH')) {
-       return 'CATEGORY_COMPATIBLE';
+      return 'CATEGORY_COMPATIBLE';
     }
-
     if ((qCat === 'PROTEIN' && tCat === 'MIXED_MEAL') || (qCat === 'MIXED_MEAL' && tCat === 'PROTEIN')) {
-       return 'CATEGORY_COMPATIBLE';
+      return 'CATEGORY_COMPATIBLE';
     }
-
     if ((qCat === 'LEGUME' && tCat === 'MIXED_MEAL') || (qCat === 'MIXED_MEAL' && tCat === 'LEGUME')) {
-       return 'CATEGORY_COMPATIBLE';
+      return 'CATEGORY_COMPATIBLE';
     }
 
-    // Incompatible cases explicitly
     const drinks = ['BEVERAGE'];
     const nonDrinks = ['STARCH', 'PROTEIN', 'SOUP', 'STEW', 'VEGETABLE', 'LEGUME', 'GRAIN', 'MIXED_MEAL'];
-    
+
     if (drinks.includes(qCat) && nonDrinks.includes(tCat)) return 'INCOMPATIBLE';
     if (nonDrinks.includes(qCat) && drinks.includes(tCat)) return 'INCOMPATIBLE';
-    
+
     if (qCat === 'CONDIMENT' && nonDrinks.includes(tCat) && tCat !== 'MIXED_MEAL') return 'INCOMPATIBLE';
     if (nonDrinks.includes(qCat) && qCat !== 'MIXED_MEAL' && tCat === 'CONDIMENT') return 'INCOMPATIBLE';
 

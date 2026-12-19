@@ -50,7 +50,14 @@ function getStorageKey(ownerId?: string | null): string {
 }
 
 function normalizeLabel(label: string): string {
-  return label.trim().toLowerCase().replace(/\s+/g, ' ');
+  return label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function createEmptyState(ownerId: string): FoodMemoryStoreState {
@@ -94,11 +101,17 @@ function saveFoodMemoryState(state: FoodMemoryStoreState): boolean {
   const key = getStorageKey(state.ownerId);
   try {
     if (typeof localStorage === 'undefined') return false;
-    // Prune oldest records if exceeding limit
+    // Prune oldest records if exceeding limit and clean orphaned label mappings
     const entries = Object.entries(state.records);
     if (entries.length > MAX_RECORDS_PER_OWNER) {
       entries.sort((a, b) => (b[1].lastUsedAt || 0) - (a[1].lastUsedAt || 0));
       state.records = Object.fromEntries(entries.slice(0, MAX_RECORDS_PER_OWNER));
+      const keptKeys = new Set(Object.keys(state.records));
+      for (const [labelKey, foodId] of Object.entries(state.labelToFoodId)) {
+        if (!keptKeys.has(foodId)) {
+          delete state.labelToFoodId[labelKey];
+        }
+      }
     }
     localStorage.setItem(key, JSON.stringify(state));
     return true;
@@ -198,12 +211,14 @@ export function getUsualPortionSuggestion(
 
   if (params.catalogueFoodId && state.records[params.catalogueFoodId]) {
     record = state.records[params.catalogueFoodId];
-  } else if (params.detectedLabel) {
+  }
+  if (!record && params.detectedLabel) {
     const mappedId = state.labelToFoodId[normalizeLabel(params.detectedLabel)];
     if (mappedId && state.records[mappedId]) {
       record = state.records[mappedId];
     }
-  } else if (params.foodName) {
+  }
+  if (!record && params.foodName) {
     const norm = normalizeLabel(params.foodName);
     record = Object.values(state.records).find(r => normalizeLabel(r.foodName) === norm);
   }

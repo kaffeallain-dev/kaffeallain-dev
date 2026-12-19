@@ -3,13 +3,18 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "node -e \"const fs=require('fs');for(const p of ['dist','server.js'])fs.rmSync(p,{recursive:true,force:true});\"",
     "lint": "tsc --noEmit",
-    "test": "tsx test_regression.ts && tsx tests/manual-food.test.mjs && tsx tests/account-sync.test.ts && tsx tests/camera-lifecycle.test.ts && tsx tests/food-scanning.test.ts && tsx tests/insights-welcome.test.ts && tsx tests/monthly-recap.test.ts",
+    "setup:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-dev.ps1",
+    "test": "tsx test_regression.ts && tsx tests/manual-food.test.mjs && tsx tests/account-sync.test.ts && tsx tests/camera-lifecycle.test.ts && tsx tests/food-scanning.test.ts && tsx tests/insights-welcome.test.ts && tsx tests/monthly-recap.test.ts && tsx tests/billing-entitlements-camera.test.ts && tsx tests/portion-custom-state.test.ts && tsx tests/core-vision-launch-upgrades.test.ts && tsx tests/legal-privacy-a11y.test.ts && tsx tests/freemium-scan-quota.test.ts && tsx tests/pro-insights-and-hardening.test.ts && tsx tests/google-visual-suite.test.ts",
+    "test:all": "npm run test && tsx tests/camera-network-sensors.test.ts && tsx tests/companion-intelligence.test.ts && tsx tests/detect-food-security.test.ts && tsx tests/engagement-polish.test.ts && tsx tests/insights-modern-view.test.ts && tsx tests/insights-recap-demo.test.ts && tsx tests/mboa-arena.test.ts && tsx tests/pilot-focused-update.test.ts && tsx tests/production-reliability.test.ts",
     "start": "node dist/server.cjs"
   },
   "dependencies": {

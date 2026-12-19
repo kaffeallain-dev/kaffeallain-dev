@@ -39,7 +39,7 @@ export const ndole: FoodKnowledge = {
     muscleBuilding: { level: "Excellent", reason: "High protein from meat, fish, and peanuts." },
     weightMaintenance: { level: "Good", reason: "Rich in vegetables and nuts, but oil and sodium must be monitored." },
     healthyEating: { level: "Good", reason: "Rich in vegetables and nuts, but oil and sodium must be monitored." },
-    diabetesFriendly: { level: "Excellent", reason: "Low glycemic index; does not spike blood sugar." },
+    diabetesFriendly: { level: "Moderate", reason: "Lower in carbohydrates when served without large starchy sides; individual blood-sugar responses vary—consult a clinician if managing diabetes." },
     heartHealthy: { level: "Moderate", reason: "Peanuts provide heart-healthy unsaturated fats, though this is offset if excessive palm oil is used." }
   },
   
@@ -130,7 +130,7 @@ export const ndole: FoodKnowledge = {
 
   metadata: {
     researchVersion: "1.0",
-    lastUpdated: new Date().toISOString().split('T')[0],
+    lastUpdated: '2026-03-01',
     dataCompleteness: 90,
     estimatedFields: ["sodium", "calories"],
     primarySources: ["Cameroon Food Composition Table", "Local Culinary Research"]

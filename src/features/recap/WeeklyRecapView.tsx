@@ -10,7 +10,8 @@ import {
   Utensils,
   Calendar,
   TrendingUp,
-  Award
+  Award,
+  Lock
 } from 'lucide-react';
 import type { ConsumptionRecord, FoodItemTemplate, UserProfile } from '../../types';
 import { useI18n } from '../../lib/i18n';
@@ -26,6 +27,8 @@ interface WeeklyRecapViewProps {
   profile?: UserProfile;
   completedLogDates?: Record<string, boolean>;
   ownerId?: string;
+  isPro?: boolean;
+  onRequestUpgrade?: (featureLabel?: string) => void;
   onClose: () => void;
   onLogFood?: (food?: FoodItemTemplate) => void;
   now?: number;
@@ -66,6 +69,8 @@ export default function WeeklyRecapView({
   profile,
   completedLogDates,
   ownerId = 'guest',
+  isPro = true,
+  onRequestUpgrade,
   onClose,
   onLogFood,
   now
@@ -156,12 +161,17 @@ export default function WeeklyRecapView({
       {/* Top Story Progress Bar + Header */}
       <div className="px-4 pt-4 pb-2 shrink-0 space-y-3">
         {!recap.isEmpty && (
-          <div className="grid grid-cols-5 gap-1.5" aria-label={lang === 'fr' ? 'Progression du bilan' : 'Recap progress'}>
+          <div
+            role="group"
+            className="grid grid-cols-5 gap-1.5"
+            aria-label={lang === 'fr' ? 'Progression du bilan' : 'Recap progress'}
+          >
             {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
               <button
                 key={idx}
                 type="button"
-                aria-label={`Slide ${idx + 1}`}
+                aria-label={lang === 'fr' ? `Diapositive ${idx + 1}` : `Slide ${idx + 1}`}
+                aria-current={idx === slideIndex ? 'step' : undefined}
                 onClick={() => {
                   setDirection(idx >= slideIndex ? 1 : -1);
                   setSlideIndex(idx);
@@ -180,9 +190,9 @@ export default function WeeklyRecapView({
 
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            <h1 className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
               {lang === 'fr' ? 'Bilan hebdomadaire MboaFit' : 'MboaFit Weekly Review'}
-            </p>
+            </h1>
             <p className="text-xs text-emerald-200/80 font-medium truncate">{recap.periodLabel}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -263,6 +273,36 @@ export default function WeeklyRecapView({
               transition={{ duration: reduceMotion ? 0 : 0.24, ease: 'easeOut' }}
               className="my-auto"
             >
+              {/* Deep Weekly Recap PRO Gate for slides 2-5 */}
+              {slideIndex > 0 && !isPro && onRequestUpgrade ? (
+                <div
+                  data-testid="weekly-recap-pro-lock"
+                  className="bg-[#0E241B] border border-amber-400/40 rounded-3xl p-6 text-center space-y-4"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto text-amber-300">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <h2 className="text-xl font-extrabold text-white">
+                    {lang === 'fr' ? 'Bilan détaillé · MboaFit PRO' : 'Deep Weekly Recap · MboaFit PRO'}
+                  </h2>
+                  <p className="text-sm text-emerald-100/80 leading-relaxed">
+                    {lang === 'fr'
+                      ? 'Débloquez vos plats favoris, vos tendances hebdomadaires, vos recommandations et votre défi de la semaine.'
+                      : 'Unlock your top dishes, weekly eating patterns, personalized ideas, and weekly focus challenge.'}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="weekly-recap-unlock-btn"
+                    onClick={() =>
+                      onRequestUpgrade(lang === 'fr' ? 'Bilan hebdomadaire détaillé' : 'Deep Weekly Recap')
+                    }
+                    className="w-full min-h-[46px] rounded-2xl bg-[#34D399] hover:bg-emerald-300 text-[#071610] font-extrabold text-sm transition-colors"
+                  >
+                    {lang === 'fr' ? 'Débloquer MboaFit PRO' : 'Unlock MboaFit PRO'}
+                  </button>
+                </div>
+              ) : null}
+
               {/* SLIDE 1: Your week in MboaFit */}
               {slideIndex === 0 && (
                 <div
@@ -316,7 +356,7 @@ export default function WeeklyRecapView({
               )}
 
               {/* SLIDE 2: Logging activity & consistency */}
-              {slideIndex === 1 && (
+              {(isPro || !onRequestUpgrade) && slideIndex === 1 && (
                 <div
                   data-testid="weekly-recap-slide-1"
                   className="bg-[#0E241B] border border-[#153427] rounded-3xl p-6 space-y-5"
@@ -375,7 +415,7 @@ export default function WeeklyRecapView({
               )}
 
               {/* SLIDE 3: Most frequently recorded foods */}
-              {slideIndex === 2 && (
+              {(isPro || !onRequestUpgrade) && slideIndex === 2 && (
                 <div
                   data-testid="weekly-recap-slide-2"
                   className="bg-[#0E241B] border border-[#153427] rounded-3xl p-6 space-y-5"
@@ -419,7 +459,7 @@ export default function WeeklyRecapView({
               )}
 
               {/* SLIDE 4: What changed compared with previous week */}
-              {slideIndex === 3 && (
+              {(isPro || !onRequestUpgrade) && slideIndex === 3 && (
                 <div
                   data-testid="weekly-recap-slide-3"
                   className="bg-[#0E241B] border border-[#153427] rounded-3xl p-6 space-y-5"
@@ -460,7 +500,7 @@ export default function WeeklyRecapView({
               )}
 
               {/* SLIDE 5: Next practical challenge + Local meal suggestions */}
-              {slideIndex === 4 && (
+              {(isPro || !onRequestUpgrade) && slideIndex === 4 && (
                 <div
                   data-testid="weekly-recap-slide-4"
                   className="bg-[#0E241B] border border-[#153427] rounded-3xl p-6 space-y-4"

@@ -36,3 +36,7 @@ export const ADHERENCE_BAND = 0.10;
 export const COACHING_DISCLAIMER =
   'MboaFit insights are informational coaching based on your logged data, not medical advice. ' +
   'Talk to a doctor or registered dietitian before making big changes to how you eat.';
+
+export const COACHING_DISCLAIMER_FR =
+  'Les analyses MboaFit sont des repères informatifs basés sur vos repas enregistrés, et non un avis médical. ' +
+  'Consultez un médecin ou un diététicien avant de modifier fortement votre alimentation.';

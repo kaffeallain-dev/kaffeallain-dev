@@ -2,6 +2,7 @@ import { format, subDays } from 'date-fns';
 import { ConsumptionRecord, UserProfile, FoodItemTemplate } from '../types';
 import { commonFoods } from '../data/foodDatabase';
 import { NutritionKnowledgeRepository } from '../nutrition/knowledge';
+import { isSweetenedDrink, isWaterOrUnsweetenedDrink } from '../features/nutrition/foodClassifiers';
 
 export interface GoalStatus {
   status: string;
@@ -336,7 +337,7 @@ export class RecommendationEngine {
           name.includes('frit');
         if (isFried) knownFriedMealsCount++;
 
-        if (name.includes('coke') || name.includes('soda') || name.includes('fanta') || name.includes('sweet drink')) {
+        if (isSweetenedDrink(log.name || '', log.sugar ?? matched.sugar, log.calories ?? matched.calories, log.category ?? matched.category)) {
           knownSugaryDrinksCount++;
         }
       } else {
@@ -1291,8 +1292,8 @@ export class RecommendationEngine {
           };
     let educationalInsight = { title: "Did You Know?", description: "Combining protein, complex carbs, and traditional leafy sauces supports steady energy across the day." };
 
-    const sugaryDrink = sortedLogs.find(c => (c.name || '').toLowerCase().includes('coke') || (c.name || '').toLowerCase().includes('soda') || (c.name || '').toLowerCase().includes('juice'));
-    const waterAfterSugary = sugaryDrink && sortedLogs.find(c => (c.name || '').toLowerCase().includes('water') && c.timestamp > sugaryDrink.timestamp);
+    const sugaryDrink = sortedLogs.find(c => isSweetenedDrink(c.name || '', c.sugar, c.calories, c.category));
+    const waterAfterSugary = sugaryDrink && sortedLogs.find(c => isWaterOrUnsweetenedDrink(c.name || '', c.sugar, c.calories, c.category) && c.timestamp > sugaryDrink.timestamp);
     const friedFood = sortedLogs.find(c => (c.name || '').toLowerCase().includes('fried') || (c.name || '').toLowerCase().includes('puff'));
 
     if (sugaryDrink && !waterAfterSugary) {
@@ -1346,7 +1347,7 @@ export class RecommendationEngine {
          nutritionScore += 15;
       }
 
-      const sugaryDrink = mealLogs.find(c => (c.name || '').toLowerCase().includes('coke') || (c.name || '').toLowerCase().includes('soda'));
+      const sugaryDrink = mealLogs.find(c => isSweetenedDrink(c.name || '', c.sugar, c.calories, c.category));
       const friedFood = mealLogs.find(c => (c.name || '').toLowerCase().includes('fried'));
 
       if (sugaryDrink) {
@@ -1397,7 +1398,7 @@ export class RecommendationEngine {
     safeLogs.forEach(c => {
       if (c.mealCategory === 'Breakfast') breakfastCount++;
       const name = (c.name || '').toLowerCase();
-      if (name.includes('coke') || name.includes('soda') || name.includes('juice')) sugaryDrinks++;
+      if (isSweetenedDrink(c.name || '', c.sugar, c.calories, c.category)) sugaryDrinks++;
       if (name.includes('fried') || name.includes('puff')) friedFoods++;
       if (name.includes('salad') || name.includes('eru') || name.includes('vegetable')) veggieCount++;
       if ((c.protein || 0) > 20) highProteinCount++;

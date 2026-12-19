@@ -1,9 +1,48 @@
 import { safeStorageGetItem, safeStorageSetItem } from '../../lib/safeStorage';
+import type { UserSettings, UserSubscriptionInfo } from '../../types';
 
 export interface ProEntitlementState {
   ownerId: string;
   isPro: boolean;
-  source: 'default_free' | 'dev_preview' | 'firestore';
+  isOwner?: boolean;
+  source: 'default_free' | 'dev_preview' | 'firestore' | 'beta_slot' | 'owner';
+  slotNumber?: number;
+}
+
+export interface ProEntitlementOptions {
+  isOwner?: boolean;
+  ownerPreviewAsFree?: boolean;
+  firestoreIsPro?: boolean;
+  firestoreSubscription?: UserSubscriptionInfo;
+  betaSlotActive?: boolean;
+  betaSlotNumber?: number;
+  forceDevOverride?: boolean;
+  now?: number;
+}
+
+/**
+ * Checks whether a Firestore-loaded UserSettings document grants verified PRO access.
+ * Supports both simple boolean `isPro: true` and structured `subscription` objects
+ * (respecting `expiresAt` when set).
+ */
+export function hasFirestoreProAccess(
+  settings?: Pick<UserSettings, 'isPro' | 'subscription'> | null,
+  now: number = Date.now()
+): boolean {
+  if (!settings) return false;
+  const sub = settings.subscription;
+  if (
+    sub &&
+    typeof sub.expiresAt === 'number' &&
+    Number.isFinite(sub.expiresAt) &&
+    sub.expiresAt <= now
+  ) {
+    return false;
+  }
+  if (settings.isPro === true) return true;
+  if (!sub || sub.tier !== 'pro') return false;
+  const activeStatuses = new Set(['active', 'trialing', 'beta_slot']);
+  return activeStatuses.has(sub.status);
 }
 
 const DEV_PRO_OVERRIDE_PREFIX = 'mboafit_dev_pro_preview_';
@@ -17,7 +56,7 @@ export function normalizeOwnerKey(ownerId?: string | null): string {
 
 export function isDevPreviewAllowed(): boolean {
   try {
-    return Boolean((import.meta as any)?.env?.DEV);
+    return Boolean(import.meta.env.DEV);
   } catch {
     return false;
   }
@@ -70,15 +109,48 @@ export function setDevForceRecapPreview(ownerId: string | null | undefined, enab
  */
 export function getProEntitlement(
   ownerId?: string | null,
-  options?: { firestoreIsPro?: boolean; forceDevOverride?: boolean }
+  options?: ProEntitlementOptions
 ): ProEntitlementState {
   const normalizedOwner = normalizeOwnerKey(ownerId);
+  const now = options?.now ?? Date.now();
 
-  if (options?.firestoreIsPro === true) {
+  if (options?.isOwner === true) {
+    if (options.ownerPreviewAsFree === true) {
+      return {
+        ownerId: normalizedOwner,
+        isPro: false,
+        isOwner: true,
+        source: 'default_free'
+      };
+    }
     return {
       ownerId: normalizedOwner,
       isPro: true,
-      source: 'firestore'
+      isOwner: true,
+      source: 'owner'
+    };
+  }
+
+  if (
+    hasFirestoreProAccess(
+      { isPro: options?.firestoreIsPro, subscription: options?.firestoreSubscription },
+      now
+    )
+  ) {
+    return {
+      ownerId: normalizedOwner,
+      isPro: true,
+      source: 'firestore',
+      slotNumber: options?.firestoreSubscription?.slotNumber
+    };
+  }
+
+  if (options?.betaSlotActive === true) {
+    return {
+      ownerId: normalizedOwner,
+      isPro: true,
+      source: 'beta_slot',
+      slotNumber: options.betaSlotNumber
     };
   }
 
@@ -107,7 +179,7 @@ export function getProEntitlement(
 
 export function isOwnerPro(
   ownerId?: string | null,
-  options?: { firestoreIsPro?: boolean; forceDevOverride?: boolean }
+  options?: ProEntitlementOptions
 ): boolean {
   return getProEntitlement(ownerId, options).isPro;
 }
@@ -124,13 +196,14 @@ export type FeatureKey =
   | 'monthly_recap_cards'
   | 'monthly_recap_archive'
   | 'ai_coach_narration'
-  | 'extended_30d_patterns';
+  | 'extended_30d_patterns'
+  | 'advanced_camera_pro';
 
 export type FeatureTier = 'free' | 'premium';
 
 /**
  * Central access matrix separating always-free core tracking features from
- * future premium companion capabilities. Existing free features are never removed.
+ * premium companion capabilities. Existing free features are never removed.
  */
 export const FEATURE_ACCESS_MATRIX: Record<FeatureKey, FeatureTier> = {
   core_logging: 'free',
@@ -144,26 +217,27 @@ export const FEATURE_ACCESS_MATRIX: Record<FeatureKey, FeatureTier> = {
   monthly_recap_cards: 'premium',
   monthly_recap_archive: 'premium',
   ai_coach_narration: 'premium',
-  extended_30d_patterns: 'premium'
+  extended_30d_patterns: 'premium',
+  advanced_camera_pro: 'premium'
 };
 
 export interface FeatureAccessDecision {
   feature: FeatureKey;
   tier: FeatureTier;
   allowed: boolean;
-  reason: 'free_tier' | 'firestore_entitlement' | 'dev_preview' | 'requires_premium';
+  reason: 'free_tier' | 'owner_entitlement' | 'firestore_entitlement' | 'beta_slot' | 'dev_preview' | 'requires_premium';
 }
 
 /**
  * Modular entitlement gate for feature checks.
  * Never treats browser localStorage as verified payment proof: in production,
  * `isDevPreviewAllowed()` is false so only verified server/Firestore entitlement
- * flags (`firestoreIsPro`) can grant premium access.
+ * flags (`firestoreIsPro`) or server-verified beta slots (`betaSlotActive`) grant premium access.
  */
 export function canAccessFeature(
   ownerId: string | null | undefined,
   feature: FeatureKey,
-  options?: { firestoreIsPro?: boolean; forceDevOverride?: boolean }
+  options?: ProEntitlementOptions
 ): FeatureAccessDecision {
   const tier = FEATURE_ACCESS_MATRIX[feature];
   if (tier === 'free') {
@@ -176,12 +250,30 @@ export function canAccessFeature(
   }
 
   const entitlement = getProEntitlement(ownerId, options);
+  if (entitlement.isPro && entitlement.source === 'owner') {
+    return {
+      feature,
+      tier,
+      allowed: true,
+      reason: 'owner_entitlement'
+    };
+  }
+
   if (entitlement.isPro && entitlement.source === 'firestore') {
     return {
       feature,
       tier,
       allowed: true,
       reason: 'firestore_entitlement'
+    };
+  }
+
+  if (entitlement.isPro && entitlement.source === 'beta_slot') {
+    return {
+      feature,
+      tier,
+      allowed: true,
+      reason: 'beta_slot'
     };
   }
 

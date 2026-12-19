@@ -17,7 +17,11 @@ import {
   ThumbsUp,
   ThumbsDown,
   RefreshCw,
-  Calendar
+  Calendar,
+  Lock,
+  Flame,
+  ArrowLeftRight,
+  Scale
 } from 'lucide-react';
 import { format, startOfDay, subDays } from 'date-fns';
 import { fr, enUS } from 'date-fns/locale';
@@ -27,13 +31,16 @@ import {
   InsightTimeWindow
 } from '../../../lib/RecommendationEngine';
 import { commonFoods } from '../../../data/foodDatabase';
+import { getCompositeMeals } from '../../../data/compositeMeals';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useI18n } from '../../../lib/i18n';
+import { computeProInsights } from '../proInsightsEngine';
 import {
   getActiveMonthlyRecapWindow,
   isMonthlyRecapBannerDismissed,
   dismissMonthlyRecapBanner
 } from '../../recap/monthlyRecapEngine';
+import { COACHING_DISCLAIMER, COACHING_DISCLAIMER_FR } from '../../../lib/nutritionGuidelines';
 import {
   evaluatePersonalNutritionProfile,
   evaluateCompletedDayComparison,
@@ -107,8 +114,9 @@ export function computeMacroEnergyBreakdown(logs: ConsumptionRecord[]): MacroEne
     const allFinite = p !== null && c !== null && f !== null;
     const macroSum = (p ?? 0) + (c ?? 0) + (f ?? 0);
 
-    // If a meal has >0 calories but missing or all-zero macros, macro detail is missing (unknown), not 0g.
-    if (!allFinite || (Number.isFinite(cals) && cals > 0 && macroSum === 0)) {
+    // If a meal has >= 5 calories but missing or all-zero macros, macro detail is missing (unknown), not 0g.
+    // Very tiny 1-4 kcal items (e.g., black coffee / diet soda) do not get flagged as missing macros.
+    if (!allFinite || (Number.isFinite(cals) && cals >= 5 && macroSum === 0)) {
       missingMacroMealsCount += 1;
       continue;
     }
@@ -218,9 +226,21 @@ export interface InsightsViewProps {
   onOpenMonthlyRecap?: (year: number, monthIndex: number) => void;
   onOpenWeeklyRecap?: () => void;
   onOpenSettings?: () => void;
+  isPro?: boolean;
+  onRequestUpgrade?: (featureLabel?: string) => void;
+  getIdToken?: () => Promise<string | null>;
   forceMonthlyRecapPreview?: boolean;
   /** Optional deterministic timestamp for tests. */
   now?: Date | number;
+}
+
+function formatMealCategoryLabel(category: string | undefined, lang: AppLanguage): string {
+  const cat = category || 'Lunch';
+  if (lang !== 'fr') return cat;
+  if (cat === 'Breakfast') return 'Petit-déjeuner';
+  if (cat === 'Dinner') return 'Dîner';
+  if (cat === 'Snacks') return 'Collations';
+  return 'Déjeuner';
 }
 
 interface SwapIdea {
@@ -531,6 +551,9 @@ export function InsightsView({
   onOpenMonthlyRecap,
   onOpenWeeklyRecap,
   onOpenSettings,
+  isPro = false,
+  onRequestUpgrade,
+  getIdToken,
   forceMonthlyRecapPreview = false,
   now
 }: InsightsViewProps) {
@@ -557,6 +580,11 @@ export function InsightsView({
   const [aiCoachLoading, setAiCoachLoading] = useState(false);
   const [aiCoachNotice, setAiCoachNotice] = useState<string | null>(null);
 
+  const allFoodsForInsights = useMemo(
+    () => [...commonFoods, ...getCompositeMeals()],
+    []
+  );
+
   useEffect(() => {
     setCompletedDatesMap(getCompletedDatesForOwner(activeOwnerId, settings?.completedLogDates));
     setEngagementState(loadEngagementState(activeOwnerId));
@@ -564,6 +592,12 @@ export function InsightsView({
     setAiCoachNotice(null);
     setNextMealOffset(0);
   }, [activeOwnerId, settings?.completedLogDates]);
+
+  useEffect(() => {
+    if (!isPro && Boolean(onRequestUpgrade) && timeWindow === '30d') {
+      setTimeWindow('7d');
+    }
+  }, [isPro, onRequestUpgrade, timeWindow]);
 
   const monthlyRecapWindow = useMemo(
     () =>
@@ -629,14 +663,14 @@ export function InsightsView({
         safeConsumptions,
         settings?.profile,
         undefined,
-        commonFoods,
+        allFoodsForInsights,
         {
           timeWindow,
           lang,
           now: referenceNowTs
         }
       ),
-    [safeConsumptions, settings?.profile, timeWindow, lang, referenceNowTs]
+    [safeConsumptions, settings?.profile, allFoodsForInsights, timeWindow, lang, referenceNowTs]
   );
 
   // Single unified local calendar window for summary, totals, charts, top foods, macros, and day detail
@@ -921,6 +955,11 @@ export function InsightsView({
     [isTodayFinished, todayLoggedCalories, todayLogs.length, profileEvaluation, lang]
   );
 
+  useEffect(() => {
+    setAiEnhancedCoach(null);
+    setAiCoachNotice(null);
+  }, [timeWindow, lang, safeConsumptions.length]);
+
   const patternResult = useMemo(
     () =>
       detectEatingPatterns({
@@ -930,7 +969,7 @@ export function InsightsView({
         timeWindow,
         lang,
         completedLogDates: completedDatesMap,
-        availableFoods: commonFoods,
+        availableFoods: allFoodsForInsights,
         savedFoodIds: engagementState.savedFoodIds,
         dismissedFoodIds: engagementState.dismissedFoodIds,
         now: referenceNowTs
@@ -942,9 +981,34 @@ export function InsightsView({
       timeWindow,
       lang,
       completedDatesMap,
+      allFoodsForInsights,
       engagementState.savedFoodIds,
       engagementState.dismissedFoodIds,
       referenceNowTs
+    ]
+  );
+
+  const proInsights = useMemo(
+    () =>
+      computeProInsights({
+        windowLogs,
+        allLogs: safeConsumptions,
+        todayKey,
+        completedLogDates: completedDatesMap,
+        profile: settings?.profile,
+        profileEvaluation,
+        availableFoods: allFoodsForInsights,
+        longestWindowRun: patternResult.longestLoggedRun
+      }),
+    [
+      windowLogs,
+      safeConsumptions,
+      todayKey,
+      completedDatesMap,
+      settings?.profile,
+      profileEvaluation,
+      allFoodsForInsights,
+      patternResult.longestLoggedRun
     ]
   );
 
@@ -976,6 +1040,10 @@ export function InsightsView({
   };
 
   const handleRequestAiCoach = async () => {
+    if (!isPro && onRequestUpgrade) {
+      onRequestUpgrade(lang === 'fr' ? 'Coach nutritionnel IA' : 'AI Nutrition Coach Narration');
+      return;
+    }
     if (aiCoachLoading) return;
     setAiCoachLoading(true);
     setAiCoachNotice(null);
@@ -983,7 +1051,8 @@ export function InsightsView({
       patterns: patternResult,
       goal: settings?.profile?.primaryGoal || null,
       timeWindow,
-      lang
+      lang,
+      getIdToken
     });
     setAiCoachLoading(false);
     if (res.source === 'ai_enhanced') {
@@ -1074,7 +1143,7 @@ export function InsightsView({
     <div
       data-testid="insights-view"
       data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
-      className="min-h-full bg-[#071610] text-[#F4F7F5] px-4 sm:px-5 pt-4 pb-44 select-none"
+      className="min-h-full bg-[#071610] text-[#F4F7F5] px-4 sm:px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-44 select-none"
     >
       <div className="max-w-2xl mx-auto space-y-4">
         {/* TOP CHRONOLOGICAL TIMEFRAME SEGMENTED CONTROL: Today | 7 Days | 14 Days | 30 Days */}
@@ -1087,20 +1156,35 @@ export function InsightsView({
           >
             {segmentedTabs.map(win => {
               const active = timeWindow === win.id;
+              const isLocked30d = win.id === '30d' && !isPro && Boolean(onRequestUpgrade);
               return (
                 <button
                   key={win.id}
                   type="button"
                   data-testid={`window-btn-${win.id}`}
                   aria-pressed={active}
-                  onClick={() => setTimeWindow(win.id)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-[13px] transition-colors whitespace-nowrap truncate ${
+                  aria-label={
+                    isLocked30d
+                      ? lang === 'fr'
+                        ? '30 jours (PRO — débloquer)'
+                        : '30 Days (PRO — upgrade to unlock)'
+                      : win.label
+                  }
+                  onClick={() => {
+                    if (isLocked30d && onRequestUpgrade) {
+                      onRequestUpgrade(lang === 'fr' ? 'Tendances sur 30 jours' : 'Extended 30-Day Patterns');
+                      return;
+                    }
+                    setTimeWindow(win.id);
+                  }}
+                  className={`min-h-[38px] px-1.5 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs transition-colors whitespace-nowrap truncate inline-flex items-center justify-center gap-1 ${
                     active
                       ? 'bg-[#34D399] text-[#071610] font-extrabold shadow-xs'
                       : 'text-[#9BB5A8] hover:text-[#F4F7F5] font-semibold'
                   }`}
                 >
-                  {win.label}
+                  <span>{win.label}</span>
+                  {isLocked30d && <Lock className="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -1117,11 +1201,11 @@ export function InsightsView({
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#F59E0B]">
                 {t('monthly_recap_pro_badge')}
               </p>
-              <h2 className="text-sm font-extrabold text-[#F4F7F5] leading-snug">
+              <p className="text-sm font-extrabold text-[#F4F7F5] leading-snug">
                 {t('monthly_recap_banner_title', {
                   month: lang === 'fr' ? monthlyRecapWindow.monthLabelFr : monthlyRecapWindow.monthLabelEn
                 })}
-              </h2>
+              </p>
               <p className="text-xs text-[#9BB5A8] leading-snug">
                 {t('monthly_recap_banner_desc')}
               </p>
@@ -1274,7 +1358,7 @@ export function InsightsView({
                 data-testid="insights-kpi-strip"
                 className="grid grid-cols-3 gap-2 sm:gap-2.5 tabular-nums"
               >
-                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
                       {loggedDaysCount} / {windowDaysCount}
@@ -1291,7 +1375,7 @@ export function InsightsView({
                   </span>
                 </div>
 
-                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
                   <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
                     {avgLoggedDayCalories !== null
                       ? `${displayCalories.toLocaleString('en-US')} kcal`
@@ -1308,7 +1392,7 @@ export function InsightsView({
                   </span>
                 </div>
 
-                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
                   <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
                     {totalWindowCalories.toLocaleString('en-US')} kcal
                   </span>
@@ -1322,7 +1406,7 @@ export function InsightsView({
               {weeklyInsight.matchedMealsCount === 0 ? (
                 <div
                   data-testid="insights-no-recommendation-card"
-                  className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5 space-y-2"
+                  className="bg-[#0A1D15] rounded-xl p-3.5 space-y-2"
                 >
                   <p
                     data-testid="weekly-insight-summary"
@@ -1334,7 +1418,7 @@ export function InsightsView({
               ) : (
                 <p
                   data-testid="weekly-insight-summary"
-                  className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 text-xs text-[#CBE0D5] leading-relaxed"
+                  className="bg-[#0A1D15] rounded-xl px-3.5 py-2.5 text-xs text-[#CBE0D5] leading-relaxed"
                 >
                   {conciseObservation}
                 </p>
@@ -1452,15 +1536,23 @@ export function InsightsView({
                   onClick={handleRequestAiCoach}
                   className="min-h-[32px] px-2.5 py-1 rounded-xl bg-[#0A1D15] border border-[#1D4434] hover:border-[#34D399]/60 text-[11px] font-bold text-[#34D399] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3 h-3 ${aiCoachLoading ? 'animate-spin' : ''}`} />
+                  {!isPro && onRequestUpgrade ? (
+                    <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+                  ) : (
+                    <RefreshCw className={`w-3 h-3 ${aiCoachLoading ? 'animate-spin' : ''}`} />
+                  )}
                   <span>
                     {aiCoachLoading
                       ? lang === 'fr'
                         ? 'Actualisation…'
                         : 'Refreshing…'
-                      : lang === 'fr'
-                        ? 'Reformuler'
-                        : 'Fresh phrasing'}
+                      : !isPro && onRequestUpgrade
+                        ? lang === 'fr'
+                          ? 'Coach IA · PRO'
+                          : 'AI Coach · PRO'
+                        : lang === 'fr'
+                          ? 'Reformuler'
+                          : 'Fresh phrasing'}
                   </span>
                 </button>
               </div>
@@ -1492,8 +1584,14 @@ export function InsightsView({
                 </div>
               </div>
 
+              <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                {lang === 'fr'
+                  ? 'Optionnel : Google Gemini AI reformule ce résumé avec vos totaux et plats fréquents uniquement (sans nom ni e-mail).'
+                  : 'Optional: Google Gemini AI rephrases this summary using only counts and frequent dish names (no name or email).'}
+              </p>
+
               {aiCoachNotice && (
-                <p data-testid="coach-ai-fallback-notice" className="text-[11px] text-[#9BB5A8]">
+                <p data-testid="coach-ai-fallback-notice" role="status" aria-live="polite" className="text-[11px] text-[#9BB5A8]">
                   {aiCoachNotice}
                 </p>
               )}
@@ -1547,7 +1645,7 @@ export function InsightsView({
                       {lang === 'fr' ? 'Repas enregistrés aujourd’hui' : 'Today’s Logged Meals'}
                     </h2>
                     <p className="text-xs text-[#9BB5A8] tabular-nums">
-                      {windowDaySlots[0]?.fullLabel} · {totalWindowCalories.toLocaleString('en-US')} kcal
+                      {windowDaySlots[0]?.fullLabel}
                     </p>
                   </div>
                   <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
@@ -1578,11 +1676,11 @@ export function InsightsView({
                   {windowDaySlots[0]?.meals.map(meal => (
                     <li
                       key={meal.id}
-                      className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="bg-[#0A1D15] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-[#F4F7F5] truncate">{meal.name}</p>
-                        <p className="text-[11px] text-[#9BB5A8]">{meal.mealCategory}</p>
+                        <p className="text-[11px] text-[#9BB5A8]">{formatMealCategoryLabel(meal.mealCategory, lang)}</p>
                       </div>
                       <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
                         ~{Math.round(meal.calories)} kcal
@@ -1626,7 +1724,7 @@ export function InsightsView({
                 {twoWeekSplit && (
                   <div
                     data-testid="insights-14d-trend-card"
-                    className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3 space-y-2"
+                    className="bg-[#0A1D15] rounded-xl p-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-bold">
                       <span className="inline-flex items-center gap-1.5 text-[#34D399]">
@@ -1644,122 +1742,135 @@ export function InsightsView({
                 )}
 
                 {/* Tappable Bar Chart: Exact 7 slots for 7d, 14 slots for 14d, 30 slots for 30d (ZERO budget line) */}
-                <div data-testid="insights-activity-chart" className="relative pt-3">
-                  <div className="relative h-[132px] w-full flex items-end">
-                    <div
-                      className={
-                        timeWindow === '30d'
-                          ? 'relative z-20 grid grid-cols-[repeat(30,minmax(0,1fr))] gap-[2px] w-full h-full items-end'
-                          : timeWindow === '14d'
-                          ? 'relative z-20 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 w-full h-full items-end'
-                          : 'relative z-20 grid grid-cols-7 gap-1.5 sm:gap-2 w-full h-full items-end'
-                      }
-                    >
-                      {windowDaySlots.map(day => {
-                        const isSelected = selectedDaySlot?.dateKey === day.dateKey;
-                        const barHeightPct =
-                          day.isLoggedDay && day.calories !== null
-                            ? Math.min(96, Math.max(24, Math.round((day.calories / chartScaleMax) * 100)))
-                            : 0;
-
-                        return (
-                          <button
-                            key={day.dateKey}
-                            type="button"
-                            data-testid={day.isLoggedDay ? 'chart-bar-logged' : 'chart-bar-unlogged'}
-                            data-date-key={day.dateKey}
-                            aria-pressed={isSelected}
-                            onClick={() => setSelectedDateKey(day.dateKey)}
-                            aria-label={
-                              day.isLoggedDay && day.calories !== null
-                                ? `${day.fullLabel}: ${day.calories} kcal, ${day.mealCount} ${
-                                    day.mealCount === 1 ? t('unit_meal') : t('unit_meals')
-                                  }`
-                                : `${day.fullLabel}: ${lang === 'fr' ? 'aucune entrée (inconnu)' : 'no entries (unknown)'}`
-                            }
-                            className={`flex flex-col items-center justify-end h-full min-w-0 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] transition-opacity ${
-                              isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
-                            }`}
-                          >
-                            {day.isLoggedDay && day.calories !== null ? (
-                              <>
-                                {timeWindow === '7d' && (
-                                  <span className="text-[9px] sm:text-[10px] font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap mb-1 leading-none">
-                                    {day.calories.toLocaleString('en-US')}
-                                  </span>
-                                )}
-                                <div
-                                  className={`w-full rounded-t-md transition-all flex items-center justify-center ${
-                                    isSelected
-                                      ? 'bg-[#34D399] ring-2 ring-[#F4F7F5]/75'
-                                      : 'bg-[#34D399]/75'
-                                  }`}
-                                  style={{ height: `${barHeightPct}%`, minHeight: '22px' }}
-                                >
-                                  {timeWindow === '7d' && (
-                                    <span
-                                      className="w-3.5 h-3.5 rounded-full bg-[#071610] text-[#34D399] inline-flex items-center justify-center shrink-0"
-                                      aria-hidden="true"
-                                    >
-                                      <Check className="w-2.5 h-2.5 stroke-[3.2]" />
-                                    </span>
-                                  )}
-                                </div>
-                              </>
-                            ) : (
-                              <div
-                                className={`w-full h-[24px] rounded-md border border-dashed flex items-center justify-center px-0.5 ${
-                                  isSelected
-                                    ? 'border-[#34D399] bg-[#133024]'
-                                    : 'border-[#2C5443] bg-[#0A1D15]/45'
-                                }`}
-                              >
-                                {timeWindow !== '30d' && (
-                                  <span className="text-[8px] font-medium text-[#8BA699] truncate">—</span>
-                                )}
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Baseline Axis & Day Labels */}
+                <div
+                  data-testid="insights-activity-chart"
+                  className={`relative pt-3 ${timeWindow === '14d' || timeWindow === '30d' ? 'overflow-x-auto pb-1' : ''}`}
+                >
                   <div
                     className={
                       timeWindow === '30d'
-                        ? 'border-t border-[#1A3B2C] pt-1.5 flex items-center justify-between text-[10px] text-[#9BB5A8] tabular-nums'
+                        ? 'min-w-[660px]'
                         : timeWindow === '14d'
-                        ? 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1'
-                        : 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-7 gap-1.5 sm:gap-2'
+                        ? 'min-w-[420px]'
+                        : 'w-full'
                     }
                   >
-                    {timeWindow === '30d' ? (
-                      <>
-                        <span>{windowDaySlots[0]?.fullLabel}</span>
-                        <span>{windowDaySlots[14]?.fullLabel}</span>
-                        <span className="font-bold text-[#F4F7F5]">{windowDaySlots[29]?.fullLabel}</span>
-                      </>
-                    ) : (
-                      windowDaySlots.map(day => {
-                        const isSelected = selectedDaySlot?.dateKey === day.dateKey;
-                        return (
-                          <span
-                            key={`${day.dateKey}-lbl`}
-                            className={`text-center text-[10px] font-medium truncate tabular-nums ${
-                              isSelected
-                                ? 'text-[#34D399] font-bold'
-                                : day.isToday
-                                ? 'text-[#F4F7F5] font-bold'
-                                : 'text-[#9BB5A8]'
-                            }`}
-                          >
-                            {timeWindow === '14d' ? day.compactNumber : day.shortLabel}
-                          </span>
-                        );
-                      })
-                    )}
+                    <div className="relative h-[132px] w-full flex items-end">
+                      <div
+                        className={
+                          timeWindow === '30d'
+                            ? 'relative z-20 grid grid-cols-[repeat(30,minmax(0,1fr))] gap-[3px] w-full h-full items-end'
+                            : timeWindow === '14d'
+                            ? 'relative z-20 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 w-full h-full items-end'
+                            : 'relative z-20 grid grid-cols-7 gap-1.5 sm:gap-2 w-full h-full items-end'
+                        }
+                      >
+                        {windowDaySlots.map(day => {
+                          const isSelected = selectedDaySlot?.dateKey === day.dateKey;
+                          const barHeightPct =
+                            day.isLoggedDay && day.calories !== null
+                              ? Math.min(82, Math.max(22, Math.round((day.calories / chartScaleMax) * 82)))
+                              : 0;
+
+                          return (
+                            <button
+                              key={day.dateKey}
+                              type="button"
+                              data-testid={day.isLoggedDay ? 'chart-bar-logged' : 'chart-bar-unlogged'}
+                              data-date-key={day.dateKey}
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedDateKey(day.dateKey)}
+                              aria-label={
+                                day.isLoggedDay && day.calories !== null
+                                  ? `${day.fullLabel}: ${day.calories} kcal, ${day.mealCount} ${
+                                      day.mealCount === 1 ? t('unit_meal') : t('unit_meals')
+                                    }`
+                                  : `${day.fullLabel}: ${lang === 'fr' ? 'aucune entrée (inconnu)' : 'no entries (unknown)'}`
+                              }
+                              className={`flex flex-col items-center justify-end h-full min-w-0 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] transition-opacity ${
+                                isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
+                              }`}
+                            >
+                              {day.isLoggedDay && day.calories !== null ? (
+                                <>
+                                  {timeWindow === '7d' && (
+                                    <span className="text-[9px] sm:text-[10px] font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap mb-1 leading-none">
+                                      {day.calories.toLocaleString('en-US')}
+                                    </span>
+                                  )}
+                                  <div
+                                    className={`w-full rounded-t-md transition-all flex items-center justify-center ${
+                                      isSelected
+                                        ? 'bg-[#34D399] ring-2 ring-[#F4F7F5]/75'
+                                        : 'bg-[#34D399]/75'
+                                    }`}
+                                    style={{ height: `${barHeightPct}%`, minHeight: '22px' }}
+                                  >
+                                    {timeWindow === '7d' && (
+                                      <span
+                                        className="w-3.5 h-3.5 rounded-full bg-[#071610] text-[#34D399] inline-flex items-center justify-center shrink-0"
+                                        aria-hidden="true"
+                                      >
+                                        <Check className="w-2.5 h-2.5 stroke-[3.2]" />
+                                      </span>
+                                    )}
+                                  </div>
+                                </>
+                              ) : (
+                                <div
+                                  className={`w-full h-[24px] rounded-md border border-dashed flex items-center justify-center px-0.5 ${
+                                    isSelected
+                                      ? 'border-[#34D399] bg-[#133024]'
+                                      : 'border-[#4A7C66] bg-[#0A1D15]/45'
+                                  }`}
+                                >
+                                  {timeWindow !== '30d' && (
+                                    <span className="text-[8px] font-medium text-[#8BA699] truncate">—</span>
+                                  )}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Baseline Axis & Day Labels */}
+                    <div
+                      className={
+                        timeWindow === '30d'
+                          ? 'border-t border-[#1A3B2C] pt-1.5 flex items-center justify-between text-[10px] text-[#9BB5A8] tabular-nums'
+                          : timeWindow === '14d'
+                          ? 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1'
+                          : 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-7 gap-1.5 sm:gap-2'
+                      }
+                    >
+                      {timeWindow === '30d' ? (
+                        <>
+                          <span>{windowDaySlots[0]?.fullLabel}</span>
+                          <span>{windowDaySlots[14]?.fullLabel}</span>
+                          <span className="font-bold text-[#F4F7F5]">{windowDaySlots[29]?.fullLabel}</span>
+                        </>
+                      ) : (
+                        windowDaySlots.map(day => {
+                          const isSelected = selectedDaySlot?.dateKey === day.dateKey;
+                          return (
+                            <span
+                              key={`${day.dateKey}-lbl`}
+                              className={`text-center text-[10px] font-medium truncate tabular-nums ${
+                                isSelected
+                                  ? 'text-[#34D399] font-bold'
+                                  : day.isToday
+                                  ? 'text-[#F4F7F5] font-bold'
+                                  : 'text-[#9BB5A8]'
+                              }`}
+                            >
+                              {timeWindow === '14d' ? day.compactNumber : day.shortLabel}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1797,6 +1908,13 @@ export function InsightsView({
                             </span>
                           </li>
                         ))}
+                        {selectedDaySlot.meals.length > 4 && (
+                          <li className="text-[11px] font-medium text-[#8BA699] pt-0.5 tabular-nums">
+                            {lang === 'fr'
+                              ? `+${selectedDaySlot.meals.length - 4} autre(s)`
+                              : `+${selectedDaySlot.meals.length - 4} more`}
+                          </li>
+                        )}
                       </ul>
                     ) : (
                       <p className="text-[11px] text-[#9BB5A8] leading-snug">
@@ -2220,9 +2338,12 @@ export function InsightsView({
                 className="bg-gradient-to-br from-[#0E241B] to-[#123326] border border-[#34D399]/35 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#34D399]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#34D399]">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>{lang === 'fr' ? 'Votre Bilan Hebdomadaire' : 'Your Weekly Review'}</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#D9A036]/15 border border-[#D9A036]/35 text-[#F5D076] text-[9px] font-extrabold tracking-wide">
+                      {lang === 'fr' ? 'PRO · 5 cartes' : 'PRO · 5 slides'}
+                    </span>
                   </div>
                   <h2 className="text-sm sm:text-base font-extrabold text-[#F4F7F5] leading-snug">
                     {lang === 'fr'
@@ -2238,6 +2359,7 @@ export function InsightsView({
                 <button
                   type="button"
                   data-testid="insights-open-weekly-recap-btn"
+                  aria-label={lang === 'fr' ? 'Ouvrir votre bilan hebdomadaire' : 'Open your weekly review'}
                   onClick={onOpenWeeklyRecap}
                   className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#34D399] hover:bg-emerald-300 text-[#071610] text-xs font-extrabold inline-flex items-center gap-1 shrink-0 transition-colors"
                 >
@@ -2245,6 +2367,573 @@ export function InsightsView({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </section>
+            )}
+
+            {/* SECTION 6: GROUNDED PRO INSIGHTS (Only shown when PRO active or upgrade path wired) */}
+            {(isPro || Boolean(onRequestUpgrade)) && (
+              <div className="space-y-3" data-testid="insights-pro-suite">
+                {/* PRO Card 1: Drinks & Liquid Calories Breakdown (4-way + ethanol gap) */}
+                <section
+                  data-testid="pro-insight-drinks"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Droplets className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Boissons & calories liquides' : 'Drinks & Liquid Calories'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    proInsights.drinks.totalLogs > 0 ? (
+                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
+                        <p className="leading-relaxed">
+                          {lang === 'fr'
+                            ? `${proInsights.drinks.totalLogs} boisson(s) (~${proInsights.drinks.totalCalories.toLocaleString('en-US')} kcal${proInsights.drinks.shareOfWindowCaloriesPct !== null ? `, soit ${proInsights.drinks.shareOfWindowCaloriesPct} % des calories notées` : ''}) : ${proInsights.drinks.waterOrLightCount} eau/légère, ${proInsights.drinks.sweetenedCount} sucrée(s), ${proInsights.drinks.alcoholicCount} alcoolisée(s).`
+                            : `${proInsights.drinks.totalLogs} drink entry${proInsights.drinks.totalLogs === 1 ? '' : 's'} (~${proInsights.drinks.totalCalories.toLocaleString('en-US')} kcal${proInsights.drinks.shareOfWindowCaloriesPct !== null ? `, ${proInsights.drinks.shareOfWindowCaloriesPct}% of logged energy` : ''}): ${proInsights.drinks.waterOrLightCount} water/light, ${proInsights.drinks.sweetenedCount} sweetened, ${proInsights.drinks.alcoholicCount} alcoholic.`}
+                        </p>
+                        <div className="h-2 w-full rounded-full bg-[#133024] overflow-hidden flex" aria-hidden="true">
+                          {proInsights.drinks.waterOrLightCount > 0 && (
+                            <div
+                              style={{ width: `${(proInsights.drinks.waterOrLightCount / proInsights.drinks.totalLogs) * 100}%` }}
+                              className="bg-[#34D399]"
+                            />
+                          )}
+                          {proInsights.drinks.sweetenedCount > 0 && (
+                            <div
+                              style={{ width: `${(proInsights.drinks.sweetenedCount / proInsights.drinks.totalLogs) * 100}%` }}
+                              className="bg-[#F59E0B]"
+                            />
+                          )}
+                          {proInsights.drinks.alcoholicCount > 0 && (
+                            <div
+                              style={{ width: `${(proInsights.drinks.alcoholicCount / proInsights.drinks.totalLogs) * 100}%` }}
+                              className="bg-[#F5D076]"
+                            />
+                          )}
+                          {proInsights.drinks.otherDrinkCount > 0 && (
+                            <div
+                              style={{ width: `${(proInsights.drinks.otherDrinkCount / proInsights.drinks.totalLogs) * 100}%` }}
+                              className="bg-[#38BDF8]"
+                            />
+                          )}
+                        </div>
+                        {proInsights.drinks.estimatedAlcoholNonMacroKcal >= 15 && (
+                          <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                            {lang === 'fr'
+                              ? `Dont ~${proInsights.drinks.estimatedAlcoholNonMacroKcal.toLocaleString('en-US')} kcal issues de l’alcool (hors glucides/protéines/lipides).`
+                              : `Includes ~${proInsights.drinks.estimatedAlcoholNonMacroKcal.toLocaleString('en-US')} kcal estimated from alcohol beyond protein/carbs/fat.`}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#CBE0D5] leading-relaxed">
+                        {lang === 'fr'
+                          ? 'Aucune boisson enregistrée sur cette période — pensez à noter eau, jus, sodas et bières.'
+                          : 'No drink entries logged in this period — log water, juices, sodas, or beers to track liquid calories separately.'}
+                      </p>
+                    )
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Séparez eau, boissons sucrées, bières et calories d’alcool.'
+                          : 'Split water/light, sweetened drinks, beer/alcohol, and ethanol kcal.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer l’analyse boissons PRO' : 'Unlock Drinks & Liquid Breakdown'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Analyse boissons PRO' : 'Drinks & Liquid Breakdown')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 2: Meal Timing & Distinct Category Rhythm */}
+                <section
+                  data-testid="pro-insight-timing"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Horaires & moments des repas' : 'Meal Timing & Category Rhythm'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    proInsights.timing.earliestClock && proInsights.timing.latestClock ? (
+                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
+                        <p className="leading-relaxed">
+                          {lang === 'fr'
+                            ? `Amplitude globale de ${proInsights.timing.earliestClock} à ${proInsights.timing.latestClock}${proInsights.timing.medianSpanHours !== null ? ` (~${proInsights.timing.medianSpanHours} h/jour en médiane)` : ''}, surtout autour de : ${formatMealCategoryLabel(proInsights.timing.topMealCategory || 'Lunch', lang)}.`
+                            : `Overall clock span ${proInsights.timing.earliestClock} to ${proInsights.timing.latestClock}${proInsights.timing.medianSpanHours !== null ? ` (~${proInsights.timing.medianSpanHours}h median daily window)` : ''}, centered around ${formatMealCategoryLabel(proInsights.timing.topMealCategory || 'Lunch', lang)}.`}
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {proInsights.timing.categoryDayCounts.map(item => (
+                            <div
+                              key={item.category}
+                              className="rounded-xl bg-[#0B1F17] border border-[#153427] px-2.5 py-1.5"
+                            >
+                              <p className="text-[10px] font-semibold text-[#9BB5A8] truncate">
+                                {formatMealCategoryLabel(item.category, lang)}
+                              </p>
+                              <p className="text-[11px] font-bold text-[#F4F7F5]">
+                                {lang === 'fr'
+                                  ? `${item.daysCount}/${proInsights.timing.loggedDaysCount} j`
+                                  : `${item.daysCount}/${proInsights.timing.loggedDaysCount} active d`}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                        {proInsights.timing.lateEveningCount > 0 && (
+                          <p className="text-[11px] text-[#9BB5A8]">
+                            {lang === 'fr'
+                              ? `Saisies après 21h00 : ${proInsights.timing.lateEveningCount} (${proInsights.timing.lateEveningPct} %).`
+                              : `Entries at or after 21:00: ${proInsights.timing.lateEveningCount} (${proInsights.timing.lateEveningPct}%).`}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#CBE0D5]">
+                        {lang === 'fr'
+                          ? 'Pas encore assez d’horaires enregistrés sur cette période.'
+                          : 'Not enough timestamped entries in this window yet.'}
+                      </p>
+                    )
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Amplitude quotidienne, moments notés et repas après 21h.'
+                          : 'See median eating window, active-day slots, and late evening share.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer les horaires des repas PRO' : 'Unlock Meal Timing Window'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Rythme horaire PRO' : 'Meal Timing Insights')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 3: Weekday vs Weekend Logged Pace (kcal, protein, drink & fried rates) */}
+                <section
+                  data-testid="pro-insight-weekday"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <TrendingUp className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Semaine vs week-end' : 'Weekdays vs Weekends'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    <div className="space-y-1.5 text-xs text-[#CBE0D5] leading-relaxed tabular-nums">
+                      <p>
+                        {proInsights.weekdayVsWeekend.weekdayAvgCalories !== null &&
+                        proInsights.weekdayVsWeekend.weekendAvgCalories !== null
+                          ? lang === 'fr'
+                            ? `Moyenne/jour suivi : ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g prot.) en semaine (${proInsights.weekdayVsWeekend.weekdayDays} j) contre ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g prot.) le week-end (${proInsights.weekdayVsWeekend.weekendDays} j).`
+                            : `Avg per logged day: ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g protein) weekdays (${proInsights.weekdayVsWeekend.weekdayDays}d) vs ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g protein) weekends (${proInsights.weekdayVsWeekend.weekendDays}d).`
+                          : proInsights.weekdayVsWeekend.weekdayAvgCalories !== null
+                            ? lang === 'fr'
+                              ? `Semaine uniquement : ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g prot.)/jour suivi (${proInsights.weekdayVsWeekend.weekdayDays} j). Enregistrez un jour de week-end pour comparer.`
+                              : `Weekdays only so far: ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g protein) per logged day (${proInsights.weekdayVsWeekend.weekdayDays}d). Log a weekend day to compare.`
+                            : proInsights.weekdayVsWeekend.weekendAvgCalories !== null
+                              ? lang === 'fr'
+                                ? `Week-end uniquement : ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g prot.)/jour suivi (${proInsights.weekdayVsWeekend.weekendDays} j). Enregistrez un jour de semaine pour comparer.`
+                                : `Weekends only so far: ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g protein) per logged day (${proInsights.weekdayVsWeekend.weekendDays}d). Log a weekday to compare.`
+                              : lang === 'fr'
+                                ? 'Pas assez de jours enregistrés pour comparer semaine et week-end.'
+                                : 'Not enough logged days yet to compare weekdays and weekends.'}
+                      </p>
+                      {proInsights.weekdayVsWeekend.weekdayDays > 0 &&
+                        proInsights.weekdayVsWeekend.weekendDays > 0 && (
+                          <p className="text-[11px] text-[#9BB5A8]">
+                            {lang === 'fr'
+                              ? `Boissons sucrées/alcoolisées : ${proInsights.weekdayVsWeekend.weekdayDrinkRate}/j en semaine vs ${proInsights.weekdayVsWeekend.weekendDrinkRate}/j le week-end · Fritures : ${proInsights.weekdayVsWeekend.weekdayFriedRate}/j vs ${proInsights.weekdayVsWeekend.weekendFriedRate}/j.`
+                              : `Sweet/alcohol drinks: ${proInsights.weekdayVsWeekend.weekdayDrinkRate}/d weekdays vs ${proInsights.weekdayVsWeekend.weekendDrinkRate}/d weekends · Fried items: ${proInsights.weekdayVsWeekend.weekdayFriedRate}/d vs ${proInsights.weekdayVsWeekend.weekendFriedRate}/d.`}
+                          </p>
+                        )}
+                      {!proInsights.weekdayVsWeekend.isReliableComparison &&
+                        (proInsights.weekdayVsWeekend.weekdayDays > 0 || proInsights.weekdayVsWeekend.weekendDays > 0) && (
+                          <p className="text-[11px] text-[#9BB5A8]">
+                            {lang === 'fr'
+                              ? 'Au moins 2 jours de chaque côté rendent la comparaison plus fiable.'
+                              : 'Logging at least 2 days on each side makes this comparison steadier.'}
+                          </p>
+                        )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Comparez calories, protéines, boissons et fritures semaine vs week-end.'
+                          : 'Compare weekday vs weekend calories, protein, drinks, and fried habits.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer semaine vs week-end PRO' : 'Unlock Weekdays vs Weekends'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Comparatif semaine/week-end' : 'Weekday vs Weekend Trends')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 4: Top Macro Contributors & Personal Staples */}
+                <section
+                  data-testid="pro-insight-macros"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Leaf className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Principaux apports & habitudes' : 'Top Macro Contributors'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
+                      <div>
+                        <p className="text-[11px] font-bold text-[#34D399]">
+                          {lang === 'fr' ? 'Top sources de protéines' : 'Top protein sources'}
+                        </p>
+                        <p className="leading-snug">
+                          {proInsights.topContributors.protein.length > 0
+                            ? proInsights.topContributors.protein
+                                .map(p => `${p.name} (${p.totalProtein}g · ${p.count}×)`)
+                                .join(' · ')
+                            : lang === 'fr'
+                              ? 'Aucune donnée protéine enregistrée sur cette période.'
+                              : 'No protein-contributing entries in this window yet.'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-bold text-[#9BB5A8]">
+                          {lang === 'fr' ? 'Légumes feuilles & fibres' : 'Greens & fiber contributors'}
+                        </p>
+                        <p className="leading-snug">
+                          {proInsights.topContributors.fiberOrGreens.length > 0
+                            ? proInsights.topContributors.fiberOrGreens
+                                .map(f => `${f.name}${f.totalFiber > 0 ? ` (${f.totalFiber}g)` : ''} · ${f.count}×`)
+                                .join(' · ')
+                            : lang === 'fr'
+                              ? 'Ajoutez ndolé, eru ou légumes pour suivre vos fibres.'
+                              : 'Log leafy greens, beans, or fruits to surface fiber staples.'}
+                        </p>
+                      </div>
+                      {proInsights.topContributors.liquidCalories.length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-bold text-[#38BDF8]">
+                            {lang === 'fr' ? 'Principales boissons caloriques' : 'Top liquid calories'}
+                          </p>
+                          <p className="leading-snug">
+                            {proInsights.topContributors.liquidCalories
+                              .map(d => `${d.name} (~${d.totalCalories.toLocaleString('en-US')} kcal · ${d.count}×)`)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Classement de vos plats riches en protéines, fibres et boissons.'
+                          : 'See your top protein, greens/fiber, and liquid-calorie contributors.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer top apports PRO' : 'Unlock Top Macro Contributors'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Principaux apports PRO' : 'Top Macro Contributors')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 5: Catalogue-Backed Local Swap Pairings */}
+                <section
+                  data-testid="pro-insight-swaps"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ArrowLeftRight className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Échanges locaux ciblés' : 'Local Swap Pairings'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    proInsights.localSwaps.length > 0 ? (
+                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
+                        {proInsights.localSwaps.map(swap => (
+                          <div
+                            key={`${swap.fromName}-${swap.toFoodId}`}
+                            className="rounded-xl bg-[#0B1F17] border border-[#153427] p-2.5 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="font-semibold text-[#F4F7F5]">
+                                {swap.fromName} → <span className="text-[#34D399]">{swap.toName}</span>
+                              </span>
+                              <span className="text-[11px] font-bold text-[#F5D076]">
+                                {swap.kcalDelta >= 0 ? `+${swap.kcalDelta}` : swap.kcalDelta} kcal
+                                {swap.proteinDelta !== 0
+                                  ? ` · ${swap.proteinDelta > 0 ? `+${swap.proteinDelta}` : swap.proteinDelta}g prot.`
+                                  : ''}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#9BB5A8]">
+                              {swap.toServing} (~{swap.toCalories} kcal{swap.toPrepMethod ? ` · ${swap.toPrepMethod}` : ''})
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#CBE0D5] leading-relaxed">
+                        {lang === 'fr'
+                          ? 'Vos choix récents sont déjà légers ou trop variés pour proposer un échange pertinent.'
+                          : 'Your recent picks are already light or balanced—no extra swaps needed right now.'}
+                      </p>
+                    )
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Alternatives camerounaises réelles selon votre préparation et vos préférences.'
+                          : 'Real local swaps matching your dietary profile and cooking style.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer les échanges locaux PRO' : 'Unlock Local Swap Pairings'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Échanges locaux PRO' : 'Local Swap Pairings')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 6: Finished-Day Pace & Rolling Weight Trend */}
+                <section
+                  data-testid="pro-insight-pace"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Scale className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Rythme des jours terminés & poids' : 'Finished-Day Pace & Weight Trend'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    <div className="space-y-1.5 text-xs text-[#CBE0D5] leading-relaxed tabular-nums">
+                      {proInsights.paceAndWeight.isPersonalized && proInsights.paceAndWeight.targetCalories !== null ? (
+                        proInsights.paceAndWeight.completedLoggedDays > 0 ? (
+                          <p>
+                            {lang === 'fr'
+                              ? `Sur ${proInsights.paceAndWeight.completedLoggedDays} journée(s) marquée(s) comme terminée(s) : ${proInsights.paceAndWeight.within10Pct} à ±10 % de votre repère (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal), ${proInsights.paceAndWeight.above10Pct} au-dessus, ${proInsights.paceAndWeight.below10Pct} en dessous.`
+                              : `Across ${proInsights.paceAndWeight.completedLoggedDays} finished day(s): ${proInsights.paceAndWeight.within10Pct} within ±10% of your reference (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal), ${proInsights.paceAndWeight.above10Pct} above, ${proInsights.paceAndWeight.below10Pct} lighter.`}
+                          </p>
+                        ) : (
+                          <p>
+                            {lang === 'fr'
+                              ? `Marquez vos journées complètes comme « Terminée » pour voir combien suivent votre repère (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal).`
+                              : `Mark complete days as finished to track how many align with your ~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal reference.`}
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-[#9BB5A8]">
+                          {proInsights.paceAndWeight.completedLoggedDays > 0
+                            ? lang === 'fr'
+                              ? `${proInsights.paceAndWeight.completedLoggedDays} journée(s) marquée(s) terminée(s). Complétez votre profil santé adulte pour activer la comparaison au repère.`
+                              : `${proInsights.paceAndWeight.completedLoggedDays} finished day(s) marked. Complete your adult profile to enable personalized reference pacing.`
+                            : lang === 'fr'
+                              ? 'Complétez votre profil santé adulte et marquez vos journées terminées pour suivre ce rythme.'
+                              : 'Complete your adult profile and mark finished days to unlock reference pacing.'}
+                        </p>
+                      )}
+                      {proInsights.paceAndWeight.weight.hasRollingTrend &&
+                      proInsights.paceAndWeight.weight.rollingDeltaKg !== null ? (
+                        <p className="text-[11px] text-[#34D399] font-semibold">
+                          {lang === 'fr'
+                            ? `Tendance poids médiane (${proInsights.paceAndWeight.weight.entryCount} pesées sur ${proInsights.paceAndWeight.weight.spanDays} j) : ${proInsights.paceAndWeight.weight.rollingDeltaKg > 0 ? `+${proInsights.paceAndWeight.weight.rollingDeltaKg}` : proInsights.paceAndWeight.weight.rollingDeltaKg} kg (dernier : ${proInsights.paceAndWeight.weight.latestWeightKg} kg).`
+                            : `Rolling weight median (${proInsights.paceAndWeight.weight.entryCount} entries over ${proInsights.paceAndWeight.weight.spanDays}d): ${proInsights.paceAndWeight.weight.rollingDeltaKg > 0 ? `+${proInsights.paceAndWeight.weight.rollingDeltaKg}` : proInsights.paceAndWeight.weight.rollingDeltaKg} kg (latest: ${proInsights.paceAndWeight.weight.latestWeightKg} kg).`}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-[#9BB5A8]">
+                          {lang === 'fr'
+                            ? `Pesées enregistrées : ${proInsights.paceAndWeight.weight.entryCount} (tendance affichée à partir de 3 pesées sur ≥7 jours).`
+                            : `Weight entries logged: ${proInsights.paceAndWeight.weight.entryCount} (rolling median unlocks with 3+ weigh-ins across ≥7 days).`}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Alignement des jours terminés et évolution médiane du poids.'
+                          : 'Track finished-day alignment and rolling weight median trends.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer rythme et poids PRO' : 'Unlock Finished-Day Pace & Weight'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Rythme & tendance poids' : 'Finished-Day Pace & Weight')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                {/* PRO Card 7: Active Streak vs Best & 30-Day Activity Heatmap */}
+                <section
+                  data-testid="pro-insight-heatmap"
+                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
+                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Flame className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
+                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                        {lang === 'fr' ? 'Série & calendrier 30 jours' : 'Active Streak & 30-Day Heatmap'}
+                      </h2>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#D9A036]/15 border border-[#D9A036]/35 text-[10px] font-extrabold text-[#F5D076] shrink-0">
+                      PRO
+                    </span>
+                  </div>
+                  {isPro ? (
+                    <div className="space-y-2.5 text-xs text-[#CBE0D5] tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          {lang === 'fr'
+                            ? `Série en cours : ${proInsights.streakAndHeatmap.currentStreakDays} j · Record (30 j) : ${proInsights.streakAndHeatmap.best30dStreakDays} j`
+                            : `Active streak: ${proInsights.streakAndHeatmap.currentStreakDays}d · 30d best: ${proInsights.streakAndHeatmap.best30dStreakDays}d`}
+                        </span>
+                        <span className="text-[11px] text-[#9BB5A8]">
+                          {proInsights.streakAndHeatmap.logged30dCount}/30 {lang === 'fr' ? 'j actifs' : 'active d'}
+                        </span>
+                      </div>
+                      <div
+                        className="grid grid-cols-10 gap-1.5"
+                        role="group"
+                        aria-label={lang === 'fr' ? 'Calendrier d’activité sur 30 jours' : '30-day logging heatmap'}
+                      >
+                        {proInsights.streakAndHeatmap.last30Days.map(cell => (
+                          <div
+                            key={cell.dateKey}
+                            title={`${cell.dateKey}: ${cell.isLogged ? `${cell.count} logged (~${cell.calories} kcal)` : 'Unlogged'}`}
+                            aria-label={`${cell.dateKey}: ${cell.isLogged ? `${cell.count} meals, ${cell.calories} kcal` : 'unlogged'}${cell.isCompleted ? ', finished' : ''}`}
+                            className={`h-6 rounded-md text-[10px] font-bold flex items-center justify-center transition-colors ${
+                              cell.intensity === 0
+                                ? 'bg-[#0B1F17] text-[#5B7A6B] border border-[#153427]'
+                                : cell.intensity === 1
+                                  ? 'bg-emerald-800/70 text-[#CBE0D5]'
+                                  : cell.intensity === 2
+                                    ? 'bg-emerald-600/80 text-white'
+                                    : 'bg-[#34D399] text-[#071610]'
+                            } ${cell.isCompleted ? 'ring-1 ring-[#D9A036]' : ''} ${
+                              cell.isToday && !cell.isCompleted ? 'ring-1 ring-[#F4F7F5]/60' : ''
+                            }`}
+                          >
+                            {cell.dayNumber}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#9BB5A8]">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-[#0B1F17] border border-[#153427]" aria-hidden="true" />
+                          {lang === 'fr' ? 'Non noté' : 'Unlogged'}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-[#34D399]" aria-hidden="true" />
+                          {lang === 'fr' ? 'Noté' : 'Logged'}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 ring-1 ring-[#D9A036]" aria-hidden="true" />
+                          {lang === 'fr' ? 'Terminé' : 'Finished'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                        {lang === 'fr'
+                          ? 'Série active, record et grille mensuelle de régularité sur 30 jours.'
+                          : 'View active streak, best run, and your 30-day logging heatmap.'}
+                      </p>
+                      <button
+                        type="button"
+                        aria-label={lang === 'fr' ? 'Débloquer le calendrier 30 jours PRO' : 'Unlock 30-Day Heatmap'}
+                        onClick={() => onRequestUpgrade?.(lang === 'fr' ? 'Calendrier 30 jours PRO' : '30-Day Heatmap & Streak')}
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#D9A036]/15 border border-[#D9A036]/40 text-[#F5D076] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Débloquer' : 'Unlock'}</span>
+                      </button>
+                    </div>
+                  )}
+                </section>
+              </div>
             )}
           </>
         )}
@@ -2317,9 +3006,9 @@ export function InsightsView({
                       <Info className="w-4 h-4" />
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed">
-                      <h3 className="font-bold text-amber-100">
+                      <h2 className="font-bold text-amber-100">
                         {t('insights_incomplete_data_title')}
-                      </h3>
+                      </h2>
                       <p className="text-amber-100/85">
                         {t('insights_incomplete_data_desc', {
                           unclassified: weeklyInsight.unknownIngredientMealsCount
@@ -2348,6 +3037,13 @@ export function InsightsView({
             )}
           </div>
         )}
+
+        <p
+          data-testid="medical-disclaimer"
+          className="text-[11px] text-emerald-200/80 text-center leading-relaxed px-2"
+        >
+          {lang === 'fr' ? COACHING_DISCLAIMER_FR : COACHING_DISCLAIMER}
+        </p>
 
         {/* Bottom Clearance Spacer so Fixed Bottom Nav & Floating Camera Button never cover controls */}
         <div

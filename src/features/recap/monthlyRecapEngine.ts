@@ -2,6 +2,15 @@ import { ConsumptionRecord } from '../../types';
 import { safeStorageGetItem, safeStorageSetItem } from '../../lib/safeStorage';
 import { normalizeOwnerKey } from '../entitlements/proEntitlement';
 import { loadChopLabProgress } from '../arena/chopLabEngine';
+import {
+  foldText,
+  isSolidComboNotDrink,
+  isAlcoholicDrink,
+  isWaterOrUnsweetenedDrink,
+  isSweetenedDrink,
+  isVegetableOrLeafyDish,
+  isProteinRichMeal
+} from '../nutrition/foodClassifiers';
 
 export interface ActiveMonthlyRecapWindow {
   isUnlocked: boolean;
@@ -97,8 +106,8 @@ const MONTH_NAMES_FR = [
 ];
 
 const DRINK_PATTERN = /\b(coca|coke|fanta|sprite|top|planet|djino|vimto|malta|maltina|guinness|33 export|castel|mutzig|beaufort|kadji|isenbeck|palm wine|matango|wine|vin|booster|smirnoff|beer|biere|soda|juice|jus|folere|hibiscus|ginger|gnamakoudji|tea|coffee|nescafe|milo|ovaltine|water(?!\s*fufu)|eau|kossam|milk|lait|smoothie)\b/i;
-const SUGARY_OR_ALCOHOL_PATTERN = /\b(coca-cola(?!\s*zero)|coke(?!\s*zero)|fanta|sprite|top|planet|djino|vimto|malta|maltina|guinness|33 export|castel|mutzig|beaufort|kadji|isenbeck|palm wine|matango|wine|vin|booster|smirnoff|beer|biere|sweetened|sucre|soda|sweet)\b/i;
-const LIGHT_DRINK_PATTERN = /\b(water(?!\s*fufu)|eau|zero|diet|lightly sweetened|unsweetened|ginger|gnamakoudji)\b/i;
+const SUGARY_OR_ALCOHOL_PATTERN = /\b(coca-cola(?!\s*zero)|coke(?!\s*zero)|fanta|sprite|top|planet|djino|vimto|malta|maltina|guinness(?!\s*0\.0)|33 export|castel|mutzig|beaufort|kadji|isenbeck|palm wine|matango|wine|vin|booster|smirnoff|beer|biere|sweetened|sucre|soda|sweet|ginger juice|jus de gingembre|gnamakoudji)\b/i;
+const LIGHT_DRINK_PATTERN = /\b(water(?!\s*fufu)|eau|zero|diet|lightly sweetened|unsweetened|nature)\b/i;
 const PROTEIN_GREENS_PATTERN = /\b(eru|ndole|ndolé|okok|kati kati|fish|poisson|maquereau|tilapia|chicken|poulet|egg|oeuf|omelette|beans|haricot|koki|soya|suya|beef|meat|viande|sardine|okra|gombo|spinach|folong|huckleberry|njama|avocado|avocat|salad|vegetable|legume|légume)\b/i;
 const OILY_HEAVY_PATTERN = /\b(palm oil|huile|fried|frit|puff puff|beignet|mayonnaise|mayo|chin-chin|eru|ndole|ndolé|achu|mbongo|shawarma|soya)\b/i;
 
@@ -271,8 +280,8 @@ function selectGoalAlignedFocus(
 
   return {
     id: 'steady_rhythm',
-    titleEn: 'Keep your calm 3-second check-in rhythm',
-    titleFr: 'Gardez votre rythme calme de suivi en 3 secondes',
+    titleEn: 'Keep your calm quick check-in rhythm',
+    titleFr: 'Gardez votre rythme calme de suivi rapide',
     actionEn: 'Use 1-Tap Repeat or Plate Snap on your usual breakfast and lunch staples to stay mindful effortlessly.',
     actionFr: 'Utilisez la répétition en 1 tap ou Photo Assiette sur vos repas habituels pour rester régulier sans effort.',
     reasonEn: 'Showing up calmly—without perfection pressure—builds lasting food awareness.',
@@ -316,7 +325,7 @@ export function buildMonthlyRecapData(
   const activeDaySet = new Set<number>();
   const earlyDaySet = new Set<number>();
   const lateDaySet = new Set<number>();
-  const dishCounts = new Map<string, number>();
+  const dishCounts = new Map<string, { displayName: string; count: number }>();
   const categoryCounts = new Map<string, number>();
 
   let drinkLogsCount = 0;
@@ -342,26 +351,39 @@ export function buildMonthlyRecapData(
 
     const cleanName = (rec.name || '').trim();
     if (cleanName) {
-      dishCounts.set(cleanName, (dishCounts.get(cleanName) || 0) + 1);
+      const foldedName = foldText(cleanName);
+      const prevDish = dishCounts.get(foldedName);
+      if (prevDish) {
+        prevDish.count += 1;
+      } else {
+        dishCounts.set(foldedName, { displayName: cleanName, count: 1 });
+      }
     }
 
     const cat = rec.mealCategory || 'Lunch';
     categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
 
-    if (DRINK_PATTERN.test(cleanName)) {
+    const isSolidCombo = isSolidComboNotDrink(cleanName, rec.mealCategory);
+    if (!isSolidCombo && (DRINK_PATTERN.test(cleanName) || isAlcoholicDrink(cleanName, rec.category) || rec.mealCategory === 'Snacks' && (isWaterOrUnsweetenedDrink(cleanName, rec.sugar, rec.calories, rec.category) || isSweetenedDrink(cleanName, rec.sugar, rec.calories, rec.category)))) {
       drinkLogsCount += 1;
-      if (LIGHT_DRINK_PATTERN.test(cleanName)) {
+      if (isWaterOrUnsweetenedDrink(cleanName, rec.sugar, rec.calories, rec.category) || LIGHT_DRINK_PATTERN.test(cleanName)) {
         waterOrLightDrinkCount += 1;
-      } else if (SUGARY_OR_ALCOHOL_PATTERN.test(cleanName)) {
+      } else if (isSweetenedDrink(cleanName, rec.sugar, rec.calories, rec.category) || isAlcoholicDrink(cleanName, rec.category) || SUGARY_OR_ALCOHOL_PATTERN.test(cleanName)) {
         sugaryOrAlcoholCount += 1;
       }
     }
 
-    if (PROTEIN_GREENS_PATTERN.test(cleanName) || (Number(rec.protein) || 0) >= 15) {
+    if (
+      PROTEIN_GREENS_PATTERN.test(cleanName) ||
+      isVegetableOrLeafyDish(cleanName, rec.fiber, rec.category) ||
+      isProteinRichMeal(rec.protein, rec.calories, cleanName, rec.category)
+    ) {
       proteinOrGreensCount += 1;
     }
 
-    const isHeavyOrSweet = OILY_HEAVY_PATTERN.test(cleanName) || SUGARY_OR_ALCOHOL_PATTERN.test(cleanName);
+    const isHeavyOrSweet =
+      OILY_HEAVY_PATTERN.test(cleanName) ||
+      (!isSolidCombo && (SUGARY_OR_ALCOHOL_PATTERN.test(cleanName) || isSweetenedDrink(cleanName, rec.sugar, rec.calories, rec.category) || isAlcoholicDrink(cleanName, rec.category)));
     if (isHeavyOrSweet) {
       if (dayOfMonth <= 15) earlyHeavyCount += 1;
       else lateHeavyCount += 1;
@@ -372,13 +394,21 @@ export function buildMonthlyRecapData(
   const totalMeals = monthRecords.length;
   const hasEnoughData = totalMeals >= 1;
 
-  const topDishes: MonthlyTopDish[] = [...dishCounts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const topDishes: MonthlyTopDish[] = [...dishCounts.values()]
+    .sort((a, b) => b.count - a.count || a.displayName.localeCompare(b.displayName))
     .slice(0, 3)
-    .map(([name, count]) => ({ name, count }));
+    .map(d => ({ name: d.displayName, count: d.count }));
 
   const topMealCategory =
     [...categoryCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'Lunch';
+  const topMealCategoryFr =
+    topMealCategory === 'Breakfast'
+      ? 'le petit-déjeuner'
+      : topMealCategory === 'Dinner'
+        ? 'le dîner'
+        : topMealCategory === 'Snacks'
+          ? 'les collations'
+          : 'le déjeuner';
 
   let milestoneHeadlineEn = `You showed up on ${activeDays} ${activeDays === 1 ? 'day' : 'days'} in ${monthLabelEn}`;
   let milestoneHeadlineFr = `Vous avez pris soin de noter ${activeDays} ${activeDays === 1 ? 'jour' : 'jours'} en ${monthLabelFr}`;
@@ -399,15 +429,19 @@ export function buildMonthlyRecapData(
     drinkLogsCount > 0
       ? sugaryOrAlcoholCount > waterOrLightDrinkCount
         ? `You logged ${drinkLogsCount} drink${drinkLogsCount === 1 ? '' : 's'} (${sugaryOrAlcoholCount} sweetened or alcoholic) — great awareness of liquid calories.`
-        : `You logged ${drinkLogsCount} drink${drinkLogsCount === 1 ? '' : 's'}, leaning toward lighter hydration choices.`
+        : waterOrLightDrinkCount > sugaryOrAlcoholCount
+          ? `You logged ${drinkLogsCount} drink${drinkLogsCount === 1 ? '' : 's'}, leaning toward lighter hydration choices.`
+          : `You logged ${drinkLogsCount} drink${drinkLogsCount === 1 ? '' : 's'} with an even mix of sweet and lighter options.`
       : `Most of your logged moments happened around ${topMealCategory} — try snapping drinks too for a fuller picture.`;
 
   const signatureNoteFr =
     drinkLogsCount > 0
       ? sugaryOrAlcoholCount > waterOrLightDrinkCount
         ? `Vous avez enregistré ${drinkLogsCount} boisson(s) (dont ${sugaryOrAlcoholCount} sucrée(s) ou alcoolisée(s)) — belle lucidité sur les boissons.`
-        : `Vous avez enregistré ${drinkLogsCount} boisson(s), avec une belle part d’options légères.`
-      : `La plupart de vos enregistrements concernent ${topMealCategory} — pensez aussi à noter vos boissons.`;
+        : waterOrLightDrinkCount > sugaryOrAlcoholCount
+          ? `Vous avez enregistré ${drinkLogsCount} boisson(s), avec une belle part d’options légères.`
+          : `Vous avez enregistré ${drinkLogsCount} boisson(s), avec un équilibre entre options sucrées et légères.`
+      : `La plupart de vos enregistrements concernent ${topMealCategoryFr} — pensez aussi à noter vos boissons.`;
 
   const chopLabTipsSaved =
     typeof options.chopLabTipsSaved === 'number'

@@ -39,7 +39,7 @@ export const eru: FoodKnowledge = {
     muscleBuilding: { level: "Excellent", reason: "Dense in protein from assorted meats/fish." },
     weightMaintenance: { level: "Good", reason: "Extremely satiating." },
     healthyEating: { level: "Good", reason: "Nutritionally incredible, but heavily penalized for the massive amounts of palm oil typically used." },
-    diabetesFriendly: { level: "Excellent", reason: "Very low carbs, high fiber." },
+    diabetesFriendly: { level: "Good", reason: "Lower in carbohydrates with leafy greens, though typically high in fat; consult a clinician if managing diabetes." },
     heartHealthy: { level: "Moderate", reason: "Palm oil is high in saturated fat." }
   },
   
@@ -122,7 +122,7 @@ export const eru: FoodKnowledge = {
 
   metadata: {
     researchVersion: "1.0",
-    lastUpdated: new Date().toISOString().split('T')[0],
+    lastUpdated: '2026-03-01',
     dataCompleteness: 90,
     estimatedFields: ["sodium", "calories"],
     primarySources: ["Cameroon Food Composition Table", "Local Culinary Research"]

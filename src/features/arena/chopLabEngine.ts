@@ -279,8 +279,8 @@ function buildSmartPlateSwapPool(
           fr: 'Associez 1 louche de riz à une sauce tomate égouttée, poisson/œuf et 2 cuillères de chou ou waterleaf.'
         },
         whyItWorks: {
-          en: 'Combining starch with protein and crunchy greens flattens blood-sugar swings and keeps your plate generous on fewer calories.',
-          fr: 'Associer féculents, protéines et légumes croquants stabilise la glycémie et garde une assiette généreuse plus légère.'
+          en: 'Combining starch with protein and crunchy greens supports steadier energy and keeps your plate generous on fewer calories.',
+          fr: 'Associer féculents, protéines et légumes croquants favorise une énergie plus régulière et garde une assiette généreuse.'
         }
       }
     },
@@ -355,14 +355,14 @@ function buildSmartPlateSwapPool(
       id: 'swap-indomie-egg',
       dishKey: 'indomie',
       format: 'smart_plate_swap',
-      dishName: { en: 'Indomie & Egg', fr: 'Indomie & Œuf' },
+      dishName: { en: 'Instant Noodles & Egg', fr: 'Nouilles instantanées & Œuf' },
       contextLine: {
         en: 'Quick meal · flash-fried noodles + seasoning + egg',
         fr: 'Repas rapide · nouilles pré-frites + assaisonnement + œuf'
       },
       prompt: {
-        en: 'You want quick Indomie without getting hungry 2 hours later. What is the smartest tweak?',
-        fr: 'Vous voulez des Indomie rapides sans avoir faim 2 heures après. Quel est le meilleur ajustement ?'
+        en: 'You want quick instant noodles without getting hungry 2 hours later. What is the smartest tweak?',
+        fr: 'Vous voulez des nouilles instantanées rapides sans avoir faim 2 heures après. Quel est le meilleur ajustement ?'
       },
       options: [
         {
@@ -405,14 +405,14 @@ function buildSmartPlateSwapPool(
       tip: {
         id: 'tip-indomie-protein-veg',
         format: 'smart_plate_swap',
-        dishTitle: { en: 'Indomie & Egg', fr: 'Indomie & Œuf' },
+        dishTitle: { en: 'Instant Noodles & Egg', fr: 'Nouilles instantanées & Œuf' },
         takeaway: {
-          en: 'Stick to 1 pack of Indomie + 2 eggs + a handful of cabbage/carrots + half the oil packet.',
-          fr: 'Restez sur 1 paquet d’Indomie + 2 œufs + une poignée de chou/carottes + moitié du sachet d’huile.'
+          en: 'Stick to 1 pack of instant noodles + 2 eggs + a handful of cabbage/carrots + half the oil packet.',
+          fr: 'Restez sur 1 paquet de nouilles instantanées + 2 œufs + une poignée de chou/carottes + moitié du sachet d’huile.'
         },
         whyItWorks: {
-          en: 'Eggs and fibrous vegetables slow carbohydrate absorption, preventing the fast energy dip that follows plain instant noodles.',
-          fr: 'Les œufs et les légumes fibreux ralentissent l’absorption des glucides et évitent le coup de barre rapide.'
+          en: 'Eggs and fibrous vegetables add protein and bulk, helping you stay satisfied longer than plain instant noodles.',
+          fr: 'Les œufs et les légumes fibreux apportent protéines et volume pour tenir plus longtemps qu’avec des nouilles seules.'
         }
       }
     },
@@ -714,8 +714,8 @@ function buildTwoPlateShowdownPool(goal: ChopLabGoal | undefined): ChopLabCard[]
           },
           isBest: true,
           feedback: {
-            en: 'Winner: ~145 fewer kcal than the fried plate, higher protein, and nearly 4× the fiber from beans.',
-            fr: 'Gagnant : ~145 kcal en moins que l’assiette frite, plus de protéines et près de 4× plus de fibres.'
+            en: 'Winner: ~145 fewer kcal than the fried plate, higher protein, and more fiber from beans.',
+            fr: 'Gagnant : ~145 kcal en moins que l’assiette frite, plus de protéines et davantage de fibres.'
           }
         },
         {
@@ -782,8 +782,8 @@ function buildTwoPlateShowdownPool(goal: ChopLabGoal | undefined): ChopLabCard[]
           },
           isBest: false,
           feedback: {
-            en: 'Pastry plus sweet soda packs quick sugars and oil with almost no protein, triggering a quick energy dip.',
-            fr: 'Gâteau et soda cumulent sucres rapides et huile sans protéines, entraînant un creux rapide.'
+            en: 'Pastry plus sweet soda packs quick sugars and oil with almost no protein, which may leave you hungry sooner.',
+            fr: 'Gâteau et soda cumulent sucres rapides et huile avec peu de protéines, ce qui peut vous redonner faim plus vite.'
           }
         }
       ],
@@ -824,13 +824,13 @@ function buildTwoPlateShowdownPool(goal: ChopLabGoal | undefined): ChopLabCard[]
           },
           isBest: true,
           feedback: {
-            en: 'Exact match: whole maize kernels and beans digest slowly and deliver nearly 5× more fiber than instant noodles.',
-            fr: 'Exact : maïs entier et haricots se digèrent lentement avec près de 5× plus de fibres que les nouilles.'
+            en: 'Exact match: whole maize kernels and beans digest slowly and deliver noticeably more fiber than instant noodles.',
+            fr: 'Exact : maïs entier et haricots se digèrent lentement et apportent nettement plus de fibres que les nouilles.'
           }
         },
         {
           id: 'plate-double-indomie',
-          label: { en: '2 Packs Indomie & Fried Egg', fr: '2 Paquets d’Indomie & Œuf Frit' },
+          label: { en: '2 Packs Instant Noodles & Fried Egg', fr: '2 Paquets de Nouilles Instantanées & Œuf Frit' },
           sublabel: {
             en: '~780 kcal · flash-fried noodles · low fiber (~3g)',
             fr: '~780 kcal · nouilles pré-frites · peu de fibres (~3 g)'
@@ -845,10 +845,10 @@ function buildTwoPlateShowdownPool(goal: ChopLabGoal | undefined): ChopLabCard[]
       tip: {
         id: 'tip-showdown-corn-chaff',
         format: 'two_plate_showdown',
-        dishTitle: { en: 'Corn Chaff vs. 2-Pack Indomie', fr: 'Corn Chaff vs 2 Paquets d’Indomie' },
+        dishTitle: { en: 'Corn Chaff vs. Double Instant Noodles', fr: 'Corn Chaff vs Double Nouilles' },
         takeaway: {
-          en: 'Choose Corn Chaff (or 1-pack Indomie + 2 eggs + greens) over 2 plain packs of instant noodles.',
-          fr: 'Choisissez le Corn Chaff (ou 1 paquet d’Indomie + 2 œufs + légumes) plutôt que 2 paquets nature.'
+          en: 'Choose Corn Chaff (or 1-pack noodles + 2 eggs + greens) over 2 plain packs of instant noodles.',
+          fr: 'Choisissez le Corn Chaff (ou 1 paquet de nouilles + 2 œufs + légumes) plutôt que 2 paquets nature.'
         },
         whyItWorks: {
           en: 'Intact maize and legume fibers release glucose gradually instead of creating a sharp mid-afternoon dip.',
@@ -1028,8 +1028,8 @@ function buildAfterMealDigestionPool(goal: ChopLabGoal | undefined): ChopLabCard
           },
           isBest: false,
           feedback: {
-            en: 'Extra late sugar spikes blood glucose and can fragment deep sleep.',
-            fr: 'Le sucre tardif fait varier la glycémie et peut fragmenter le sommeil.'
+            en: 'Extra late sugar adds quick calories late in the evening and may feel heavy before bed.',
+            fr: 'Le sucre tardif ajoute des calories rapides en soirée et peut peser avant le coucher.'
           }
         }
       ],

@@ -360,3 +360,147 @@ export function calculateGramScaledNutrients(
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// Custom portion state machine (servings <-> grams)
+//
+// ONE canonical `multiplier` drives display, ratio helper, nutrients and save.
+// The `servings` / `grams` strings are only the *visible* text of each input.
+// Editing a field sets the multiplier from that field's exact value; switching
+// mode never touches the multiplier, it only re-renders the other field's text.
+// This is what makes servings -> grams -> servings lossless and prevents a
+// stale hidden field from leaking into the calculation.
+// ---------------------------------------------------------------------------
+
+export type CustomPortionMode = 'servings' | 'grams';
+
+export interface CustomPortionState {
+  mode: CustomPortionMode;
+  /** Visible text of the servings input. */
+  servings: string;
+  /** Visible text of the grams input ('' when the food has no gram basis). */
+  grams: string;
+  /** Canonical multiplier (null when the current entry is invalid/empty). */
+  multiplier: number | null;
+}
+
+/** Formats a multiplier for the servings input (max 3 decimals, no trailing zeros). */
+export function formatServingsText(multiplier: number): string {
+  if (!isValidServingMultiplier(multiplier)) return '';
+  return parseFloat(multiplier.toFixed(3)).toString();
+}
+
+/** Formats grams for the grams input (max 1 decimal, no trailing zeros). */
+export function formatGramsText(grams: number): string {
+  if (!isValidPositiveGrams(grams)) return '';
+  return parseFloat(grams.toFixed(1)).toString();
+}
+
+function hasGramBasis(baseGrams: number | null | undefined): baseGrams is number {
+  return isValidPositiveGrams(baseGrams);
+}
+
+/**
+ * Live-typing parser: like parsePositiveGramsInput but tolerates a trailing
+ * decimal separator ("1." while the user is mid-way to "1.5") so the field does
+ * not flash invalid on every keystroke. Still rejects junk, exponents, signs,
+ * zero, negatives and non-finite values.
+ */
+export function parseLivePortionInput(raw: string | number | null | undefined): number | null {
+  if (typeof raw === 'number') return isValidPositiveGrams(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().replace(',', '.');
+  if (!/^\d+(?:\.\d*)?$|^\.\d+$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return isValidPositiveGrams(parsed) ? parsed : null;
+}
+
+/** Builds a consistent state from a known multiplier (presets, reload, food change). */
+export function createCustomPortionState(
+  multiplier: number | null,
+  baseGrams: number | null | undefined,
+  mode: CustomPortionMode = 'servings'
+): CustomPortionState {
+  const valid = multiplier !== null && isValidServingMultiplier(multiplier);
+  return {
+    mode: hasGramBasis(baseGrams) ? mode : 'servings',
+    servings: valid ? formatServingsText(multiplier as number) : '',
+    grams: valid && hasGramBasis(baseGrams) ? formatGramsText((multiplier as number) * baseGrams) : '',
+    multiplier: valid ? (multiplier as number) : null
+  };
+}
+
+const MIN_PORTION_MULTIPLIER = 0.01;
+
+/** User typed in the servings input. */
+export function editCustomServings(
+  state: CustomPortionState,
+  raw: string,
+  baseGrams: number | null | undefined
+): CustomPortionState {
+  const parsed = parseLivePortionInput(raw);
+  const multiplier = parsed !== null && parsed >= MIN_PORTION_MULTIPLIER ? parsed : null;
+  return {
+    mode: state.mode,
+    servings: raw,
+    grams: multiplier !== null && hasGramBasis(baseGrams) ? formatGramsText(multiplier * baseGrams) : '',
+    multiplier
+  };
+}
+
+/** User typed in the grams input. Ignored (state unchanged) when there is no gram basis. */
+export function editCustomGrams(
+  state: CustomPortionState,
+  raw: string,
+  baseGrams: number | null | undefined
+): CustomPortionState {
+  if (!hasGramBasis(baseGrams)) return state;
+  const g = parseLivePortionInput(raw);
+  const ratio = g !== null ? g / baseGrams : null;
+  const multiplier = ratio !== null && ratio >= MIN_PORTION_MULTIPLIER ? ratio : null;
+  return {
+    mode: state.mode,
+    grams: raw,
+    servings: multiplier !== null ? formatServingsText(multiplier) : '',
+    multiplier
+  };
+}
+
+/** Switches the visible input. The canonical multiplier is never modified. */
+export function switchCustomPortionMode(
+  state: CustomPortionState,
+  target: CustomPortionMode,
+  baseGrams: number | null | undefined
+): CustomPortionState {
+  if (target === 'grams' && !hasGramBasis(baseGrams)) {
+    return { ...state, mode: 'servings' };
+  }
+  if (state.multiplier === null) {
+    // Invalid entry: do not resurrect stale text; show empty so the user must re-enter.
+    return { mode: target, servings: '', grams: '', multiplier: null };
+  }
+  return createCustomPortionState(state.multiplier, baseGrams, target);
+}
+
+/** +/- stepper for servings (0.25 steps, floor 0.1). Starts from 1 when the entry is invalid. */
+export function stepCustomServings(
+  state: CustomPortionState,
+  delta: number,
+  baseGrams: number | null | undefined
+): CustomPortionState {
+  const cur = state.multiplier !== null ? state.multiplier : 1;
+  const next = Math.max(0.1, parseFloat((cur + delta).toFixed(2)));
+  return { ...editCustomServings(state, String(next), baseGrams), mode: state.mode };
+}
+
+/** +/- stepper for grams (whole grams, floor 10 g). Starts from the basis when invalid. */
+export function stepCustomGrams(
+  state: CustomPortionState,
+  delta: number,
+  baseGrams: number | null | undefined
+): CustomPortionState {
+  if (!hasGramBasis(baseGrams)) return state;
+  const curG = state.multiplier !== null ? state.multiplier * baseGrams : baseGrams;
+  const nextG = Math.max(10, Math.round(curG + delta));
+  return { ...editCustomGrams(state, String(nextG), baseGrams), mode: state.mode };
+}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronRight,
   RefreshCcw,
@@ -9,7 +9,12 @@ import {
   Search,
   Split,
   Scale,
-  X
+  X,
+  ScanSearch,
+  Globe,
+  MessageCircle,
+  Loader2,
+  ExternalLink
 } from 'lucide-react';
 import { FoodRecognitionResult, RecognizedItemDetails } from '../features/vision/domain/pipeline/FoodRecognitionPipelineTypes';
 import { PortionPresetKey } from '../features/vision/domain/estimation/PortionEstimationTypes';
@@ -44,6 +49,11 @@ import {
   getUsualPortionSuggestion,
   type UsualPortionSuggestion
 } from '../features/vision/data/foodMemoryStore';
+import {
+  askVisualPhotoQuestion,
+  lookupFoodWithGoogleSearch,
+  type GroundedFoodLookupResult
+} from '../features/vision/data/googleVisualClient';
 
 interface Props {
   result: FoodRecognitionResult;
@@ -93,7 +103,7 @@ function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolea
     touchedGrams: false,
     touchedRefGrams: false,
     isPreselected,
-    userConfirmedIdentity: false,
+    userConfirmedIdentity: Boolean(isPreselected && item.nutritionStatus === 'matched' && item.estimatedPortion?.isConfirmed === true),
     conflictMessage: null,
     conflictCompositeId: null,
     conflictCompositeName: null
@@ -102,6 +112,16 @@ function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolea
 
 export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerId = 'guest' }: Props) {
   const { t, lang } = useI18n();
+  const [showSpatialBoxes, setShowSpatialBoxes] = useState(true);
+  const [selectedBoxIdx, setSelectedBoxIdx] = useState<number | null>(null);
+  const [qaOpen, setQaOpen] = useState(false);
+  const [qaQuestion, setQaQuestion] = useState('');
+  const [qaLoading, setQaLoading] = useState(false);
+  const [qaAnswer, setQaAnswer] = useState<string | null>(null);
+  const [qaError, setQaError] = useState<string | null>(null);
+  const [groundingByIdx, setGroundingByIdx] = useState<
+    Record<number, { loading: boolean; error?: string; data?: GroundedFoodLookupResult }>
+  >({});
 
   const initialReview = useMemo(() => {
     const nextItems: RecognizedItemDetails[] = [];
@@ -117,43 +137,60 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         estimatedPortion: { ...rawItem.estimatedPortion }
       };
 
-      const strongCheck = isStrongUnambiguousCanonicalMatch(rawItem, result.items, foodDatabase);
-      if (strongCheck.isStrong && strongCheck.catalogFood) {
-        const catalogFood = strongCheck.catalogFood;
-        const documentedGrams = parseServingGrams(catalogFood.servingSizeText);
-        // Preselect ONLY strong unambiguous canonical catalogue match and show portion selector immediately
-        // with editable catalogue serving estimate where documented. NEVER infer grams from photo.
-        cloned.foodKnowledge = mapCatalogFoodToKnowledge(catalogFood);
-        cloned.nutritionStatus = 'matched';
-        cloned.match = {
-          ...cloned.match,
-          foodKnowledgeId: catalogFood.id,
-          matchedName: catalogFood.name
-        };
-        cloned.estimatedPortion = {
-          estimatedWeight: null,
-          confidence: 0,
-          portionConfidenceLevel: 'unmeasured',
-          baseServingGrams: documentedGrams,
-          referenceServingGrams: null,
-          isConfirmed: false,
-          selectedPreset: documentedGrams ? 'regular' : 'custom',
-          portionDescription: t('scan_portion_unmeasured'),
-          errorMargin: null
-        };
+      const alreadyConfirmed =
+        cloned.nutritionStatus === 'matched' &&
+        Boolean(cloned.foodKnowledge) &&
+        cloned.estimatedPortion?.isConfirmed === true;
+
+      if (alreadyConfirmed) {
         nextItems.push(cloned);
-        nextUiStates.push(createInitialUiState(cloned, true, documentedGrams));
+        nextUiStates.push(createInitialUiState(cloned, true, cloned.estimatedPortion.estimatedWeight));
       } else {
-        nextItems.push(cloned);
-        nextUiStates.push(createInitialUiState(cloned, false, null));
+        const strongCheck = isStrongUnambiguousCanonicalMatch(rawItem, result.items, foodDatabase);
+        if (strongCheck.isStrong && strongCheck.catalogFood) {
+          const catalogFood = strongCheck.catalogFood;
+          const documentedGrams = parseServingGrams(catalogFood.servingSizeText);
+          // Preselect ONLY strong unambiguous canonical catalogue match and show portion selector immediately
+          // with editable catalogue serving estimate where documented. NEVER infer grams from photo.
+          cloned.foodKnowledge = mapCatalogFoodToKnowledge(catalogFood);
+          cloned.nutritionStatus = 'matched';
+          cloned.match = {
+            ...cloned.match,
+            foodKnowledgeId: catalogFood.id,
+            matchedName: catalogFood.name
+          };
+          cloned.estimatedPortion = {
+            estimatedWeight: null,
+            confidence: 0,
+            portionConfidenceLevel: 'unmeasured',
+            baseServingGrams: documentedGrams,
+            referenceServingGrams: null,
+            isConfirmed: false,
+            selectedPreset: documentedGrams ? 'regular' : 'custom',
+            portionDescription: t('scan_portion_unmeasured'),
+            errorMargin: null
+          };
+          nextItems.push(cloned);
+          nextUiStates.push(createInitialUiState(cloned, true, documentedGrams));
+        } else {
+          nextItems.push(cloned);
+          nextUiStates.push(createInitialUiState(cloned, false, null));
+        }
       }
     }
 
     return { nextItems, nextUiStates };
-  }, [result.items]);
+  }, [result.items, t]);
 
   const [items, setItems] = useState<RecognizedItemDetails[]>(() => initialReview.nextItems);
   const [uiStates, setUiStates] = useState<ItemUiState[]>(() => initialReview.nextUiStates);
+
+  useEffect(() => {
+    setItems(initialReview.nextItems);
+    setUiStates(initialReview.nextUiStates);
+  // Reset only when a new recognition result arrives, not when locale `t` changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
 
   const updateUiState = (index: number, patch: Partial<ItemUiState>) => {
     setUiStates(prev => {
@@ -167,9 +204,9 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
     const knowledge = foodDatabase.find(f => f.id === foodKnowledgeId);
     if (!knowledge) return;
 
-    // Prevent counting a composite dish and any of its components together across review items
+    // Prevent counting a composite dish and any of its components together across included review items
     const otherMatchedIds = items
-      .filter((it, i) => i !== index && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
+      .filter((it, i) => i !== index && (uiStates[i]?.included ?? true) && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
       .map(it => it.foodKnowledge!.id);
     const conflict = findCompositeComponentConflict(foodKnowledgeId, otherMatchedIds, foodDatabase);
     if (conflict) {
@@ -194,6 +231,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         ...current,
         foodKnowledge: mappedKnowledge,
         nutritionStatus: 'matched',
+        isUncataloguedEstimate: false,
         estimatedPortion: {
           estimatedWeight: null,
           confidence: 0,
@@ -221,6 +259,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
       gramsDraft: documentedGrams ? String(documentedGrams) : '',
       refGramsDraft: '',
       selectedPreset: documentedGrams ? 'regular' : 'custom',
+      selectedUnitLabel: null,
       pickerMode: 'none',
       pickerQuery: '',
       splitSelectedIds: [],
@@ -262,6 +301,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         ...current,
         foodKnowledge: mappedKnowledge,
         nutritionStatus: 'matched',
+        isUncataloguedEstimate: false,
         estimatedPortion: {
           estimatedWeight: null,
           confidence: 0,
@@ -302,6 +342,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         touchedGrams: false,
         touchedRefGrams: false,
         isPreselected: false,
+        userConfirmedIdentity: true,
         conflictMessage: null,
         conflictCompositeId: null,
         conflictCompositeName: null
@@ -319,6 +360,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         ...updated[index],
         foodKnowledge: undefined,
         nutritionStatus: 'needs_confirmation',
+        isUncataloguedEstimate: false,
         estimatedPortion: PortionEstimationEngine.createUnmeasuredPortion(null)
       };
       return updated;
@@ -327,10 +369,12 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
       gramsDraft: '',
       refGramsDraft: '',
       selectedPreset: 'custom',
+      selectedUnitLabel: null,
       pickerMode: 'none',
       touchedGrams: false,
       touchedRefGrams: false,
       isPreselected: false,
+      userConfirmedIdentity: false,
       conflictMessage: null,
       conflictCompositeId: null,
       conflictCompositeName: null
@@ -341,6 +385,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
     updateUiState(index, {
       gramsDraft: String(grams),
       selectedPreset: preset,
+      selectedUnitLabel: null,
       touchedGrams: true
     });
     setItems(prev => {
@@ -464,6 +509,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
     updateUiState(index, {
       gramsDraft: raw,
       selectedPreset: 'custom',
+      selectedUnitLabel: null,
       touchedGrams: true
     });
     setItems(prev => {
@@ -546,11 +592,13 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
     const item = items[index];
     if (!item || !item.foodKnowledge) return;
     const baseGrams = item.estimatedPortion.baseServingGrams;
-    const targetGrams = usual.usualGrams > 0 ? usual.usualGrams : baseGrams || 100;
+    const baseMl = parseServingVolumeMl(item.foodKnowledge.servingSizes?.medium);
+    const docBasis = baseGrams ?? baseMl;
+    const targetGrams = usual.usualGrams > 0 ? usual.usualGrams : docBasis || 100;
     const unitLabel = usual.usualUnitLabel || null;
     updateUiState(index, {
       gramsDraft: String(targetGrams),
-      refGramsDraft: baseGrams ? '' : String(baseGrams || targetGrams),
+      refGramsDraft: baseGrams ? '' : String(docBasis || targetGrams),
       selectedPreset: (usual.usualPresetKey as PortionPresetKey) || 'custom',
       selectedUnitLabel: unitLabel,
       touchedGrams: true,
@@ -563,7 +611,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         estimatedPortion: {
           ...updated[index].estimatedPortion,
           estimatedWeight: targetGrams,
-          referenceServingGrams: baseGrams ? null : targetGrams,
+          referenceServingGrams: baseGrams ? null : docBasis || targetGrams,
           confirmedUnitLabel: unitLabel,
           confidence: 0.75,
           portionConfidenceLevel: 'user_entered',
@@ -629,7 +677,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
 
     // Prevent selecting a composite dish together with any of its components
     const otherMatchedIds = items
-      .filter((it, i) => i !== index && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
+      .filter((it, i) => i !== index && (uiStates[i]?.included ?? true) && it.nutritionStatus === 'matched' && it.foodKnowledge?.id)
       .map(it => it.foodKnowledge!.id);
     const conflict = findCompositeComponentConflict(
       foodId,
@@ -717,6 +765,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         touchedGrams: false,
         touchedRefGrams: false,
         isPreselected: false,
+        userConfirmedIdentity: true,
         conflictMessage: null,
         conflictCompositeId: null,
         conflictCompositeName: null
@@ -767,31 +816,170 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
   };
 
   const filterCatalogue = useMemo(() => {
+    const fold = (value: string) =>
+      value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return (query: string) => {
-      const q = query.trim().toLowerCase();
+      const q = fold(query.trim());
       if (!q) return foodDatabase.slice(0, 12);
       return foodDatabase
         .filter(f => {
-          if (f.name.toLowerCase().includes(q)) return true;
-          return (f.aliases || []).some(a => a.toLowerCase().includes(q));
+          if (fold(f.name).includes(q)) return true;
+          return (f.aliases || []).some(a => fold(a).includes(q));
         })
         .slice(0, 15);
     };
   }, []);
 
+  const usualSuggestionsByIdx = useMemo(() => {
+    return items.map(item =>
+      item.foodKnowledge
+        ? getUsualPortionSuggestion(ownerId, {
+            catalogueFoodId: item.foodKnowledge.id,
+            foodName: item.foodKnowledge.name,
+            detectedLabel: item.detectedLabel
+          })
+        : null
+    );
+  }, [ownerId, items]);
+
+  const handleAskVisualQuestion = async (questionText?: string) => {
+    const q = (questionText ?? qaQuestion).trim();
+    if (q.length < 2 || qaLoading) return;
+    setQaQuestion(q);
+    setQaLoading(true);
+    setQaError(null);
+    setQaAnswer(null);
+    const res = await askVisualPhotoQuestion({
+      imageDataUrl: result.image.image,
+      question: q,
+      detectedItems: items.map(it => it.foodKnowledge?.name || it.detectedLabel).slice(0, 6),
+      lang
+    });
+    setQaLoading(false);
+    if (res.ok) setQaAnswer(res.answer);
+    else setQaError(res.error);
+  };
+
+  const handleGoogleGroundItem = async (idx: number, query: string) => {
+    setGroundingByIdx(prev => ({ ...prev, [idx]: { loading: true } }));
+    const res = await lookupFoodWithGoogleSearch({ query, lang });
+    if (res.ok) {
+      setGroundingByIdx(prev => ({ ...prev, [idx]: { loading: false, data: res.data } }));
+    } else {
+      setGroundingByIdx(prev => ({ ...prev, [idx]: { loading: false, error: res.error } }));
+    }
+  };
+
+  const handleApplyGroundedEstimate = (idx: number, grounded: GroundedFoodLookupResult) => {
+    const item = items[idx];
+    if (!item || !grounded.found) return;
+    const est = {
+      portionLabel: grounded.servingSizeText || '1 standard serving',
+      calories: Math.round(grounded.calories),
+      protein: grounded.protein,
+      carbs: grounded.carbs,
+      fat: grounded.fat,
+      isEstimate: true as const
+    };
+    const estKnowledge = buildUncataloguedFoodKnowledge(grounded.name || item.detectedLabel, est);
+    setItems(prev => {
+      const updated = [...prev];
+      updated[idx] = {
+        ...updated[idx],
+        uncataloguedEstimate: est,
+        foodKnowledge: estKnowledge,
+        nutritionStatus: 'matched',
+        isUncataloguedEstimate: true,
+        estimatedPortion: {
+          estimatedWeight: 100,
+          confidence: 0.55,
+          portionConfidenceLevel: 'serving_estimate',
+          baseServingGrams: null,
+          referenceServingGrams: 100,
+          confirmedServings: 1,
+          confirmedUnitLabel: est.portionLabel,
+          isConfirmed: true,
+          selectedPreset: 'regular',
+          portionDescription: t('scan_portion_unit_confirmed', { unit: est.portionLabel }),
+          errorMargin: null
+        }
+      };
+      return updated;
+    });
+    updateUiState(idx, {
+      included: true,
+      gramsDraft: '100',
+      refGramsDraft: '100',
+      selectedPreset: 'regular',
+      selectedUnitLabel: est.portionLabel,
+      userConfirmedIdentity: true
+    });
+  };
+
+  const hasAnySpatialBox = items.some(it => Array.isArray(it.box2d) && it.box2d.length === 4);
+
   return (
     <div className="absolute inset-0 bg-white z-40 flex flex-col h-full">
-      {/* Header Image */}
+      {/* Header Image with Interactive Gemini Spatial Bounding Boxes */}
       <div className="relative h-[32%] rounded-b-[40px] overflow-hidden shadow-sm shrink-0">
-        <img src={result.image.image} alt="Captured meal" className="w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-6">
-          <h2 className="text-white text-2xl font-bold">{t('scan_detected_foods')}</h2>
+        <img src={result.image.image} alt={t('results_captured_meal_alt')} className="w-full h-full object-cover" />
+        {hasAnySpatialBox && showSpatialBoxes && (
+          <div data-testid="results-spatial-overlay" className="absolute inset-0 pointer-events-none z-10">
+            {items.map((item, idx) => {
+              if (!item.box2d) return null;
+              const [yMin, xMin, yMax, xMax] = item.box2d;
+              const isSelected = selectedBoxIdx === idx;
+              return (
+                <button
+                  key={`box-${item.detectionId || idx}`}
+                  type="button"
+                  data-testid={`results-spatial-box-${idx}`}
+                  onClick={() => setSelectedBoxIdx(prev => (prev === idx ? null : idx))}
+                  style={{
+                    top: `${yMin / 10}%`,
+                    left: `${xMin / 10}%`,
+                    height: `${Math.max(6, (yMax - yMin) / 10)}%`,
+                    width: `${Math.max(8, (xMax - xMin) / 10)}%`
+                  }}
+                  aria-label={`${idx + 1}: ${item.foodKnowledge?.name || item.detectedLabel}`}
+                  className={`pointer-events-auto absolute rounded-lg border-2 transition-colors ${
+                    isSelected
+                      ? 'border-amber-300 bg-amber-300/20'
+                      : 'border-emerald-300/90 bg-emerald-400/10 hover:bg-emerald-400/20'
+                  }`}
+                >
+                  <span
+                    className={`absolute -top-5 left-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shadow ${
+                      isSelected ? 'bg-amber-300 text-gray-950' : 'bg-[#064E3B] text-white'
+                    }`}
+                  >
+                    {idx + 1}. {item.foodKnowledge?.name || item.detectedLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {hasAnySpatialBox && (
+          <button
+            type="button"
+            data-testid="results-toggle-boxes-btn"
+            aria-pressed={showSpatialBoxes}
+            onClick={() => setShowSpatialBoxes(prev => !prev)}
+            className="absolute top-3 right-3 z-20 min-h-[32px] px-2.5 py-1 rounded-full bg-black/65 hover:bg-black/80 text-white text-[11px] font-bold inline-flex items-center gap-1"
+          >
+            <ScanSearch size={13} />
+            <span>{lang === 'fr' ? 'Zones' : 'Boxes'}</span>
+          </button>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-6 pointer-events-none">
+          <h1 className="text-white text-2xl font-bold">{t('scan_detected_foods')}</h1>
           <p className="text-white/85 text-sm">
-            {items.length === 0
+            {includedItems.length === 0
               ? t('scan_no_foods_short')
               : t('scan_suggestions_summary', {
-                  total: items.length,
-                  unit: items.length === 1 ? t('scan_item_singular') : t('scan_item_plural'),
+                  total: includedItems.length,
+                  unit: includedItems.length === 1 ? t('scan_item_singular') : t('scan_item_plural'),
                   confirmed: readyCount
                 })}
           </p>
@@ -801,10 +989,10 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
       {/* List */}
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {hasLowQuality && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start space-x-3">
-            <AlertCircle size={22} className="text-amber-500 shrink-0 mt-0.5" />
+          <div role="status" className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start space-x-3">
+            <AlertCircle size={22} className="text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <h4 className="font-semibold text-amber-800">{t('scan_poor_quality_title')}</h4>
+              <h2 className="font-semibold text-amber-800">{t('scan_poor_quality_title')}</h2>
               <p className="text-sm text-amber-700">{t('scan_poor_quality_desc')}</p>
             </div>
           </div>
@@ -819,6 +1007,88 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
             </p>
           </div>
         )}
+
+        {/* Ask MboaFit Visual Photo Q&A (Gemini Vision) */}
+        <div
+          data-testid="results-visual-qa"
+          className="rounded-2xl border border-gray-200 bg-gray-50/80 overflow-hidden"
+        >
+          <button
+            type="button"
+            aria-expanded={qaOpen}
+            onClick={() => setQaOpen(prev => !prev)}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-gray-800 hover:bg-gray-100 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <MessageCircle size={14} className="text-emerald-700 shrink-0" />
+              <span>{lang === 'fr' ? 'Poser une question sur cette assiette' : 'Ask about this plate (Gemini Vision)'}</span>
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700">
+              {qaOpen ? (lang === 'fr' ? 'Masquer' : 'Hide') : lang === 'fr' ? 'Ouvrir' : 'Ask'}
+            </span>
+          </button>
+          {qaOpen && (
+            <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-gray-200/70">
+              <div className="flex flex-wrap gap-1.5">
+                {(lang === 'fr'
+                  ? [
+                      'Y a-t-il des signes d’huile ajoutée ?',
+                      'Comment équilibrer ce repas ?',
+                      'Quelle cuisson voyez-vous ?'
+                    ]
+                  : [
+                      'Is this visibly oily?',
+                      'How can I balance this plate?',
+                      'What cooking style do you see?'
+                    ]
+                ).map(chip => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void handleAskVisualQuestion(chip)}
+                    className="px-2.5 py-1 rounded-full bg-white border border-gray-200 hover:border-emerald-400 text-[11px] font-semibold text-gray-700 transition-colors"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  void handleAskVisualQuestion();
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={qaQuestion}
+                  onChange={e => setQaQuestion(e.target.value)}
+                  placeholder={lang === 'fr' ? 'Votre question...' : 'Ask a short visual question...'}
+                  aria-label={lang === 'fr' ? 'Question sur cette assiette' : 'Question about this plate'}
+                  className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                />
+                <button
+                  type="submit"
+                  disabled={qaLoading || qaQuestion.trim().length < 2}
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold shrink-0"
+                >
+                  {qaLoading ? <Loader2 size={14} className="animate-spin" /> : lang === 'fr' ? 'Envoyer' : 'Ask'}
+                </button>
+              </form>
+              {qaError && (
+                <p role="alert" className="text-[11px] text-amber-800 font-medium">
+                  {qaError}
+                </p>
+              )}
+              {qaAnswer && (
+                <p data-testid="results-visual-qa-answer" className="text-xs text-gray-800 bg-white border border-emerald-200 rounded-xl p-2.5 leading-relaxed">
+                  {qaAnswer}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
         {items.map((item, idx) => {
           const ui = uiStates[idx] || createInitialUiState(item);
@@ -913,7 +1183,11 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
               key={item.detectionId || idx}
               data-testid={`scan-item-card-${idx}`}
               className={`bg-white border rounded-2xl p-4 shadow-sm flex flex-col space-y-3 transition-opacity ${
-                ui.included ? 'border-gray-100' : 'border-gray-200 opacity-55'
+                selectedBoxIdx === idx
+                  ? 'border-amber-400 ring-2 ring-amber-200'
+                  : ui.included
+                    ? 'border-gray-100'
+                    : 'border-gray-200 opacity-55'
               }`}
             >
               {/* Card Header with Multi-Item Checklist Checkbox */}
@@ -936,11 +1210,11 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-semibold text-gray-800 text-base capitalize leading-snug">
+                    <h2 className="font-semibold text-gray-800 text-base capitalize leading-snug">
                       {item.detectedLabel}
-                    </h3>
+                    </h2>
                     {!ui.included && (
-                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
                         {t('scan_item_excluded_badge')}
                       </span>
                     )}
@@ -950,6 +1224,27 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       </span>
                     )}
                   </div>
+
+                  {(item.cookingStyle || (item.visibleIngredients && item.visibleIngredients.length > 0)) && (
+                    <div
+                      data-testid="results-visual-cues"
+                      className="flex flex-wrap items-center gap-1.5 mt-1.5"
+                    >
+                      {item.cookingStyle && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                          {item.cookingStyle}
+                        </span>
+                      )}
+                      {(item.visibleIngredients || []).slice(0, 4).map(ing => (
+                        <span
+                          key={ing}
+                          className="px-2 py-0.5 rounded-full bg-gray-100 text-[10px] font-medium text-gray-700"
+                        >
+                          {ing}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Separated Food Identity Confidence vs Catalogue Match Confidence vs Portion Confidence */}
                   <div className="mt-1.5 space-y-1 text-xs">
@@ -1059,7 +1354,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                     type="button"
                     aria-label={t('scan_remove_item')}
                     onClick={() => handleRemoveItem(idx)}
-                    className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors shrink-0"
+                    className="p-1.5 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors shrink-0"
                   >
                     <X size={16} />
                   </button>
@@ -1081,7 +1376,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       type="button"
                       data-testid={`scan-use-composite-only-${idx}`}
                       onClick={() => handleUseCompositeOnly(idx, ui.conflictCompositeId!)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors"
                     >
                       {t('scan_switch_to_composite_only', { composite: ui.conflictCompositeName })}
                     </button>
@@ -1109,7 +1404,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                           <button
                             type="button"
                             onClick={() => handleCandidateSelection(idx, primarySuggestion.foodKnowledgeId)}
-                            className="min-h-[36px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-xl text-xs font-semibold text-white transition-colors inline-flex items-center gap-1"
+                            className="min-h-[36px] px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 rounded-xl text-xs font-semibold text-white transition-colors inline-flex items-center gap-1"
                           >
                             <Check size={13} />
                             {t('scan_confirm_food_btn', { name: primarySuggestion.name })}
@@ -1134,26 +1429,6 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                           ? t('scan_uncatalogued_notice')
                           : t('scan_unknown_mixed_notice')}
                       </p>
-                      {item.uncataloguedEstimate && (
-                        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 space-y-2">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-emerald-900">
-                              {item.uncataloguedEstimate.portionLabel}
-                            </span>
-                            <span className="font-bold text-emerald-700 tabular-nums">
-                              ~{item.uncataloguedEstimate.calories} kcal
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            data-testid={`scan-use-estimate-${idx}`}
-                            onClick={() => handleUseUncataloguedEstimate(idx)}
-                            className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
-                          >
-                            {t('scan_use_estimate_btn', { kcal: item.uncataloguedEstimate.calories })}
-                          </button>
-                        </div>
-                      )}
                       {relatedComponents.matches.length > 0 && ui.pickerMode === 'none' && (
                         <div className="flex flex-wrap gap-1.5">
                           {relatedComponents.matches.slice(0, 4).map(food => (
@@ -1171,6 +1446,91 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                     </div>
                   )}
 
+                  {item.uncataloguedEstimate && (
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-emerald-900">
+                          {item.uncataloguedEstimate.portionLabel}
+                        </span>
+                        <span className="font-bold text-emerald-700 tabular-nums">
+                          ~{item.uncataloguedEstimate.calories} kcal
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`scan-use-estimate-${idx}`}
+                        onClick={() => handleUseUncataloguedEstimate(idx)}
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+                      >
+                        {t('scan_use_estimate_btn', { kcal: item.uncataloguedEstimate.calories })}
+                      </button>
+                    </div>
+                  )}
+
+                  {(!isFoodMatched || item.isUncataloguedEstimate) && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        data-testid="results-google-ground-btn"
+                        disabled={Boolean(groundingByIdx[idx]?.loading)}
+                        onClick={() => void handleGoogleGroundItem(idx, item.detectedLabel)}
+                        className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs font-semibold text-gray-800 inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        {groundingByIdx[idx]?.loading ? (
+                          <Loader2 size={13} className="animate-spin text-emerald-700" />
+                        ) : (
+                          <Globe size={13} className="text-emerald-700" />
+                        )}
+                        <span>
+                          {lang === 'fr' ? 'Vérifier via Google Search' : 'Verify with Google Search'}
+                        </span>
+                      </button>
+                      {groundingByIdx[idx]?.error && (
+                        <p role="alert" className="text-[11px] text-amber-800">
+                          {groundingByIdx[idx]?.error}
+                        </p>
+                      )}
+                      {groundingByIdx[idx]?.data && groundingByIdx[idx]?.data?.found && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-gray-900">
+                              {groundingByIdx[idx]!.data!.name}
+                            </span>
+                            <span className="font-bold text-emerald-700 tabular-nums">
+                              ~{groundingByIdx[idx]!.data!.calories} kcal
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-600 tabular-nums">
+                            {groundingByIdx[idx]!.data!.servingSizeText} · P {groundingByIdx[idx]!.data!.protein}g · C {groundingByIdx[idx]!.data!.carbs}g · F {groundingByIdx[idx]!.data!.fat}g
+                          </p>
+                          {groundingByIdx[idx]!.data!.sources.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {groundingByIdx[idx]!.data!.sources.map(src => (
+                                <a
+                                  key={src.uri}
+                                  href={src.uri}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white border border-gray-200 text-[10px] font-semibold text-emerald-800 hover:underline max-w-[200px] truncate"
+                                >
+                                  <ExternalLink size={10} className="shrink-0" />
+                                  <span className="truncate">{src.title}</span>
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleApplyGroundedEstimate(idx, groundingByIdx[idx]!.data!)}
+                            className="w-full min-h-[34px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold"
+                          >
+                            {lang === 'fr' ? 'Appliquer cette estimation' : 'Use this grounded estimate'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Explicit actions for unknown / mixed dishes: Choose match OR Split into components */}
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button
@@ -1183,7 +1543,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       }
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
                         ui.pickerMode === 'choose'
-                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
                           : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
                       }`}
                     >
@@ -1201,7 +1561,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       }
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
                         ui.pickerMode === 'split'
-                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
                           : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                       }`}
                     >
@@ -1242,7 +1602,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                                 }
                                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                                   ui.pickerMode === 'split' && selected
-                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    ? 'bg-emerald-700 text-white border-emerald-700'
                                     : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50'
                                 }`}
                               >
@@ -1255,14 +1615,14 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       )}
 
                       <div className="relative">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                         <input
                           type="text"
                           value={ui.pickerQuery}
                           onChange={e => updateUiState(idx, { pickerQuery: e.target.value })}
                           placeholder={t('scan_search_catalogue')}
                           aria-label={t('scan_search_catalogue')}
-                          className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-emerald-500"
+                          className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-emerald-700"
                         />
                       </div>
 
@@ -1292,7 +1652,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                               >
                                 <span className="truncate pr-2">
                                   {food.name}
-                                  <span className="text-gray-400 font-normal ml-1">
+                                  <span className="text-gray-500 font-normal ml-1">
                                     ({food.servingSizeText}{foodGrams ? '' : ''})
                                   </span>
                                 </span>
@@ -1371,11 +1731,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       {/* Smart Food Memory: "Use your usual portion?" (never auto-applied or claimed as photo-measured) */}
                       {(() => {
                         if (ui.ignoredUsualPrompt) return null;
-                        const usual = getUsualPortionSuggestion(ownerId, {
-                          catalogueFoodId: item.foodKnowledge?.id,
-                          foodName: item.foodKnowledge?.name,
-                          detectedLabel: item.detectedLabel
-                        });
+                        const usual = usualSuggestionsByIdx[idx];
                         if (!usual) return null;
                         return (
                           <div
@@ -1559,12 +1915,14 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                           >
                             {t('scan_grams_input_label')}
                           </label>
-                          <div className="flex items-center bg-white rounded-xl px-3 py-2 border border-gray-200 focus-within:border-emerald-500">
+                          <div className="flex items-center bg-white rounded-xl px-3 py-2 border border-gray-200 focus-within:border-emerald-700">
                             <input
                               id={`scan-grams-${idx}`}
                               type="text"
                               inputMode="decimal"
                               aria-label={`${item.foodKnowledge.name} ${t('scan_grams_input_label')}`}
+                              aria-invalid={ui.touchedGrams && parsedDraftGrams === null}
+                              aria-describedby={ui.touchedGrams && parsedDraftGrams === null ? `scan-grams-error-${idx}` : undefined}
                               placeholder={t('scan_grams_placeholder')}
                               value={ui.gramsDraft}
                               onChange={e => handleGramsDraftChange(idx, e.target.value)}
@@ -1573,7 +1931,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                             <span className="text-gray-500 font-medium text-sm ml-2">g</span>
                           </div>
                           {ui.touchedGrams && parsedDraftGrams === null && (
-                            <p className="text-xs text-red-600 mt-1" role="alert">
+                            <p id={`scan-grams-error-${idx}`} className="text-xs text-red-700 mt-1" role="alert">
                               {t('scan_invalid_grams_error')}
                             </p>
                           )}
@@ -1588,12 +1946,14 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                             >
                               {t('scan_reference_serving_label', { serving: servingText })}
                             </label>
-                            <div className="flex items-center bg-white rounded-xl px-3 py-2 border border-gray-200 focus-within:border-emerald-500">
+                            <div className="flex items-center bg-white rounded-xl px-3 py-2 border border-gray-200 focus-within:border-emerald-700">
                               <input
                                 id={`scan-ref-grams-${idx}`}
                                 type="text"
                                 inputMode="decimal"
                                 aria-label={t('scan_reference_serving_label', { serving: servingText })}
+                                aria-invalid={ui.touchedRefGrams && parsedRefGrams === null}
+                                aria-describedby={ui.touchedRefGrams && parsedRefGrams === null ? `scan-ref-grams-error-${idx}` : undefined}
                                 placeholder={t('scan_reference_serving_placeholder')}
                                 value={ui.refGramsDraft}
                                 onChange={e => handleRefGramsDraftChange(idx, e.target.value)}
@@ -1602,7 +1962,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                               <span className="text-gray-500 font-medium text-sm ml-2">g</span>
                             </div>
                             {ui.touchedRefGrams && parsedRefGrams === null && (
-                              <p className="text-xs text-red-600 mt-1" role="alert">
+                              <p id={`scan-ref-grams-error-${idx}`} className="text-xs text-red-700 mt-1" role="alert">
                                 {t('scan_invalid_reference_grams_error')}
                               </p>
                             )}
@@ -1611,17 +1971,20 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                       </div>
 
                       {parsedDraftGrams !== null &&
-                        (parsedDraftGrams > 1200 || (baseServingGrams !== null && parsedDraftGrams > baseServingGrams * 3.5)) && (
-                          <div
-                            data-testid={`scan-portion-warning-${idx}`}
-                            role="status"
-                            className="bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 text-[11px] text-amber-900 font-medium leading-snug"
-                          >
-                            {lang === 'fr'
-                              ? `Portion inhabituellement élevée (${parsedDraftGrams}g). Vérifiez le chiffre avant de confirmer si ce n’est pas un plat partagé.`
-                              : `Unusually large portion (${parsedDraftGrams}g). Double-check the number before confirming unless this is a shared serving.`}
-                          </div>
-                        )}
+                        (parsedDraftGrams > 1200 || ((baseServingGrams ?? baseServingMl) !== null && parsedDraftGrams > (baseServingGrams ?? baseServingMl)! * 3.5)) && (() => {
+                          const warningUnit = baseServingGrams === null && baseServingMl !== null ? 'ml' : 'g';
+                          return (
+                            <div
+                              data-testid={`scan-portion-warning-${idx}`}
+                              role="status"
+                              className="bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 text-[11px] text-amber-900 font-medium leading-snug"
+                            >
+                              {lang === 'fr'
+                                ? `Portion inhabituellement élevée (${parsedDraftGrams}${warningUnit}). Vérifiez le chiffre avant de confirmer si ce n’est pas un plat partagé.`
+                                : `Unusually large portion (${parsedDraftGrams}${warningUnit}). Double-check the number before confirming unless this is a shared serving.`}
+                            </div>
+                          );
+                        })()}
 
                       {previewNutrition && previewNutrition.valid && (
                         <p className="text-xs text-emerald-700 font-medium">
@@ -1653,7 +2016,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
           );
         })}
 
-        {hasNoItems && !hasLowQuality && (
+        {hasNoItems && (
           <div
             data-testid="scan-empty-recovery"
             className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-6 text-center space-y-3"
@@ -1670,7 +2033,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                 type="button"
                 data-testid="scan-empty-quick-log-btn"
                 onClick={() => onManualAdd?.(null)}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm inline-flex items-center gap-2 transition-colors"
               >
                 <Search size={16} />
                 <span>{t('scan_empty_quick_log_btn')}</span>
@@ -1700,7 +2063,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
           </p>
         )}
         {compositeConflicts.length === 0 && !canProceed && !hasNoItems && !hasLowQuality && (
-          <p className="text-center text-amber-700 text-xs font-medium">
+          <p role="status" className="text-center text-amber-700 text-xs font-medium">
             {t('scan_confirm_both_prompt')}
           </p>
         )}
@@ -1722,7 +2085,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
             type="button"
             onClick={handleConfirm}
             disabled={!canProceed}
-            className="flex-1 min-h-[48px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex justify-center items-center shadow-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none transition-colors duration-150"
+            className="flex-1 min-h-[48px] py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold flex justify-center items-center shadow-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none transition-colors duration-150"
           >
             {t('scan_view_analysis')}
             <ChevronRight size={18} className="ml-1" />

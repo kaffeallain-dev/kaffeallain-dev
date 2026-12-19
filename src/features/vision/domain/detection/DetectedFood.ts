@@ -24,6 +24,10 @@ export interface DetectedFood {
   foodName: string;
   confidence: number;
   boundingBox: BoundingBox;
+  /** Native Gemini spatial box [yMin, xMin, yMax, xMax] normalized to 0..1000 */
+  box2d?: [number, number, number, number];
+  cookingStyle?: string;
+  visibleIngredients?: string[];
   estimatedWeight: number | null; // Never invented from single-photo pixels
   portion: 'Small' | 'Medium' | 'Large' | null;
   isUnknown?: boolean;
@@ -42,6 +46,7 @@ export interface FoodDetectionRequest {
   imageHeight: number;
   base64Data?: string; // Optional for cloud fallback
   mimeType?: string;
+  userHint?: string;
   timeoutMs?: number;
   maxRetries?: number;
   retryDelayMs?: number;
@@ -55,13 +60,15 @@ export interface FoodDetectionResponse {
   source: 'LOCAL_TFLITE' | 'CLOUD_VISION';
   status?: 'MATCHED' | 'PARTIAL_ESTIMATE' | 'UNRECOGNIZED';
   statusMessage?: string;
+  modelUsed?: string;
 }
 
 export type FoodDetectionErrorCode =
   | 'NETWORK_ERROR'
   | 'HTTP_ERROR'
   | 'INVALID_RESPONSE'
-  | 'MISSING_IMAGE';
+  | 'MISSING_IMAGE'
+  | 'ABORTED';
 
 export class FoodDetectionServiceError extends Error {
   public readonly code: FoodDetectionErrorCode;

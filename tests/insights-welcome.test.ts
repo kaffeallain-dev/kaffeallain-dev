@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { subDays } from 'date-fns';
+import { subDays, startOfDay } from 'date-fns';
+
+function todayAtOffset(nowMs: number, offsetMs: number): number {
+  return Math.max(startOfDay(new Date(nowMs)).getTime(), nowMs - offsetMs);
+}
 import { RecommendationEngine } from '../src/lib/RecommendationEngine';
 import { commonFoods } from '../src/data/foodDatabase';
 import { translations } from '../src/lib/i18n';
@@ -398,7 +402,7 @@ test('4. Sufficient logged days, changing logs changes the insight, and time win
       fat: 14,
       servings: 1,
       mealCategory: 'Lunch',
-      timestamp: now - 1000 * 60 * 30,
+      timestamp: todayAtOffset(now, 1000 * 60 * 30),
       foodId: riceStew.id
     },
     {
@@ -589,7 +593,7 @@ test('5. Goal personalization & strict non-leakage: goal-specific text never app
       fat: 14,
       servings: 1,
       mealCategory: 'Lunch',
-      timestamp: now - 1000 * 60 * 20,
+      timestamp: todayAtOffset(now, 1000 * 60 * 20),
       foodId: riceStew.id
     },
     {
@@ -766,7 +770,7 @@ test('6. Active-user isolation across two different users: displayed insight der
       fat: 34,
       servings: 1,
       mealCategory: 'Lunch',
-      timestamp: now - 1000 * 60 * 15,
+      timestamp: todayAtOffset(now, 1000 * 60 * 15),
       foodId: ndole.id
     },
     {
@@ -805,7 +809,7 @@ test('6. Active-user isolation across two different users: displayed insight der
       fat: 6,
       servings: 1,
       mealCategory: 'Breakfast',
-      timestamp: now - 1000 * 60 * 40,
+      timestamp: todayAtOffset(now, 1000 * 60 * 40),
       foodId: 'custom-userb-1'
     }
   ];

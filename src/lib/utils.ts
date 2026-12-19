@@ -119,6 +119,12 @@ export const validateAndParseJSONBackup = (jsonStr: string): BackupData => {
   };
 };
 
+export function sanitizeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const formulaSafe = /^[\t\r ]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${formulaSafe.replace(/"/g, '""')}"`;
+}
+
 export const exportToCSV = (records: ConsumptionRecord[]) => {
   const headers = [
     'RecordID',
@@ -138,18 +144,18 @@ export const exportToCSV = (records: ConsumptionRecord[]) => {
   const rows = records.map(record => {
     const d = new Date(record.timestamp);
     return [
-      `"${record.id}"`,
+      sanitizeCsvCell(record.id),
       format(d, 'yyyy-MM-dd'),
       format(d, 'HH:mm'),
-      `"${record.mealCategory}"`,
-      `"${record.name.replace(/"/g, '""')}"`,
+      sanitizeCsvCell(record.mealCategory),
+      sanitizeCsvCell(record.name),
       record.servings,
-      `"${(record.servingSizeText || '').replace(/"/g, '""')}"`,
+      sanitizeCsvCell(record.servingSizeText || ''),
       record.calories,
       record.protein,
       record.carbs,
       record.fat,
-      `"${record.foodId || ''}"`
+      sanitizeCsvCell(record.foodId || '')
     ].join(',');
   });
 

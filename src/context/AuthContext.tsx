@@ -4,16 +4,18 @@ import {
   GoogleAuthProvider, 
   signInWithPopup, 
   signOut, 
+  deleteUser,
   onAuthStateChanged 
 } from 'firebase/auth';
-import { auth, testConnection } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   error: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   signOutUser: () => Promise<void>;
+  deleteAccount?: () => Promise<{ ok: boolean; requiresRecentLogin?: boolean; error?: string }>;
   clearError: () => void;
   isOnline: boolean;
 }
@@ -39,9 +41,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // Initial connection test
-    testConnection();
-
     const unsubscribe = onAuthStateChanged(
       auth,
       (currentUser) => {
@@ -62,21 +61,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (): Promise<boolean> => {
     setError(null);
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      await signInWithPopup(auth, provider);
+      const cred = await signInWithPopup(auth, provider);
+      return Boolean(cred?.user);
     } catch (err: any) {
       if (
         err?.code === 'auth/popup-closed-by-user' ||
         err?.code === 'auth/cancelled-popup-request'
       ) {
-        return;
+        return false;
       }
       console.warn('Google sign in error:', err);
       setError(err?.message || 'Failed to sign in with Google');
+      return false;
     }
   };
 
@@ -90,6 +91,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const deleteAccount = async (): Promise<{ ok: boolean; requiresRecentLogin?: boolean; error?: string }> => {
+    setError(null);
+    const current = auth.currentUser;
+    if (!current) {
+      return { ok: true };
+    }
+    try {
+      await deleteUser(current);
+      return { ok: true };
+    } catch (err: any) {
+      if (err?.code === 'auth/requires-recent-login') {
+        return {
+          ok: false,
+          requiresRecentLogin: true,
+          error: 'For security, please sign in again with Google before deleting your account.'
+        };
+      }
+      return {
+        ok: false,
+        error: err?.message || 'Failed to delete authentication account.'
+      };
+    }
+  };
+
   const clearError = () => setError(null);
 
   return (
@@ -99,6 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       error,
       signInWithGoogle,
       signOutUser,
+      deleteAccount,
       clearError,
       isOnline
     }}>

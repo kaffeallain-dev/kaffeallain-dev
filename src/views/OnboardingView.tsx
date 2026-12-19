@@ -6,18 +6,24 @@ import { motion, AnimatePresence } from 'motion/react';
 import { calculateDailyTarget } from '../lib/personalization';
 import { useI18n } from '../lib/i18n';
 import { safeStorageSetItem } from '../lib/safeStorage';
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion';
+import { LEGAL_ROUTES, type LegalPageId } from '../data/legalConfig';
 
 export default function OnboardingView({ 
   onComplete, 
-  onClose 
+  onClose,
+  onOpenLegal
 }: { 
   onComplete: () => void; 
   onClose?: () => void; 
+  onOpenLegal?: (pageId: LegalPageId) => void;
 }) {
   const { settings, updateSettings } = useData();
   const { t, lang, setLanguage } = useI18n();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [step, setStep] = useState(1);
   const [subStep, setSubStep] = useState(1);
+  const [navDirection, setNavDirection] = useState<1 | -1>(1);
   
   const [profile, setProfile] = useState<UserProfile>({
     primaryGoal: settings.profile?.primaryGoal || undefined,
@@ -40,6 +46,8 @@ export default function OnboardingView({
   const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
   const [heightFt, setHeightFt] = useState<number | ''>('');
   const [heightIn, setHeightIn] = useState<number | ''>('');
+  const [healthConsentChecked, setHealthConsentChecked] = useState(false);
+  const [healthConsentError, setHealthConsentError] = useState('');
   const [heightError, setHeightError] = useState('');
   
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg');
@@ -73,7 +81,7 @@ export default function OnboardingView({
   const handleSkip = async () => {
     const ownerId = settings.id || 'guest';
     safeStorageSetItem(`mboafit_onboarding_${ownerId}`, 'true');
-    if (ownerId === 'guest') {
+    if (ownerId === 'guest' || ownerId === 'g_guest') {
       safeStorageSetItem('mboafit_onboarding_completed', 'true');
       safeStorageSetItem('dailycal_onboarding_completed', 'true');
     } else {
@@ -83,7 +91,11 @@ export default function OnboardingView({
       ...profile, 
       onboardingCompleted: true 
     };
-    const dailyGoal = profile.primaryGoal ? calculateDailyTarget(minimalProfile) : 2000;
+    const existingGoal =
+      typeof settings.dailyGoal === 'number' && Number.isFinite(settings.dailyGoal) && settings.dailyGoal >= 500
+        ? settings.dailyGoal
+        : 2000;
+    const dailyGoal = profile.primaryGoal ? calculateDailyTarget(minimalProfile) : existingGoal;
     await updateSettings({ 
       ...settings, 
       profile: minimalProfile, 
@@ -94,9 +106,27 @@ export default function OnboardingView({
   };
 
   const handleCompleteSetup = async () => {
+    const hasHealthFields = Boolean(
+      profile.age !== undefined ||
+        profile.heightCm !== undefined ||
+        profile.weightKg !== undefined ||
+        profile.targetWeightKg !== undefined
+    );
+    if (hasHealthFields && !healthConsentChecked) {
+      setHealthConsentError(
+        lang === 'fr'
+          ? 'Veuillez cocher votre accord pour le traitement de vos données de profil santé avant de terminer.'
+          : 'Please tick consent to process your optional health profile data before finishing.'
+      );
+      return;
+    }
+    setHealthConsentError('');
     const ownerId = settings.id || 'guest';
     safeStorageSetItem(`mboafit_onboarding_${ownerId}`, 'true');
-    if (ownerId === 'guest') {
+    if (hasHealthFields && healthConsentChecked) {
+      safeStorageSetItem(`mboafit_health_consent_${ownerId}`, new Date().toISOString());
+    }
+    if (ownerId === 'guest' || ownerId === 'g_guest') {
       safeStorageSetItem('mboafit_onboarding_completed', 'true');
       safeStorageSetItem('dailycal_onboarding_completed', 'true');
     } else {
@@ -108,7 +138,7 @@ export default function OnboardingView({
         ? [
             ...existingWeightHistory,
             { id: `wt-${Date.now()}`, timestamp: Date.now(), weightKg: profile.weightKg }
-          ]
+          ].slice(-60)
         : existingWeightHistory;
     const finalProfile: UserProfile = { 
       ...profile, 
@@ -177,9 +207,11 @@ export default function OnboardingView({
     
     if (unit === 'ft') {
       if (profile.heightCm) {
-        const totalInches = profile.heightCm / 2.54;
-        setHeightFt(Math.floor(totalInches / 12));
-        setHeightIn(Math.round(totalInches % 12));
+        const totalInches = Math.round(profile.heightCm / 2.54);
+        const ft = Math.floor(totalInches / 12);
+        const inches = totalInches % 12;
+        setHeightFt(ft);
+        setHeightIn(inches);
       } else {
         setHeightFt('');
         setHeightIn('');
@@ -309,11 +341,17 @@ export default function OnboardingView({
   };
 
   const handleContinueSubStep1 = () => {
-    if (validateSubStep1()) setSubStep(2);
+    if (validateSubStep1()) {
+      setNavDirection(1);
+      setSubStep(2);
+    }
   };
 
   const handleContinueSubStep2 = () => {
-    if (validateSubStep2()) setSubStep(3);
+    if (validateSubStep2()) {
+      setNavDirection(1);
+      setSubStep(3);
+    }
   };
 
   const handleContinueSubStep3 = () => {
@@ -323,29 +361,38 @@ export default function OnboardingView({
   const renderStep1 = () => (
     <motion.div 
       key="step1"
-      initial={{ opacity: 0, y: 20 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
+      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -16 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
       className="bg-white rounded-3xl shadow-xl w-full max-w-sm flex flex-col my-auto max-h-full overflow-hidden"
     >
       <div className="p-6 pb-2 shrink-0">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between gap-2 mb-2">
           <h1 className="text-2xl font-black text-emerald-900">MboaFit</h1>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-emerald-50 border border-emerald-100 rounded-full px-2 py-1 text-xs font-bold text-emerald-800">
-              <Globe className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label={lang === 'fr' ? 'Langue' : 'Language'}
+              className="flex items-center gap-1 bg-emerald-50 border border-emerald-100 rounded-full px-2 py-1 text-xs font-bold text-emerald-800"
+            >
+              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
               <button 
                 type="button"
+                aria-pressed={lang === 'en'}
+                aria-label="English"
                 onClick={() => setLanguage('en')} 
-                className={`px-1.5 py-0.5 rounded ${lang === 'en' ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:text-emerald-900'}`}
+                className={`px-1.5 py-0.5 rounded ${lang === 'en' ? 'bg-emerald-700 text-white' : 'text-emerald-700 hover:text-emerald-900'}`}
               >
                 EN
               </button>
-              <span>/</span>
+              <span aria-hidden="true">/</span>
               <button 
                 type="button"
+                aria-pressed={lang === 'fr'}
+                aria-label="Français"
                 onClick={() => setLanguage('fr')} 
-                className={`px-1.5 py-0.5 rounded ${lang === 'fr' ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:text-emerald-900'}`}
+                className={`px-1.5 py-0.5 rounded ${lang === 'fr' ? 'bg-emerald-700 text-white' : 'text-emerald-700 hover:text-emerald-900'}`}
               >
                 FR
               </button>
@@ -353,12 +400,12 @@ export default function OnboardingView({
             <button
               type="button"
               onClick={handleClose}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-gray-500 hover:text-gray-800 rounded-full hover:bg-gray-100 transition-colors text-xs font-semibold"
+              className="flex items-center gap-1 px-2 py-1 text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-100 transition-colors text-xs font-semibold whitespace-nowrap shrink-0"
               title={t('btn_close_wizard')}
               aria-label={t('btn_close_wizard')}
             >
-              <X className="w-4 h-4" />
-              <span>{t('btn_close_wizard')}</span>
+              <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{lang === 'fr' ? 'Fermer' : 'Close'}</span>
             </button>
           </div>
         </div>
@@ -387,11 +434,12 @@ export default function OnboardingView({
               <button 
                 key={val} 
                 type="button"
+                aria-pressed={profile.primaryGoal === val}
                 onClick={() => setProfile({...profile, primaryGoal: val as any})}
-                className={`w-full py-3.5 px-4 text-left rounded-xl text-sm font-bold border-2 transition-all flex items-center justify-between ${profile.primaryGoal === val ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-gray-100 bg-white text-gray-500 hover:border-emerald-200 hover:bg-emerald-50/50'}`}
+                className={`w-full py-3.5 px-4 text-left rounded-xl text-sm font-bold border-2 transition-all flex items-center justify-between ${profile.primaryGoal === val ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-gray-100 bg-white text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50'}`}
               >
                 {label}
-                {profile.primaryGoal === val && <Check className="w-4 h-4 text-emerald-500" />}
+                {profile.primaryGoal === val && <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -400,9 +448,9 @@ export default function OnboardingView({
 
       <div className="p-6 pt-4 mt-auto shrink-0 flex flex-col gap-3 border-t border-gray-100 bg-white">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('step_of', { n: 1, m: 2 })}</span>
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('step_of', { n: 1, m: 2 })}</span>
           <div className="flex gap-1">
-            <div className="w-8 h-1.5 bg-emerald-500 rounded-full"></div>
+            <div className="w-8 h-1.5 bg-emerald-600 rounded-full"></div>
             <div className="w-8 h-1.5 bg-gray-200 rounded-full"></div>
           </div>
         </div>
@@ -418,7 +466,7 @@ export default function OnboardingView({
               }
             }}
             tabIndex={0}
-            className="px-5 py-3 rounded-xl font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            className="px-5 py-3 rounded-xl font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-emerald-600"
           >
             {t('btn_skip')}
           </button>
@@ -426,18 +474,19 @@ export default function OnboardingView({
             type="button"
             onClick={() => {
               if (!profile.activityLevel) setProfile(p => ({...p, activityLevel: undefined}));
+              setNavDirection(1);
               setStep(2);
             }}
             disabled={!profile.primaryGoal}
-            className="flex-1 bg-emerald-600 disabled:bg-gray-300 disabled:shadow-none hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2"
+            className="flex-1 bg-emerald-700 disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none hover:bg-emerald-800 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2"
           >
-            {t('btn_continue')} <ArrowRight className="w-5 h-5" />
+            {t('btn_continue')} <ArrowRight className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
         <button
           type="button"
           onClick={handleClose}
-          className="text-xs text-gray-400 hover:text-gray-600 font-semibold py-1 transition-colors text-center"
+          className="text-xs text-gray-500 hover:text-gray-700 font-semibold py-1 transition-colors text-center"
         >
           {t('btn_close_wizard')}
         </button>
@@ -447,10 +496,10 @@ export default function OnboardingView({
 
   const renderStep2Progress = () => (
     <div className="flex items-center justify-between mb-6">
-      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('step_of', { n: 2, m: 2 })}</span>
+      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('step_of', { n: 2, m: 2 })}</span>
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-gray-400">
-          <span className={subStep === 1 ? "text-emerald-600" : ""}>1</span>
+        <div className="flex items-center gap-2 text-xs font-bold text-gray-500">
+          <span className={subStep === 1 ? "text-emerald-700" : ""}>1</span>
           <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
           <span className={subStep === 2 ? "text-emerald-600" : ""}>2</span>
           <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
@@ -473,9 +522,10 @@ export default function OnboardingView({
   const renderSubStep1 = () => (
     <motion.div 
       key="step2-1"
-      initial={{ opacity: 0, x: 20 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, x: navDirection * 20 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -20 }}
+      exit={prefersReducedMotion ? undefined : { opacity: 0, x: navDirection * -20 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
       className="bg-white rounded-3xl shadow-xl w-full max-w-sm flex flex-col my-auto max-h-full overflow-hidden"
     >
       <div className="p-6 pb-2 shrink-0">
@@ -489,24 +539,27 @@ export default function OnboardingView({
       
       <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4 space-y-6">
         <div>
-          <label className="block text-sm font-bold text-gray-800 mb-2">{t('age_label')}</label>
+          <label htmlFor="onboarding-age-input" className="block text-sm font-bold text-gray-800 mb-2">{t('age_label')}</label>
           <div className="relative">
             <input 
+              id="onboarding-age-input"
               type="number"
               placeholder="e.g. 20"
               value={profile.age || ''}
+              aria-invalid={Boolean(ageError)}
+              aria-describedby={ageError ? 'onboarding-age-error' : undefined}
               onChange={e => handleAgeChange(e.target.value)}
-              className={`w-full bg-gray-50 border ${ageError ? 'border-amber-400 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
+              className={`w-full bg-gray-50 border ${ageError ? 'border-amber-500 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-700 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
             />
-            <span className="absolute right-4 top-3.5 text-gray-400 font-medium">{t('label_years')}</span>
+            <span className="absolute right-4 top-3.5 text-gray-500 font-medium">{t('label_years')}</span>
           </div>
-          {ageError && <p className="text-amber-600 text-xs font-bold mt-2">{ageError}</p>}
+          {ageError && <p id="onboarding-age-error" role="alert" className="text-amber-700 text-xs font-bold mt-2">{ageError}</p>}
         </div>
 
         <div className="pb-4">
-          <label className="block text-sm font-bold text-gray-800 mb-1">{t('sex_label')}</label>
-          <p className="text-gray-500 text-xs mb-3">{t('sex_helper')}</p>
-          <div className="space-y-2">
+          <p id="onboarding-sex-label" className="block text-sm font-bold text-gray-800 mb-1">{t('sex_label')}</p>
+          <p className="text-gray-600 text-xs mb-3">{t('sex_helper')}</p>
+          <div role="group" aria-labelledby="onboarding-sex-label" className="space-y-2">
             {[
               { val: 'Female', label: t('sex_female') },
               { val: 'Male', label: t('sex_male') },
@@ -516,11 +569,12 @@ export default function OnboardingView({
               <button 
                 key={opt.val}
                 type="button"
+                aria-pressed={sexSelection === opt.val}
                 onClick={() => handleSexChange(opt.val)}
-                className={`w-full py-3 px-4 text-left rounded-xl text-sm font-bold border-2 transition-all flex items-center justify-between ${sexSelection === opt.val ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-gray-100 bg-white text-gray-500 hover:border-emerald-200 hover:bg-emerald-50/50'}`}
+                className={`w-full py-3 px-4 text-left rounded-xl text-sm font-bold border-2 transition-all flex items-center justify-between ${sexSelection === opt.val ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-gray-100 bg-white text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50'}`}
               >
                 {opt.label}
-                {sexSelection === opt.val && <Check className="w-4 h-4 text-emerald-500" />}
+                {sexSelection === opt.val && <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -531,8 +585,11 @@ export default function OnboardingView({
         <div className="flex gap-3">
           <button 
             type="button"
-            onClick={() => setStep(1)}
-            className="px-5 py-3 rounded-xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
+            onClick={() => {
+              setNavDirection(-1);
+              setStep(1);
+            }}
+            className="px-5 py-3 rounded-xl font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
           >
             {t('btn_back')}
           </button>
@@ -565,9 +622,10 @@ export default function OnboardingView({
   const renderSubStep2 = () => (
     <motion.div 
       key="step2-2"
-      initial={{ opacity: 0, x: 20 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, x: navDirection * 20 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -20 }}
+      exit={prefersReducedMotion ? undefined : { opacity: 0, x: navDirection * -20 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
       className="bg-white rounded-3xl shadow-xl w-full max-w-sm flex flex-col my-auto max-h-full overflow-hidden"
     >
       <div className="p-6 pb-2 shrink-0">
@@ -583,21 +641,23 @@ export default function OnboardingView({
         <div>
           <div className="flex items-end justify-between mb-2">
             <div>
-              <label className="block text-sm font-bold text-gray-800 mb-0.5">{t('height_label')}</label>
-              <p className="text-gray-500 text-xs">{t('height_helper')}</p>
+              <label htmlFor="onboarding-height-cm-input" className="block text-sm font-bold text-gray-800 mb-0.5">{t('height_label')}</label>
+              <p id="onboarding-height-helper" className="text-gray-600 text-xs">{t('height_helper')}</p>
             </div>
             <div className="flex bg-gray-100 rounded-lg p-0.5 shrink-0">
               <button 
                 type="button"
+                aria-pressed={heightUnit === 'cm'}
                 onClick={() => selectHeightUnit('cm')} 
-                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${heightUnit === 'cm' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${heightUnit === 'cm' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
               >
                 cm
               </button>
               <button 
                 type="button"
+                aria-pressed={heightUnit === 'ft'}
                 onClick={() => selectHeightUnit('ft')} 
-                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${heightUnit === 'ft' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${heightUnit === 'ft' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
               >
                 ft/in
               </button>
@@ -607,13 +667,16 @@ export default function OnboardingView({
           {heightUnit === 'cm' ? (
             <div className="relative">
               <input 
+                id="onboarding-height-cm-input"
                 type="number"
                 placeholder="e.g. 170"
                 value={profile.heightCm || ''}
+                aria-invalid={Boolean(heightError)}
+                aria-describedby={heightError ? 'onboarding-height-error onboarding-height-helper' : 'onboarding-height-helper'}
                 onChange={e => handleHeightCmChange(e.target.value)}
-                className={`w-full bg-gray-50 border ${heightError ? 'border-amber-400 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
+                className={`w-full bg-gray-50 border ${heightError ? 'border-amber-500 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-700 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
               />
-              <span className="absolute right-4 top-3.5 text-gray-400 font-medium">cm</span>
+              <span className="absolute right-4 top-3.5 text-gray-500 font-medium">cm</span>
             </div>
           ) : (
             <div className="flex gap-3">
@@ -621,49 +684,58 @@ export default function OnboardingView({
                 <input 
                   type="number"
                   placeholder="5"
+                  aria-label={lang === 'fr' ? 'Taille (pieds)' : 'Height (feet)'}
+                  aria-invalid={Boolean(heightError)}
+                  aria-describedby={heightError ? 'onboarding-height-error onboarding-height-helper' : 'onboarding-height-helper'}
                   value={heightFt}
                   onChange={e => handleHeightFtChange(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-200"
                 />
-                <span className="absolute right-4 top-3.5 text-gray-400 font-medium">ft</span>
+                <span className="absolute right-4 top-3.5 text-gray-500 font-medium">ft</span>
               </div>
               <div className="relative flex-1">
                 <input 
                   type="number"
                   placeholder="9"
+                  aria-label={lang === 'fr' ? 'Taille (pouces)' : 'Height (inches)'}
+                  aria-invalid={Boolean(heightError)}
+                  aria-describedby={heightError ? 'onboarding-height-error onboarding-height-helper' : 'onboarding-height-helper'}
                   value={heightIn}
                   onChange={e => handleHeightInChange(e.target.value)}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-200"
                 />
-                <span className="absolute right-4 top-3.5 text-gray-400 font-medium">in</span>
+                <span className="absolute right-4 top-3.5 text-gray-500 font-medium">in</span>
               </div>
             </div>
           )}
-          {heightError && <p className="text-amber-600 text-xs font-bold mt-2">{heightError}</p>}
+          {heightError && <p id="onboarding-height-error" role="alert" className="text-amber-700 text-xs font-bold mt-2">{heightError}</p>}
         </div>
 
         <div className="pb-4">
           <div className="flex items-end justify-between mb-2">
             <div>
-              <label className="block text-sm font-bold text-gray-800 mb-0.5">{t('weight_label')}</label>
-              <p className="text-gray-500 text-xs">{t('weight_helper')}</p>
+              <label htmlFor="onboarding-weight-input" className="block text-sm font-bold text-gray-800 mb-0.5">{t('weight_label')}</label>
+              <p id="onboarding-weight-helper" className="text-gray-600 text-xs">{t('weight_helper')}</p>
             </div>
-            <button type="button" onClick={toggleWeightUnit} className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg">
+            <button type="button" onClick={toggleWeightUnit} className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg">
               {weightUnit === 'kg' ? t('switch_to_lb') : t('switch_to_kg')}
             </button>
           </div>
           
           <div className="relative">
             <input 
+              id="onboarding-weight-input"
               type="number"
               step="0.1"
               value={weightUnit === 'kg' ? (profile.weightKg || '') : weightLb}
+              aria-invalid={Boolean(weightError)}
+              aria-describedby={weightError ? 'onboarding-weight-error onboarding-weight-helper' : 'onboarding-weight-helper'}
               onChange={e => handleWeightChange(e.target.value)}
-              className={`w-full bg-gray-50 border ${weightError ? 'border-amber-400 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
+              className={`w-full bg-gray-50 border ${weightError ? 'border-amber-500 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-700 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
             />
-            <span className="absolute right-4 top-3.5 text-gray-400 font-medium">{weightUnit}</span>
+            <span className="absolute right-4 top-3.5 text-gray-500 font-medium">{weightUnit}</span>
           </div>
-          {weightError && <p className="text-amber-600 text-xs font-bold mt-2">{weightError}</p>}
+          {weightError && <p id="onboarding-weight-error" role="alert" className="text-amber-700 text-xs font-bold mt-2">{weightError}</p>}
         </div>
       </div>
 
@@ -671,8 +743,11 @@ export default function OnboardingView({
         <div className="flex gap-3">
           <button 
             type="button"
-            onClick={() => setSubStep(1)}
-            className="px-5 py-3 rounded-xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
+            onClick={() => {
+              setNavDirection(-1);
+              setSubStep(1);
+            }}
+            className="px-5 py-3 rounded-xl font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
           >
             {t('btn_back')}
           </button>
@@ -705,9 +780,10 @@ export default function OnboardingView({
   const renderSubStep3 = () => (
     <motion.div 
       key="step2-3"
-      initial={{ opacity: 0, x: 20 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, x: navDirection * 20 }}
       animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -20 }}
+      exit={prefersReducedMotion ? undefined : { opacity: 0, x: navDirection * -20 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
       className="bg-white rounded-3xl shadow-xl w-full max-w-sm flex flex-col my-auto max-h-full overflow-hidden"
     >
       <div className="p-6 pb-2 shrink-0">
@@ -733,14 +809,15 @@ export default function OnboardingView({
               <button 
                 key={opt.label}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setProfile({...profile, activityLevel: opt.val as any})}
-                className={`w-full p-3 text-left rounded-xl border-2 transition-all flex flex-col ${isSelected ? 'border-emerald-500 bg-emerald-50' : 'border-gray-100 bg-white hover:border-emerald-200 hover:bg-emerald-50/50'}`}
+                className={`w-full p-3 text-left rounded-xl border-2 transition-all flex flex-col ${isSelected ? 'border-emerald-600 bg-emerald-50' : 'border-gray-100 bg-white hover:border-emerald-200 hover:bg-emerald-50/50'}`}
               >
                 <div className="flex items-center justify-between mb-0.5">
                   <span className={`text-sm font-bold ${isSelected ? 'text-emerald-800' : 'text-gray-800'}`}>{opt.label}</span>
-                  {isSelected && <Check className="w-4 h-4 text-emerald-500" />}
+                  {isSelected && <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />}
                 </div>
-                <span className={`text-xs ${isSelected ? 'text-emerald-700' : 'text-gray-500'}`}>{opt.desc}</span>
+                <span className={`text-xs ${isSelected ? 'text-emerald-700' : 'text-gray-600'}`}>{opt.desc}</span>
               </button>
             );
           })}
@@ -748,23 +825,26 @@ export default function OnboardingView({
 
         {showTargetWeight && (
           <div className="pt-4 border-t border-gray-100 pb-4">
-            <label className="block text-sm font-bold text-gray-800 mb-1">{t('target_weight_label')}</label>
-            <p className="text-gray-500 text-xs mb-3">{t('target_weight_helper')}</p>
+            <label htmlFor="onboarding-target-weight-input" className="block text-sm font-bold text-gray-800 mb-1">{t('target_weight_label')}</label>
+            <p id="onboarding-target-weight-helper" className="text-gray-600 text-xs mb-3">{t('target_weight_helper')}</p>
             
             <div className="relative">
               <input 
+                id="onboarding-target-weight-input"
                 type="number"
                 step="0.1"
                 value={weightUnit === 'kg' ? (profile.targetWeightKg || '') : targetWeightLb}
+                aria-invalid={Boolean(targetWeightError)}
+                aria-describedby={targetWeightError ? 'onboarding-target-weight-error onboarding-target-weight-helper' : 'onboarding-target-weight-helper'}
                 onChange={e => handleTargetWeightChange(e.target.value)}
-                className={`w-full bg-gray-50 border ${targetWeightError ? 'border-amber-400 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-500 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
+                className={`w-full bg-gray-50 border ${targetWeightError ? 'border-amber-500 focus:ring-amber-200' : 'border-gray-200 focus:border-emerald-700 focus:ring-emerald-200'} rounded-xl px-4 py-3.5 text-gray-900 font-semibold focus:outline-none focus:ring-2`}
               />
-              <span className="absolute right-4 top-3.5 text-gray-400 font-medium">{weightUnit}</span>
+              <span className="absolute right-4 top-3.5 text-gray-500 font-medium">{weightUnit}</span>
             </div>
-            {targetWeightError && <p className="text-amber-600 text-xs font-bold mt-2">{targetWeightError}</p>}
+            {targetWeightError && <p id="onboarding-target-weight-error" role="alert" className="text-amber-700 text-xs font-bold mt-2">{targetWeightError}</p>}
             
             {targetWeightWarning && (
-              <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200">
+              <div role="status" className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200">
                 <p className="text-amber-800 text-xs font-semibold mb-2">
                   {t('target_weight_warning_title')}
                 </p>
@@ -772,11 +852,77 @@ export default function OnboardingView({
                   <button type="button" onClick={() => setTargetWeightWarning(false)} className="px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-amber-700 text-xs font-bold hover:bg-amber-50">
                     {t('btn_review')}
                   </button>
-                  <button type="button" onClick={handleCompleteSetup} className="px-3 py-1.5 bg-amber-600 rounded-lg text-white text-xs font-bold hover:bg-amber-700">
+                  <button type="button" onClick={handleCompleteSetup} className="px-3 py-1.5 bg-amber-700 rounded-lg text-white text-xs font-bold hover:bg-amber-800">
                     {t('btn_continue_anyway')}
                   </button>
                 </div>
               </div>
+            )}
+          </div>
+        )}
+
+        {(profile.age !== undefined ||
+          profile.heightCm !== undefined ||
+          profile.weightKg !== undefined ||
+          profile.targetWeightKg !== undefined) && (
+          <div className="pt-2 space-y-2">
+            <label
+              htmlFor="onboarding-health-consent"
+              className="flex items-start gap-2 rounded-xl bg-gray-50 border border-gray-200 p-3 text-xs text-gray-700 leading-snug cursor-pointer"
+            >
+              <input
+                id="onboarding-health-consent"
+                data-testid="onboarding-health-consent"
+                type="checkbox"
+                checked={healthConsentChecked}
+                onChange={e => {
+                  setHealthConsentChecked(e.target.checked);
+                  if (e.target.checked) setHealthConsentError('');
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-gray-400 text-emerald-700 focus:ring-emerald-700 shrink-0"
+              />
+              <span>
+                {lang === 'fr' ? (
+                  <>
+                    J’accepte le traitement facultatif de ces mesures (âge, taille, poids) pour estimer mes repères caloriques, selon la{' '}
+                    <a
+                      href={LEGAL_ROUTES.privacy}
+                      onClick={e => {
+                        if (onOpenLegal) {
+                          e.preventDefault();
+                          onOpenLegal('privacy');
+                        }
+                      }}
+                      className="text-emerald-700 font-semibold underline"
+                    >
+                      Politique de confidentialité
+                    </a>
+                    . (Non médical.)
+                  </>
+                ) : (
+                  <>
+                    I consent to processing these optional measurements (age, height, weight) for informational calorie estimates under the{' '}
+                    <a
+                      href={LEGAL_ROUTES.privacy}
+                      onClick={e => {
+                        if (onOpenLegal) {
+                          e.preventDefault();
+                          onOpenLegal('privacy');
+                        }
+                      }}
+                      className="text-emerald-700 font-semibold underline"
+                    >
+                      Privacy Policy
+                    </a>
+                    . (Not medical advice.)
+                  </>
+                )}
+              </span>
+            </label>
+            {healthConsentError && (
+              <p role="alert" className="text-xs font-semibold text-red-700">
+                {healthConsentError}
+              </p>
             )}
           </div>
         )}
@@ -786,8 +932,11 @@ export default function OnboardingView({
         <div className="flex gap-3">
           <button 
             type="button"
-            onClick={() => setSubStep(2)}
-            className="px-5 py-3 rounded-xl font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 transition-colors"
+            onClick={() => {
+              setNavDirection(-1);
+              setSubStep(2);
+            }}
+            className="px-5 py-3 rounded-xl font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
           >
             {t('btn_back')}
           </button>
@@ -795,9 +944,9 @@ export default function OnboardingView({
             <button 
               type="button"
               onClick={handleContinueSubStep3}
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2"
+              className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2"
             >
-              {t('btn_finish')} <Check className="w-5 h-5" />
+              {t('btn_finish')} <Check className="w-5 h-5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -822,7 +971,7 @@ export default function OnboardingView({
   );
 
   return (
-    <div className="max-w-md mx-auto w-full h-[100dvh] bg-emerald-50 flex flex-col items-center justify-center p-4 sm:p-6 pb-safe overflow-hidden">
+    <div className="max-w-md mx-auto w-full h-full bg-emerald-50 flex flex-col items-center justify-center p-4 sm:p-6 pb-safe overflow-hidden">
       <AnimatePresence mode="wait">
         {step === 1 && renderStep1()}
         {step === 2 && subStep === 1 && renderSubStep1()}

@@ -278,7 +278,7 @@ export const translations = {
     clear_all_data: 'Clear Local Data',
     clear_data_desc: 'Permanently delete your local nutrition history and profile data from this device.',
     clear_data_confirm_title: 'Clear local device data?',
-    clear_data_confirm_desc: 'This will permanently delete your local nutrition history and profile data from this browser. Your Google Cloud account data (if signed in) is safely preserved.',
+    clear_data_confirm_desc: 'This will permanently delete your local nutrition history, profile, saved offline photos, and learned preferences from this browser. Your language and theme settings remain. If signed in, your Google Cloud account data stays preserved and will sync back unless you use Delete Account & Cloud Data.',
     btn_cancel: 'Cancel',
     btn_confirm_clear: 'Clear Local Data',
     language: 'Language',
@@ -509,7 +509,7 @@ export const translations = {
     theme_toggle_aria: 'Toggle dark mode theme',
 
     // Hardware Camera Sensors, Motion Auto-Capture & Adaptive Network Queue
-    camera_barcode_prompt: 'Point at a packaged food barcode — scans on-device',
+    camera_barcode_prompt: 'Point at a packaged food barcode — decoded on-device, looked up via Open Food Facts when online',
     camera_offline_queue_hint: 'Offline: snap now to save locally and analyze when signal returns',
     camera_low_light_torch: 'Low light detected — tap Flash for a clearer photo',
     camera_low_light_move: 'Low light detected — move closer to light for a clearer photo',
@@ -549,6 +549,9 @@ export const translations = {
     camera_offline_manage_storage_btn: 'Manage saved ({n})',
     camera_offline_remove_oldest_btn: 'Remove oldest & save',
     camera_offline_preserved_photo_alt: 'Captured meal photo preserved for retry',
+    pending_scan_photo_alt: 'Saved meal photo from {time}',
+    results_captured_meal_alt: 'Captured meal photo for portion review',
+    scanning_meal_photo_alt: 'Captured meal photo being analyzed',
     camera_save_offline_aria: 'Save photo to analyze later',
     scan_retrying_network: 'Weak connection — retrying automatically ({attempt}/{total})...',
     scan_compact_upload_sub: 'Using compact photo size for slower mobile networks. You will confirm food and portion next.',
@@ -775,8 +778,8 @@ export const translations = {
     monthly_recap_card1_sub: 'Every day you checked in builds awareness.',
     monthly_recap_card2_title: 'Your Signature Table',
     monthly_recap_card2_sub: 'The dishes & drinks that defined your month.',
-    monthly_recap_card3_title: "Proof You're Improving",
-    monthly_recap_card3_sub: 'Real progress from your logged meals.',
+    monthly_recap_card3_title: 'Shifts Across the Month',
+    monthly_recap_card3_sub: 'Patterns observed from your logged meals.',
     monthly_recap_card4_title: "Next Month's Focus",
     monthly_recap_card4_sub: 'One practical local habit for next month.',
     monthly_recap_active_days_label: 'Active Logged Days',
@@ -1078,7 +1081,7 @@ export const translations = {
     clear_all_data: 'Effacer les données locales',
     clear_data_desc: 'Supprime définitivement votre historique et votre profil enregistrés sur cet appareil.',
     clear_data_confirm_title: 'Effacer les données locales ?',
-    clear_data_confirm_desc: 'Cette action supprimera définitivement vos données locales de ce navigateur. Les données de votre compte Google Cloud (si connecté) sont préservées.',
+    clear_data_confirm_desc: 'Cette action supprimera définitivement votre historique, votre profil, vos photos hors ligne et vos préférences apprises de ce navigateur (langue et thème conservés). Si vous êtes connecté, vos données Google Cloud restent préservées et seront resynchronisées sauf si vous utilisez Supprimer le compte et les données cloud.',
     btn_cancel: 'Annuler',
     btn_confirm_clear: 'Effacer les données locales',
     language: 'Langue',
@@ -1309,7 +1312,7 @@ export const translations = {
     theme_toggle_aria: 'Activer ou désactiver le mode sombre',
 
     // Hardware Camera Sensors, Motion Auto-Capture & Adaptive Network Queue
-    camera_barcode_prompt: 'Visez le code-barres d’un produit emballé — lecture sur l’appareil',
+    camera_barcode_prompt: 'Visez le code-barres d’un produit emballé — décodé sur l’appareil, vérifié via Open Food Facts en ligne',
     camera_offline_queue_hint: 'Hors ligne : prenez la photo pour l’enregistrer et l’analyser dès le retour du réseau',
     camera_low_light_torch: 'Faible luminosité — activez le flash pour une photo plus nette',
     camera_low_light_move: 'Faible luminosité — rapprochez-vous d’une source de lumière',
@@ -1349,6 +1352,9 @@ export const translations = {
     camera_offline_manage_storage_btn: 'Gérer les photos ({n})',
     camera_offline_remove_oldest_btn: 'Supprimer la plus ancienne',
     camera_offline_preserved_photo_alt: 'Photo de repas conservée pour réessayer',
+    pending_scan_photo_alt: 'Photo de repas enregistrée à {time}',
+    results_captured_meal_alt: 'Photo du repas capturé pour vérifier la portion',
+    scanning_meal_photo_alt: 'Photo du repas en cours d’analyse',
     camera_save_offline_aria: 'Enregistrer la photo pour plus tard',
     scan_retrying_network: 'Réseau faible — nouvelle tentative automatique ({attempt}/{total})...',
     scan_compact_upload_sub: 'Envoi allégé adapté aux réseaux mobiles lents. Vous vérifierez le plat et la portion ensuite.',
@@ -1575,8 +1581,8 @@ export const translations = {
     monthly_recap_card1_sub: 'Chaque jour enregistré renforce vos repères.',
     monthly_recap_card2_title: 'Votre Table Signature',
     monthly_recap_card2_sub: 'Les plats et boissons qui ont marqué votre mois.',
-    monthly_recap_card3_title: 'La Preuve de vos Progrès',
-    monthly_recap_card3_sub: 'Des signaux concrets issus de vos vrais repas.',
+    monthly_recap_card3_title: 'Évolutions du mois',
+    monthly_recap_card3_sub: 'Tendances observées à partir de vos repas enregistrés.',
     monthly_recap_card4_title: 'Cap du Mois Prochain',
     monthly_recap_card4_sub: 'Une habitude locale simple pour le mois prochain.',
     monthly_recap_active_days_label: 'Jours actifs enregistrés',
@@ -1589,7 +1595,7 @@ export const translations = {
     monthly_recap_pro_lock_desc: 'Découvrez votre Table Signature, votre progression début vs fin de mois, votre habitude du mois prochain et vos archives mensuelles.',
     monthly_recap_pro_cta: 'Bientôt disponible · Accès anticipé PRO',
     monthly_recap_early_access_title: 'Accès anticipé MboaFit PRO',
-    monthly_recap_early_access_desc: 'MboaFit PRO arrive bientôt avec les 4 cartes du Bilan Mensuel, les archives multi-mois et des repères locaux approfondis. Aucun paiement requis aujourd’hui.',
+    monthly_recap_early_access_desc: 'MboaFit PRO arrive bientôt avec les 4 cartes du Bilan Mensuel, les archives multi-mois et des repères locaux approfondis. Aucun paiement requis aujourd’hui — votre intérêt est noté sur cet appareil.',
     monthly_recap_early_access_confirm: 'Je suis intéressé(e)',
     monthly_recap_early_access_joined: 'Votre intérêt pour l’accès anticipé est enregistré sur cet appareil.',
     monthly_recap_empty_title: 'Enregistrez des repas ce mois-ci pour débloquer votre Bilan Mensuel',
@@ -1632,6 +1638,9 @@ export function setStoredLanguage(lang: AppLanguage) {
   } catch {
     // Ignore restricted storage errors in private/iframe contexts
   }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('languagechange', { detail: lang }));
   }
@@ -1639,6 +1648,12 @@ export function setStoredLanguage(lang: AppLanguage) {
 
 export function useI18n() {
   const [lang, setLang] = useState<AppLanguage>(getStoredLanguage());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   useEffect(() => {
     const handler = (e: Event) => {

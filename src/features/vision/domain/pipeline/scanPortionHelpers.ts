@@ -206,6 +206,8 @@ export function isStrongUnambiguousCanonicalMatch(
  * used by the vision/recommendation pipeline while preserving its documented serving basis.
  */
 export function mapCatalogFoodToKnowledge(knowledge: FoodItemTemplate): FoodKnowledge {
+  const goalCompatibility: Record<string, { level: 'Excellent' | 'Moderate' | 'Poor'; reason: string }> =
+    knowledge.goalCompatibility ? { ...knowledge.goalCompatibility } : {};
   return {
     id: knowledge.id,
     name: knowledge.name,
@@ -226,8 +228,21 @@ export function mapCatalogFoodToKnowledge(knowledge: FoodItemTemplate): FoodKnow
       sodium: knowledge.sodium || 0
     },
     foodIntelligence: { concerns: knowledge.concerns || [] },
-    goalCompatibility: {},
-    scores: { healthScore: 7, satietyScore: 7 },
+    goalCompatibility,
+    scores: {
+      healthScore: (() => {
+        const raw = knowledge.healthScore;
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) return 7;
+        const normalized = raw > 10 ? raw / 10 : raw;
+        return Math.max(1, Math.min(10, Math.round(normalized * 10) / 10));
+      })(),
+      satietyScore: (() => {
+        const raw = knowledge.satietyScore;
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) return 7;
+        const normalized = raw > 10 ? raw / 10 : raw;
+        return Math.max(1, Math.min(10, Math.round(normalized * 10) / 10));
+      })()
+    },
     foodRelationships: { betterAlternatives: knowledge.alternatives || [] },
     aiCoaching: []
   } as unknown as FoodKnowledge;

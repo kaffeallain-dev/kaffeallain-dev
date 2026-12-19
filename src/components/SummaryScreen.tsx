@@ -1,21 +1,23 @@
-import React, { useMemo } from 'react';
-import { ChevronLeft, CheckCircle2, Flame, Droplet, Wheat, Activity, AlertTriangle } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ChevronLeft, CheckCircle2, Flame, Droplet, Wheat, Activity, AlertTriangle, Loader2 } from 'lucide-react';
 import { FoodRecognitionResult } from '../features/vision/domain/pipeline/FoodRecognitionPipelineTypes';
 import { VisionMealIntegrationPipeline } from '../features/recommendation/domain/integration/VisionMealIntegrationPipeline';
 import { isScanItemReadyForLogging, getScanItemNutrition } from '../features/vision/domain/pipeline/scanPortionHelpers';
 import { motion } from 'motion/react';
 import { useData } from '../context/DataContext';
 import { useI18n } from '../lib/i18n';
+import { COACHING_DISCLAIMER, COACHING_DISCLAIMER_FR } from '../lib/nutritionGuidelines';
 
 interface Props {
   result: FoodRecognitionResult;
-  onSave: () => void;
+  onSave: () => Promise<void> | void;
   onBack: () => void;
 }
 
 export function SummaryScreen({ result, onSave, onBack }: Props) {
   const { settings, selectedDateConsumptions } = useData();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [saving, setSaving] = useState(false);
 
   const confirmedItems = useMemo(
     () => result.items.filter(isScanItemReadyForLogging),
@@ -47,9 +49,18 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
     if (settings.profile?.primaryGoal === 'Build Muscle') primaryGoal = 'muscleBuilding';
     if (settings.profile?.primaryGoal === 'Maintain Weight') primaryGoal = 'weightMaintenance';
 
+    const rawConditions = settings.profile?.healthConditions || [];
+    const mappedConditions: Array<'diabetes' | 'highBloodPressure' | 'heartDisease'> = [];
+    for (const c of rawConditions) {
+      const low = String(c).toLowerCase();
+      if (low.includes('diab')) mappedConditions.push('diabetes');
+      if (low.includes('pressure') || low.includes('hypertens')) mappedConditions.push('highBloodPressure');
+      if (low.includes('heart') || low.includes('cardio')) mappedConditions.push('heartDisease');
+    }
+
     const userProfile = {
       primaryGoal,
-      conditions: [],
+      conditions: mappedConditions,
       dailyTargets: {
         calories: targetCalories,
         protein: Math.round(targetCalories * 0.2 / 4),
@@ -112,7 +123,7 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
               <p className="text-sm text-gray-500 font-medium uppercase tracking-wider mb-1">{t('summary_total_calories')}</p>
               <div className="flex items-baseline">
                 <span className="text-5xl font-black text-gray-900">~{totals.calories}</span>
-                <span className="text-lg text-gray-400 ml-1 font-medium">kcal</span>
+                <span className="text-lg text-gray-500 ml-1 font-medium">kcal</span>
               </div>
             </div>
 
@@ -124,28 +135,31 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
             </div>
           </div>
 
-          <p data-testid="summary-variability-note" className="text-xs text-gray-500 mb-5 leading-relaxed">
+          <p data-testid="summary-variability-note" className="text-xs text-gray-600 mb-2 leading-relaxed">
             {t('nutrition_variability_note')}
+          </p>
+          <p data-testid="medical-disclaimer" className="text-[11px] text-gray-600 mb-5 leading-relaxed">
+            {lang === 'fr' ? COACHING_DISCLAIMER_FR : COACHING_DISCLAIMER}
           </p>
 
           {/* Macros Grid */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100/50">
-              <div className="flex items-center space-x-1 text-blue-500 mb-2">
+              <div className="flex items-center space-x-1 text-blue-700 mb-2">
                 <Flame size={16} />
                 <span className="text-xs font-bold uppercase">{t('protein')}</span>
               </div>
               <p className="text-xl font-bold text-gray-900">~{totals.protein}g</p>
             </div>
             <div className="bg-orange-50 p-4 rounded-2xl border border-orange-100/50">
-              <div className="flex items-center space-x-1 text-orange-500 mb-2">
+              <div className="flex items-center space-x-1 text-orange-700 mb-2">
                 <Wheat size={16} />
                 <span className="text-xs font-bold uppercase">{t('carbs')}</span>
               </div>
               <p className="text-xl font-bold text-gray-900">~{totals.carbs}g</p>
             </div>
             <div className="bg-rose-50 p-4 rounded-2xl border border-rose-100/50">
-              <div className="flex items-center space-x-1 text-rose-500 mb-2">
+              <div className="flex items-center space-x-1 text-rose-700 mb-2">
                 <Droplet size={16} />
                 <span className="text-xs font-bold uppercase">{t('fat')}</span>
               </div>
@@ -157,9 +171,9 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
         <div className="p-6 space-y-6">
           {/* Confirmed Items Breakdown */}
           <div>
-            <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2.5">
+            <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2.5">
               {t('summary_confirmed_items')}
-            </h3>
+            </h2>
             <div className="space-y-2">
               {confirmedItems.map((item, idx) => {
                 const scaled = getScanItemNutrition(item);
@@ -202,10 +216,10 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
           {/* Warnings */}
           {warnings.length > 0 && (
             <div>
-              <h3 className="text-lg font-bold text-gray-900 mb-3 flex items-center">
+              <h2 className="text-lg font-bold text-gray-900 mb-3 flex items-center">
                 <AlertTriangle size={20} className="text-red-500 mr-2" />
                 {t('summary_health_warnings')}
-              </h3>
+              </h2>
               <div className="bg-red-50 rounded-2xl p-4 border border-red-100">
                 <ul className="space-y-2">
                   {warnings.map((w, idx) => (
@@ -226,11 +240,24 @@ export function SummaryScreen({ result, onSave, onBack }: Props) {
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
-          onClick={onSave}
-          className="w-full py-4 rounded-2xl bg-gray-900 text-white font-bold text-lg flex justify-center items-center shadow-xl shadow-gray-900/20"
+          disabled={saving}
+          onClick={async () => {
+            if (saving) return;
+            setSaving(true);
+            try {
+              await onSave();
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="w-full py-4 rounded-2xl bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white font-bold text-lg flex justify-center items-center shadow-xl shadow-gray-900/20"
         >
-          <CheckCircle2 size={24} className="mr-2 text-emerald-400" />
-          {t('log_meal')}
+          {saving ? (
+            <Loader2 size={22} className="mr-2 animate-spin text-emerald-400" />
+          ) : (
+            <CheckCircle2 size={24} className="mr-2 text-emerald-400" />
+          )}
+          {saving ? (lang === 'fr' ? 'Enregistrement...' : 'Saving...') : t('log_meal')}
         </motion.button>
       </div>
     </div>

@@ -188,10 +188,13 @@ export function validateGoalProfile(profInput: any): GoalProfileValidationResult
     });
   }
 
+  const isBlankInput = (val: any) =>
+    val === undefined || val === null || (typeof val === 'string' && val.trim() === '');
+
   // 2. Age validation (adults 18+ only)
   const rawAge = prof.age;
   const ageNum = typeof rawAge === 'number' ? rawAge : typeof rawAge === 'string' && rawAge.trim() !== '' ? Number(rawAge) : NaN;
-  if (rawAge === undefined || rawAge === null || rawAge === '') {
+  if (isBlankInput(rawAge)) {
     issues.push({
       code: 'MISSING_AGE',
       field: 'age',
@@ -250,7 +253,7 @@ export function validateGoalProfile(profInput: any): GoalProfileValidationResult
       : typeof rawHeight === 'string' && rawHeight.trim() !== ''
         ? Number(rawHeight)
         : NaN;
-  if (rawHeight === undefined || rawHeight === null || rawHeight === '') {
+  if (isBlankInput(rawHeight)) {
     issues.push({
       code: 'MISSING_HEIGHT',
       field: 'heightCm',
@@ -276,7 +279,7 @@ export function validateGoalProfile(profInput: any): GoalProfileValidationResult
       : typeof rawWeight === 'string' && rawWeight.trim() !== ''
         ? Number(rawWeight)
         : NaN;
-  if (rawWeight === undefined || rawWeight === null || rawWeight === '') {
+  if (isBlankInput(rawWeight)) {
     issues.push({
       code: 'MISSING_WEIGHT',
       field: 'weightKg',
@@ -316,7 +319,7 @@ export function validateGoalProfile(profInput: any): GoalProfileValidationResult
 
   // 7. Target weight & goal consistency validation (when targetWeightKg is provided)
   const rawTargetWeight = prof.targetWeightKg;
-  if (rawTargetWeight !== undefined && rawTargetWeight !== null && rawTargetWeight !== '') {
+  if (!isBlankInput(rawTargetWeight)) {
     const targetWeightNum = Number(rawTargetWeight);
     if (!Number.isFinite(targetWeightNum) || targetWeightNum < MIN_WEIGHT_KG || targetWeightNum > MAX_WEIGHT_KG) {
       issues.push({
@@ -369,14 +372,27 @@ export function validateGoalProfile(profInput: any): GoalProfileValidationResult
       }
 
       // Optional deadline check if caller supplies targetWeeks or targetDate
+      const hasTargetDate = !isBlankInput(prof.targetDate);
+      const parsedTargetDateMs =
+        hasTargetDate && (typeof prof.targetDate === 'string' || typeof prof.targetDate === 'number')
+          ? new Date(prof.targetDate).getTime()
+          : NaN;
       const rawWeeks =
         typeof prof.targetWeeks === 'number' && Number.isFinite(prof.targetWeeks)
           ? prof.targetWeeks
-          : typeof prof.targetDate === 'string' || typeof prof.targetDate === 'number'
-            ? (new Date(prof.targetDate).getTime() - Date.now()) / (7 * 24 * 60 * 60 * 1000)
+          : hasTargetDate
+            ? (parsedTargetDateMs - Date.now()) / (7 * 24 * 60 * 60 * 1000)
             : null;
       if (rawWeeks !== null) {
-        if (rawWeeks <= 0) {
+        if (!Number.isFinite(rawWeeks)) {
+          issues.push({
+            code: 'EXTREME_DEADLINE',
+            field: 'targetWeightKg',
+            severity: 'error',
+            messageEn: 'Enter a valid future goal date.',
+            messageFr: 'Saisissez une date d’objectif future valide.'
+          });
+        } else if (rawWeeks <= 0) {
           issues.push({
             code: 'EXTREME_DEADLINE',
             field: 'targetWeightKg',
@@ -570,10 +586,16 @@ export function getProfileCompletion(prof: any): { percentage: number; missing: 
   if (prof?.targetWeightKg) score += 15;
   else missing.push('Target Weight');
 
-  if (prof?.healthConditions) score += 5;
+  const hasHealthConditions = Array.isArray(prof?.healthConditions)
+    ? prof.healthConditions.length > 0
+    : Boolean(prof?.healthConditions);
+  if (hasHealthConditions) score += 5;
   else missing.push('Health Conditions');
 
-  if (prof?.preferences) score += 5;
+  const hasPreferences = Array.isArray(prof?.preferences)
+    ? prof.preferences.length > 0
+    : Boolean(prof?.preferences);
+  if (hasPreferences) score += 5;
   else missing.push('Preferences');
 
   return { percentage: score, missing };

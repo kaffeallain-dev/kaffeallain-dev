@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ConsumptionRecord } from '../../types';
 import { useI18n } from '../../lib/i18n';
+import { useDialogFocusTrap } from '../../lib/useDialogFocusTrap';
 import {
   buildMonthlyRecapData,
   getAvailableArchiveMonths,
@@ -39,6 +40,7 @@ interface Props {
   isPro: boolean;
   onClose: () => void;
   onQuickLogShortcut?: () => void;
+  onRequestUpgrade?: (featureLabel?: string) => void;
 }
 
 const TOTAL_CARDS = 4;
@@ -51,7 +53,8 @@ export default function MonthlyRecapView({
   targetMonthIndex,
   isPro,
   onClose,
-  onQuickLogShortcut
+  onQuickLogShortcut,
+  onRequestUpgrade
 }: Props) {
   const { t, lang } = useI18n();
   const [activeTab, setActiveTab] = useState<'cards' | 'archive'>('cards');
@@ -68,6 +71,11 @@ export default function MonthlyRecapView({
   const [savedFocus, setSavedFocus] = useState<string | null>(null);
 
   const touchStartXRef = useRef<number | null>(null);
+  const earlyAccessDialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(showEarlyAccessSheet, earlyAccessDialogRef, () => {
+    setShowEarlyAccessSheet(false);
+  });
 
   const recap = useMemo(
     () =>
@@ -84,6 +92,12 @@ export default function MonthlyRecapView({
     () => getAvailableArchiveMonths(allConsumptions),
     [allConsumptions]
   );
+
+  useEffect(() => {
+    setSelectedPeriod({ year: targetYear, monthIndex: targetMonthIndex });
+    setCardIndex(0);
+    setFlippedMap({});
+  }, [targetYear, targetMonthIndex]);
 
   useEffect(() => {
     setSavedFocus(getSavedNextMonthFocus(ownerId, recap.monthKey));
@@ -329,32 +343,37 @@ export default function MonthlyRecapView({
               <span className="text-xs font-bold text-emerald-300/90 tabular-nums">
                 {t('monthly_recap_card_of', { current: cardIndex + 1, total: TOTAL_CARDS })}
               </span>
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Recap cards">
+              <div className="flex items-center gap-1" role="tablist" aria-label={lang === 'fr' ? 'Cartes du bilan' : 'Recap cards'}>
                 {[0, 1, 2, 3].map(idx => {
                   const lockedDot = idx > 0 && !isPro;
                   return (
                     <button
                       key={idx}
                       type="button"
+                      role="tab"
                       data-testid={`monthly-recap-dot-${idx}`}
-                      aria-label={`Card ${idx + 1}`}
+                      aria-label={lang === 'fr' ? `Carte ${idx + 1}` : `Card ${idx + 1}`}
                       aria-selected={cardIndex === idx}
                       onClick={() => setCardIndex(idx)}
-                      className={`h-2 rounded-full transition-all ${
-                        cardIndex === idx
-                          ? lockedDot
-                            ? 'w-7 bg-[#D9A036]'
-                            : 'w-7 bg-[#34D399]'
-                          : 'w-2 bg-emerald-800 hover:bg-emerald-700'
-                      }`}
-                    />
+                      className="py-2 px-0.5 flex items-center justify-center"
+                    >
+                      <span
+                        className={`block h-2 rounded-full transition-all ${
+                          cardIndex === idx
+                            ? lockedDot
+                              ? 'w-7 bg-[#D9A036]'
+                              : 'w-7 bg-[#34D399]'
+                            : 'w-2 bg-emerald-600 hover:bg-emerald-500'
+                        }`}
+                      />
+                    </button>
                   );
                 })}
               </div>
             </div>
 
             {/* 3D Flip Card Stage */}
-            <div className="recap-perspective flex-1 min-h-[380px] max-h-[460px] w-full">
+            <div className="relative recap-perspective flex-1 min-h-[380px] max-h-[460px] w-full">
               {isCurrentCardLocked ? (
                 /* Frosted Emerald & Gold PRO Unlock Overlay for Free Users on Cards 2-4 */
                 <div
@@ -396,7 +415,13 @@ export default function MonthlyRecapView({
                   <button
                     type="button"
                     data-testid="monthly-recap-pro-unlock-btn"
-                    onClick={() => setShowEarlyAccessSheet(true)}
+                    onClick={() => {
+                      if (onRequestUpgrade) {
+                        onRequestUpgrade(lang === 'fr' ? 'Récapitulatif mensuel 3D' : '3D Monthly Recap');
+                      } else {
+                        setShowEarlyAccessSheet(true);
+                      }
+                    }}
                     className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-[#D9A036] to-[#EAB308] hover:brightness-105 text-[#08241A] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
                   >
                     <Sparkles size={16} />
@@ -404,10 +429,13 @@ export default function MonthlyRecapView({
                   </button>
                 </div>
               ) : (
-                /* Interactive GPU-Accelerated 3D Flip Card */
+                <>
+                {/* Interactive GPU-Accelerated 3D Flip Card */}
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-pressed={isCurrentCardFlipped}
+                  aria-label={`${cardMeta.title} — ${lang === 'fr' ? 'Toucher pour retourner la carte' : 'Tap to flip card'}`}
                   data-testid={`monthly-recap-card-${cardIndex}`}
                   data-flipped={isCurrentCardFlipped ? 'true' : 'false'}
                   onClick={handleToggleFlip}
@@ -417,7 +445,7 @@ export default function MonthlyRecapView({
                       handleToggleFlip();
                     }
                   }}
-                  className={`recap-card-3d cursor-pointer focus:outline-none ${
+                  className={`recap-card-3d cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] ${
                     isCurrentCardFlipped ? 'is-flipped' : ''
                   }`}
                 >
@@ -564,8 +592,7 @@ export default function MonthlyRecapView({
                     {cardIndex === 3 && (
                       <div
                         data-testid="monthly-recap-card4-back"
-                        className="space-y-3.5"
-                        onClick={e => e.stopPropagation()}
+                        className="space-y-3.5 pb-16"
                       >
                         <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#D9A036]">
                           {t('monthly_recap_card4_title')}
@@ -581,24 +608,6 @@ export default function MonthlyRecapView({
                             {lang === 'fr' ? recap.focusHabit.reasonFr : recap.focusHabit.reasonEn}
                           </p>
                         </div>
-
-                        <button
-                          type="button"
-                          data-testid="monthly-recap-save-focus-btn"
-                          onClick={handleSaveFocus}
-                          className={`w-full min-h-[44px] rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-colors ${
-                            savedFocus
-                              ? 'bg-emerald-800/80 text-[#34D399] border border-[#34D399]/50'
-                              : 'bg-[#34D399] hover:bg-emerald-300 text-[#08241A]'
-                          }`}
-                        >
-                          <Check size={15} />
-                          <span>
-                            {savedFocus
-                              ? t('monthly_recap_focus_saved')
-                              : t('monthly_recap_save_focus_btn')}
-                          </span>
-                        </button>
                       </div>
                     )}
 
@@ -608,6 +617,28 @@ export default function MonthlyRecapView({
                     </div>
                   </div>
                 </div>
+                {cardIndex === 3 && isCurrentCardFlipped && (
+                  <div className="absolute bottom-12 inset-x-6 z-20">
+                    <button
+                      type="button"
+                      data-testid="monthly-recap-save-focus-btn"
+                      onClick={handleSaveFocus}
+                      className={`w-full min-h-[44px] rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-colors ${
+                        savedFocus
+                          ? 'bg-emerald-800/80 text-[#6EE7B7] border border-[#6EE7B7]/50'
+                          : 'bg-[#34D399] hover:bg-emerald-300 text-[#08241A]'
+                      }`}
+                    >
+                      <Check size={15} />
+                      <span>
+                        {savedFocus
+                          ? t('monthly_recap_focus_saved')
+                          : t('monthly_recap_save_focus_btn')}
+                      </span>
+                    </button>
+                  </div>
+                )}
+                </>
               )}
             </div>
 
@@ -646,19 +677,26 @@ export default function MonthlyRecapView({
       {showEarlyAccessSheet && (
         <div
           data-testid="monthly-recap-early-access-modal"
-          role="dialog"
-          aria-modal="true"
+          onClick={() => setShowEarlyAccessSheet(false)}
           className="absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-[#0C3325] border border-[#D9A036]/55 p-6 space-y-4 shadow-2xl">
+          <div
+            ref={earlyAccessDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="early-access-title"
+            aria-describedby="early-access-desc"
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0C3325] border border-[#D9A036]/55 p-6 space-y-4 shadow-2xl"
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-[#D9A036]/20 border border-[#D9A036]/50 flex items-center justify-center shrink-0">
                   <Crown size={20} className="text-[#D9A036]" />
                 </div>
-                <h3 className="text-base font-extrabold text-white leading-tight">
+                <h2 id="early-access-title" className="text-base font-extrabold text-white leading-tight">
                   {t('monthly_recap_early_access_title')}
-                </h3>
+                </h2>
               </div>
               <button
                 type="button"
@@ -670,13 +708,14 @@ export default function MonthlyRecapView({
               </button>
             </div>
 
-            <p className="text-xs text-emerald-100/90 leading-relaxed">
+            <p id="early-access-desc" className="text-xs text-emerald-100/90 leading-relaxed">
               {t('monthly_recap_early_access_desc')}
             </p>
 
             {earlyAccessJoined ? (
               <div
                 data-testid="monthly-recap-early-access-confirmed"
+                role="status"
                 className="rounded-2xl bg-[#08241A] border border-[#34D399]/50 p-3.5 flex items-center gap-2 text-xs font-bold text-[#34D399]"
               >
                 <Check size={16} className="shrink-0" />

@@ -50,9 +50,15 @@ export function createIpRateLimiter(options?: {
   const windowMs = options?.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
   const maxRequests = options?.maxRequests ?? DEFAULT_MAX_REQUESTS_PER_WINDOW;
   const buckets = new Map<string, number[]>();
+  const bucketKeySalt = crypto.randomBytes(16);
+  let lastSweepMs = 0;
 
-  function pruneIfNeeded(now: number) {
-    if (buckets.size <= 5000) return;
+  function hashClientKey(rawKey: string): string {
+    return crypto.createHmac("sha256", bucketKeySalt).update(rawKey, "utf8").digest("hex");
+  }
+
+  function pruneExpired(now: number) {
+    lastSweepMs = now;
     for (const [key, timestamps] of buckets.entries()) {
       const active = timestamps.filter((t) => now - t < windowMs);
       if (active.length === 0) {
@@ -63,10 +69,32 @@ export function createIpRateLimiter(options?: {
     }
   }
 
+  function pruneIfNeeded(now: number) {
+    if (buckets.size === 0) return;
+    if (buckets.size > 5000 || now - lastSweepMs >= windowMs) {
+      pruneExpired(now);
+    }
+    if (buckets.size > 5000) {
+      for (const key of buckets.keys()) {
+        if (buckets.size <= 5000) break;
+        buckets.delete(key);
+      }
+    }
+  }
+
+  const sweepIntervalMs = Math.max(1000, Math.min(windowMs, 5 * 60 * 1000));
+  const sweepTimer = setInterval(() => {
+    if (buckets.size > 0) {
+      pruneExpired(Date.now());
+    }
+  }, sweepIntervalMs);
+  sweepTimer.unref?.();
+
   return {
     check(clientKey: string, nowMs: number = Date.now()): RateLimitCheckResult {
       pruneIfNeeded(nowMs);
-      const safeKey = clientKey && clientKey.trim().length > 0 ? clientKey.trim() : "unknown";
+      const rawKey = clientKey && clientKey.trim().length > 0 ? clientKey.trim() : "unknown";
+      const safeKey = hashClientKey(rawKey);
       const existing = buckets.get(safeKey) || [];
       const valid = existing.filter((t) => nowMs - t < windowMs);
 
@@ -94,10 +122,6 @@ export function resolveClientIp(req: Request): string {
   // With app.set('trust proxy', 1), Express populates req.ip safely from the proxy hop
   if (typeof req.ip === "string" && req.ip.trim().length > 0) {
     return req.ip.trim();
-  }
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim().length > 0) {
-    return forwarded.split(",")[0].trim();
   }
   return req.socket?.remoteAddress || "unknown";
 }

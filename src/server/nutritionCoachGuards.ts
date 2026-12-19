@@ -168,7 +168,7 @@ export function validateAiCoachOutput(
   let recommendedFoodId: string | undefined;
   if (typeof obj.recommendedFoodId === 'string' && obj.recommendedFoodId.trim().length > 0) {
     const candidate = obj.recommendedFoodId.trim();
-    if (allowedFoodIds.size > 0 && !allowedFoodIds.has(candidate)) {
+    if (!allowedFoodIds.has(candidate)) {
       return { ok: false, reason: 'UNAPPROVED_FOOD_ID' };
     }
     recommendedFoodId = candidate;

@@ -545,8 +545,8 @@ export function removePendingScan(ownerId: string | null | undefined, id: string
   const key = getStorageKey(safeOwner);
   const strictRead = readStoredQueueStrict(storage, key, safeOwner);
   if (!strictRead.ok) {
-    // Preserve unreadable/corrupt storage without silently deleting it
-    return [];
+    // Preserve readable valid entries rather than blanking UI state when storage has a corrupt entry
+    return loadPendingScans(safeOwner);
   }
 
   const existing = strictRead.items;

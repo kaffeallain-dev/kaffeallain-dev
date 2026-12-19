@@ -38,8 +38,8 @@ export const puffPuff: FoodKnowledge = {
     muscleBuilding: { level: "Poor", reason: "Lacks adequate protein." },
     weightMaintenance: { level: "Poor", reason: "Low satiety makes it easy to overeat." },
     healthyEating: { level: "Poor", reason: "Refined carbs, sugar, and deep-frying oil offer very little nutritional value." },
-    diabetesFriendly: { level: "Poor", reason: "Spikes blood sugar rapidly." },
-    heartHealthy: { level: "Poor", reason: "Often fried in reused vegetable oils, containing trans fats or oxidized fats." }
+    diabetesFriendly: { level: "Poor", reason: "High in refined carbohydrates and added sugar; best kept occasional." },
+    heartHealthy: { level: "Poor", reason: "Deep-fried in oil and rich in refined flour and sugar, so enjoy occasionally." }
   },
   
   foodIntelligence: {
@@ -121,7 +121,7 @@ export const puffPuff: FoodKnowledge = {
 
   metadata: {
     researchVersion: "1.0",
-    lastUpdated: new Date().toISOString().split('T')[0],
+    lastUpdated: '2026-03-01',
     dataCompleteness: 95,
     estimatedFields: [],
     primarySources: ["Global Food Composition Table"]

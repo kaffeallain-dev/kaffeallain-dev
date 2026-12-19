@@ -41,11 +41,33 @@ export const firestoreService = {
       const snap = await getDoc(doc(db, 'users', userId));
       if (!snap.exists()) return null;
       const data = snap.data();
+      const rawSub = data.subscription && typeof data.subscription === 'object' ? data.subscription : undefined;
+      const isSubExpired =
+        typeof rawSub?.expiresAt === 'number' &&
+        Number.isFinite(rawSub.expiresAt) &&
+        rawSub.expiresAt <= Date.now();
+      const firestoreIsPro =
+        !isSubExpired &&
+        (data.isPro === true ||
+          (rawSub?.tier === 'pro' && ['active', 'trialing', 'beta_slot'].includes(String(rawSub.status))));
+      let completedLogDates: Record<string, boolean> | undefined;
+      if (data.completedLogDates && typeof data.completedLogDates === 'object' && !Array.isArray(data.completedLogDates)) {
+        const cleanedDates: Record<string, boolean> = {};
+        for (const [k, v] of Object.entries(data.completedLogDates)) {
+          if (typeof v === 'boolean' && /^\d{4}-\d{2}-\d{2}$/.test(k)) {
+            cleanedDates[k] = v;
+          }
+        }
+        completedLogDates = cleanedDates;
+      }
       return {
         id: userId,
         dailyGoal: typeof data.dailyGoal === 'number' && data.dailyGoal >= 500 ? data.dailyGoal : 2000,
         profile: data.profile || undefined,
-        onboardingCompleted: data.onboardingCompleted ?? Boolean(data.profile?.primaryGoal)
+        onboardingCompleted: data.onboardingCompleted ?? Boolean(data.profile?.primaryGoal),
+        isPro: firestoreIsPro || undefined,
+        subscription: rawSub,
+        ...(completedLogDates ? { completedLogDates } : {})
       };
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, path);
@@ -63,6 +85,9 @@ export const firestoreService = {
       };
       if (settings.profile) {
         rawPayload.profile = settings.profile;
+      }
+      if (settings.completedLogDates && typeof settings.completedLogDates === 'object') {
+        rawPayload.completedLogDates = settings.completedLogDates;
       }
       const sanitized = sanitizeForFirestore(rawPayload);
       await setDoc(doc(db, 'users', userId), sanitized, { merge: true });
@@ -89,7 +114,10 @@ export const firestoreService = {
           mealCategory: data.mealCategory || 'Snacks',
           timestamp: Number(data.timestamp) || Date.now(),
           foodId: data.foodId,
-          servingSizeText: data.servingSizeText
+          servingSizeText: data.servingSizeText,
+          sugar: typeof data.sugar === 'number' && Number.isFinite(data.sugar) ? data.sugar : undefined,
+          fiber: typeof data.fiber === 'number' && Number.isFinite(data.fiber) ? data.fiber : undefined,
+          category: typeof data.category === 'string' && data.category.trim() ? data.category : undefined
         } as ConsumptionRecord;
       });
     } catch (err) {
@@ -115,6 +143,9 @@ export const firestoreService = {
       };
       if (record.foodId) rawPayload.foodId = record.foodId;
       if (record.servingSizeText) rawPayload.servingSizeText = record.servingSizeText.slice(0, 100);
+      if (typeof record.sugar === 'number' && Number.isFinite(record.sugar)) rawPayload.sugar = record.sugar;
+      if (typeof record.fiber === 'number' && Number.isFinite(record.fiber)) rawPayload.fiber = record.fiber;
+      if (typeof record.category === 'string' && record.category.trim()) rawPayload.category = record.category.slice(0, 100);
 
       const sanitized = sanitizeForFirestore(rawPayload);
       await setDoc(doc(db, 'users', userId, 'meals', record.id), sanitized, { merge: true });
@@ -264,7 +295,10 @@ export const firestoreService = {
           timestamp: Number(record.timestamp) || Date.now(),
           createdAt: Date.now(),
           ...(record.foodId ? { foodId: record.foodId } : {}),
-          ...(record.servingSizeText ? { servingSizeText: record.servingSizeText.slice(0, 100) } : {})
+          ...(record.servingSizeText ? { servingSizeText: record.servingSizeText.slice(0, 100) } : {}),
+          ...(typeof record.sugar === 'number' && Number.isFinite(record.sugar) ? { sugar: record.sugar } : {}),
+          ...(typeof record.fiber === 'number' && Number.isFinite(record.fiber) ? { fiber: record.fiber } : {}),
+          ...(typeof record.category === 'string' && record.category.trim() ? { category: record.category.slice(0, 100) } : {})
         })
       });
       importedMeals++;
@@ -326,5 +360,31 @@ export const firestoreService = {
     }
 
     return { importedMeals, importedCustomFoods };
+  },
+
+  async deleteAllUserData(userId: string): Promise<void> {
+    const path = `users/${userId}`;
+    try {
+      const [mealsSnap, foodsSnap] = await Promise.all([
+        getDocs(collection(db, 'users', userId, 'meals')),
+        getDocs(collection(db, 'users', userId, 'customFoods'))
+      ]);
+      const refs = [
+        ...mealsSnap.docs.map(d => d.ref),
+        ...foodsSnap.docs.map(d => d.ref),
+        doc(db, 'users', userId)
+      ];
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
+        const chunk = refs.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        for (const ref of chunk) {
+          batch.delete(ref);
+        }
+        await batch.commit();
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
   }
 };

@@ -16,17 +16,23 @@ export interface CameraEngineState {
   capabilities: CameraHardwareCapabilities;
   torchOn: boolean;
   zoom: number;
+  exposureCompensation: number;
+  streamInterrupted: boolean;
   liveMetrics: LiveFrameMetrics | null;
 }
 
 const DEFAULT_CAPABILITIES: CameraHardwareCapabilities = {
   torch: false,
   zoom: null,
-  focusMode: false
+  focusMode: false,
+  exposureCompensation: null,
+  pointsOfInterest: false
 };
 
-export function useCameraEngine() {
+export function useCameraEngine(engineOptions?: { pauseLiveAnalysis?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const pauseLiveAnalysisRef = useRef<boolean>(Boolean(engineOptions?.pauseLiveAnalysis));
+  pauseLiveAnalysisRef.current = Boolean(engineOptions?.pauseLiveAnalysis);
 
   const [state, setState] = useState<CameraEngineState>({
     hasPermission: null,
@@ -37,16 +43,24 @@ export function useCameraEngine() {
     capabilities: DEFAULT_CAPABILITIES,
     torchOn: false,
     zoom: 1,
+    exposureCompensation: 0,
+    streamInterrupted: false,
     liveMetrics: null
   });
 
   const isMountedRef = useRef<boolean>(true);
   const activeStreamRef = useRef<MediaStream | null>(null);
+  const facingModeRef = useRef<'user' | 'environment'>('environment');
   const abortControllerRef = useRef<AbortController | null>(null);
   const permissionRequestSeqRef = useRef<number>(0);
   const isCapturingRef = useRef<boolean>(false);
+  const trackEndedCleanupRef = useRef<(() => void) | null>(null);
 
   const releaseActiveStream = useCallback(() => {
+    if (trackEndedCleanupRef.current) {
+      trackEndedCleanupRef.current();
+      trackEndedCleanupRef.current = null;
+    }
     if (activeStreamRef.current) {
       CameraEngine.stopTracks(activeStreamRef.current);
       activeStreamRef.current = null;
@@ -69,9 +83,14 @@ export function useCameraEngine() {
     };
   }, [releaseActiveStream]);
 
-  const requestPermissions = useCallback(async () => {
+  // Stable identity (no facingMode dependency) so callers never double-acquire on camera flip
+  const requestPermissions = useCallback(async (overrideFacingMode?: 'user' | 'environment') => {
     permissionRequestSeqRef.current += 1;
     const requestSeq = permissionRequestSeqRef.current;
+    const targetFacingMode =
+      overrideFacingMode === 'user' || overrideFacingMode === 'environment'
+        ? overrideFacingMode
+        : facingModeRef.current;
 
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -80,7 +99,7 @@ export function useCameraEngine() {
     abortControllerRef.current = ac;
 
     try {
-      const stream = await CameraEngine.requestStream(state.facingMode, { signal: ac.signal });
+      const stream = await CameraEngine.requestStream(targetFacingMode, { signal: ac.signal });
 
       // Late stream resolving after unmount, cancellation, or a newer request:
       if (!isMountedRef.current || ac.signal.aborted || requestSeq !== permissionRequestSeqRef.current) {
@@ -88,17 +107,50 @@ export function useCameraEngine() {
         return;
       }
 
+      if (trackEndedCleanupRef.current) {
+        trackEndedCleanupRef.current();
+        trackEndedCleanupRef.current = null;
+      }
       if (activeStreamRef.current && activeStreamRef.current !== stream) {
         CameraEngine.stopTracks(activeStreamRef.current);
       }
       activeStreamRef.current = stream;
+
+      // Detect unexpected OS/browser track interruption (e.g. phone call or background revocation)
+      const videoTrack = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+      if (videoTrack && typeof videoTrack.addEventListener === 'function') {
+        const handleTrackEnded = () => {
+          if (!isMountedRef.current || activeStreamRef.current !== stream) return;
+          setState(prev => ({
+            ...prev,
+            streamInterrupted: true,
+            torchOn: false,
+            liveMetrics: null
+          }));
+        };
+        videoTrack.addEventListener('ended', handleTrackEnded);
+        trackEndedCleanupRef.current = () => {
+          videoTrack.removeEventListener('ended', handleTrackEnded);
+        };
+      }
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
 
       const capabilities = CameraEngine.getTrackCapabilities(stream);
-      const initialZoom = capabilities.zoom ? Math.max(capabilities.zoom.min, 1) : 1;
+      let rawTrackZoom = 1;
+      try {
+        const settingsZoom = (videoTrack as any)?.getSettings?.()?.zoom;
+        if (typeof settingsZoom === 'number' && Number.isFinite(settingsZoom)) {
+          rawTrackZoom = settingsZoom;
+        }
+      } catch {
+        // Ignore
+      }
+      const initialZoom = capabilities.zoom
+        ? Math.max(capabilities.zoom.min, Math.min(capabilities.zoom.max, rawTrackZoom))
+        : 1;
 
       setState(prev => ({
         ...prev,
@@ -108,6 +160,8 @@ export function useCameraEngine() {
         capabilities,
         torchOn: false,
         zoom: initialZoom,
+        exposureCompensation: 0,
+        streamInterrupted: false,
         liveMetrics: null
       }));
     } catch (err: any) {
@@ -121,10 +175,11 @@ export function useCameraEngine() {
         hasPermission: false,
         status: mappedStatus,
         capabilities: DEFAULT_CAPABILITIES,
-        torchOn: false
+        torchOn: false,
+        streamInterrupted: false
       }));
     }
-  }, [state.facingMode]);
+  }, []);
 
   useEffect(() => {
     if (state.stream && videoRef.current && videoRef.current.srcObject !== state.stream) {
@@ -140,45 +195,87 @@ export function useCameraEngine() {
     };
   }, [state.stream]);
 
-  // Periodic lightweight live frame quality monitor (lighting & blur) while camera is active
+  // Periodic lightweight live frame quality monitor (lighting & blur) while camera is active in photo mode
   useEffect(() => {
-    if (state.status !== 'GRANTED' || !state.stream) return;
+    if (state.status !== 'GRANTED' || !state.stream || state.streamInterrupted) return;
 
     const timer = setInterval(() => {
-      if (!isMountedRef.current || !videoRef.current) return;
+      if (
+        !isMountedRef.current ||
+        !videoRef.current ||
+        pauseLiveAnalysisRef.current ||
+        (typeof document !== 'undefined' && document.hidden)
+      ) {
+        return;
+      }
       const metrics = CameraEngine.analyzeVideoFrame(videoRef.current);
       if (metrics) {
-        setState(prev => ({ ...prev, liveMetrics: metrics }));
+        setState(prev => {
+          const prevM = prev.liveMetrics;
+          if (
+            prevM &&
+            prevM.isReady === metrics.isReady &&
+            prevM.isTooDark === metrics.isTooDark &&
+            prevM.isTooBright === metrics.isTooBright &&
+            prevM.isBlurry === metrics.isBlurry &&
+            Math.abs(prevM.brightness - metrics.brightness) < 4 &&
+            Math.abs(prevM.blurScore - metrics.blurScore) < 6
+          ) {
+            return prev;
+          }
+          return { ...prev, liveMetrics: metrics };
+        });
       }
     }, 750);
 
     return () => clearInterval(timer);
-  }, [state.status, state.stream]);
+  }, [state.status, state.stream, state.streamInterrupted]);
 
   const toggleTorch = useCallback(async (): Promise<boolean> => {
-    if (!activeStreamRef.current || !state.capabilities.torch) return false;
+    const streamAtStart = activeStreamRef.current;
+    if (!streamAtStart || !state.capabilities.torch) return false;
     const nextTorch = !state.torchOn;
-    const applied = await CameraEngine.setTorch(activeStreamRef.current, nextTorch);
-    if (applied && isMountedRef.current) {
+    const applied = await CameraEngine.setTorch(streamAtStart, nextTorch);
+    if (applied && isMountedRef.current && activeStreamRef.current === streamAtStart) {
       setState(prev => ({ ...prev, torchOn: nextTorch }));
     }
     return applied;
   }, [state.capabilities.torch, state.torchOn]);
 
   const setZoomLevel = useCallback(async (nextZoom: number): Promise<boolean> => {
-    if (!activeStreamRef.current || !state.capabilities.zoom) return false;
+    const streamAtStart = activeStreamRef.current;
+    if (!streamAtStart || !state.capabilities.zoom) return false;
     const clamped = Math.max(
       state.capabilities.zoom.min,
       Math.min(state.capabilities.zoom.max, nextZoom)
     );
-    const applied = await CameraEngine.setZoom(activeStreamRef.current, clamped);
-    if (applied && isMountedRef.current) {
+    const applied = await CameraEngine.setZoom(streamAtStart, clamped);
+    if (applied && isMountedRef.current && activeStreamRef.current === streamAtStart) {
       setState(prev => ({ ...prev, zoom: clamped }));
     }
     return applied;
   }, [state.capabilities.zoom]);
 
+  const setExposureLevel = useCallback(async (nextValue: number): Promise<boolean> => {
+    const streamAtStart = activeStreamRef.current;
+    if (!streamAtStart || !state.capabilities.exposureCompensation) return false;
+    const { min, max } = state.capabilities.exposureCompensation;
+    const clamped = Math.max(min, Math.min(max, nextValue));
+    const applied = await CameraEngine.setExposureCompensation(streamAtStart, clamped);
+    if (applied && isMountedRef.current && activeStreamRef.current === streamAtStart) {
+      setState(prev => ({ ...prev, exposureCompensation: clamped }));
+    }
+    return applied;
+  }, [state.capabilities.exposureCompensation]);
+
+  const focusAtPoint = useCallback(async (normX: number, normY: number): Promise<boolean> => {
+    if (!activeStreamRef.current) return false;
+    return CameraEngine.focusAtPoint(activeStreamRef.current, normX, normY);
+  }, []);
+
   const toggleCameraType = useCallback(() => {
+    const nextFacingMode = facingModeRef.current === 'user' ? 'environment' : 'user';
+    facingModeRef.current = nextFacingMode;
     permissionRequestSeqRef.current += 1;
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -191,19 +288,13 @@ export function useCameraEngine() {
       capabilities: DEFAULT_CAPABILITIES,
       torchOn: false,
       zoom: 1,
+      exposureCompensation: 0,
+      streamInterrupted: false,
       liveMetrics: null,
-      facingMode: prev.facingMode === 'user' ? 'environment' : 'user'
+      facingMode: nextFacingMode
     }));
-  }, [releaseActiveStream]);
-
-  // Automatically re-acquire stream when facingMode changes after initial grant
-  const prevFacingModeRef = useRef(state.facingMode);
-  useEffect(() => {
-    if (prevFacingModeRef.current !== state.facingMode) {
-      prevFacingModeRef.current = state.facingMode;
-      requestPermissions();
-    }
-  }, [state.facingMode, requestPermissions]);
+    void requestPermissions(nextFacingMode);
+  }, [releaseActiveStream, requestPermissions]);
 
   const takePicture = useCallback(async (options?: CameraEngineOptions): Promise<ProcessedImageResult | null> => {
     if (isCapturingRef.current || !videoRef.current) return null;
@@ -250,6 +341,8 @@ export function useCameraEngine() {
     toggleCameraType,
     toggleTorch,
     setZoomLevel,
+    setExposureLevel,
+    focusAtPoint,
     takePicture,
     pickFromGallery
   };

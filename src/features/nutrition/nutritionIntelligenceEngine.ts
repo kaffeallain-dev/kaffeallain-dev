@@ -392,8 +392,8 @@ export function getCompletedDatesForOwner(
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           for (const [k, v] of Object.entries(parsed)) {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v === true) {
-              localMap[k] = true;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'boolean') {
+              localMap[k] = v;
             }
           }
         }
@@ -405,8 +405,8 @@ export function getCompletedDatesForOwner(
 
   if (persistedMap && typeof persistedMap === 'object') {
     for (const [k, v] of Object.entries(persistedMap)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
-        if (v === true) localMap[k] = true;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !(k in localMap) && typeof v === 'boolean') {
+        localMap[k] = v;
       }
     }
   }
@@ -433,11 +433,7 @@ export function setDayMarkedComplete(
   const key = `${COMPLETED_DATES_STORAGE_PREFIX}${owner}`;
   const current = getCompletedDatesForOwner(owner);
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
-    if (completed) {
-      current[dateKey] = true;
-    } else {
-      delete current[dateKey];
-    }
+    current[dateKey] = Boolean(completed);
   }
   try {
     if (typeof localStorage !== 'undefined') {

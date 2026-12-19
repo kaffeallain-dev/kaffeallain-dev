@@ -31,6 +31,7 @@ export async function requestHybridNutritionCoach(params: {
   goal: string | null;
   timeWindow: InsightTimeWindow;
   lang: AppLanguage;
+  getIdToken?: () => Promise<string | null>;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }): Promise<HybridCoachResult> {
@@ -39,6 +40,7 @@ export async function requestHybridNutritionCoach(params: {
     goal,
     timeWindow,
     lang,
+    getIdToken,
     timeoutMs = 7500,
     fetchImpl = typeof fetch === 'function' ? fetch : undefined
   } = params;
@@ -100,6 +102,16 @@ export async function requestHybridNutritionCoach(params: {
       const secret = (import.meta as any)?.env?.VITE_INTERNAL_API_SECRET;
       if (typeof secret === 'string' && secret.trim()) {
         headers['x-internal-api-secret'] = secret.trim();
+      }
+      if (typeof getIdToken === 'function') {
+        try {
+          const token = await getIdToken();
+          if (typeof token === 'string' && token.trim()) {
+            headers['Authorization'] = `Bearer ${token.trim()}`;
+          }
+        } catch {
+          // Best effort auth header attachment
+        }
       }
 
       const res = await fetchImpl('/api/nutrition-coach', {

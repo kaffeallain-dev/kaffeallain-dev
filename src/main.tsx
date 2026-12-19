@@ -8,6 +8,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', () => {
     window.location.reload();
   });
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Non-blocking SW registration failure
+      });
+    });
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

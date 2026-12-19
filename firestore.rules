@@ -1,19 +1,76 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (must match request.auth.uid)
+// Client-writable fields:
+//   - userId: string (required on create, immutable, == userId)
+//   - dailyGoal: number (required on create, 500..10000)
+//   - onboardingCompleted: bool (optional)
+//   - updatedAt: string (optional, size <= 64)
+//   - profile: map (optional, strict 12-key allowlist)
+//   - completedLogDates: map (optional, size <= 400)
+// Server/admin-managed fields (forbidden on client create, immutable on client update):
+//   - isPro: bool
+//   - subscription: map
+//
+// Subcollection: users/{userId}/meals
+// Document ID: {mealId} (1..128 chars)
+// Allowed fields (16):
+//   - id: string (optional, 1..128 chars, == mealId, immutable if present)
+//   - userId: string (required, == userId, immutable)
+//   - name: string (required on create, 1..200 chars)
+//   - calories: number (required on create, 0..50000)
+//   - protein: number (required on create, 0..5000)
+//   - carbs: number (required on create, 0..5000)
+//   - fat: number (required on create, 0..5000)
+//   - servings: number (required on create, > 0 && <= 1000)
+//   - mealCategory: string (required on create, in ['Breakfast', 'Lunch', 'Dinner', 'Snacks'])
+//   - timestamp: number (required on create, > 0)
+//   - createdAt: number (optional, >= 0)
+//   - foodId: string (optional, size <= 128)
+//   - servingSizeText: string (optional, size <= 100)
+//   - sugar: number (optional, 0..5000)
+//   - fiber: number (optional, 0..5000)
+//   - category: string (optional, size <= 100)
+//
+// Subcollection: users/{userId}/customFoods
+// Document ID: {foodId} (1..128 chars)
+// Allowed fields (10):
+//   - id: string (optional, 1..128 chars, == foodId, immutable if present)
+//   - userId: string (required, == userId, immutable)
+//   - name: string (required on create, 1..200 chars)
+//   - calories: number (required on create, 0..50000)
+//   - protein: number (required on create, 0..5000)
+//   - carbs: number (required on create, 0..5000)
+//   - fat: number (required on create, 0..5000)
+//   - servingSizeText: string (optional, size <= 100)
+//   - createdAt: number (optional, >= 0)
+//   - isCustom: bool (optional)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Default deny all
+    // Default deny all reads and writes
     match /{document=**} {
       allow read, write: if false;
     }
 
-    function isSignedIn() {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
       return request.auth != null;
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isValidId(id) {
@@ -28,42 +85,245 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function hasRequiredFields(fields) {
+      return incoming().keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return incoming().keys().hasOnly(fields);
+    }
+
+    function affectedKeysAllowed(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function userAllowedKeys() {
+      return [
+        'userId',
+        'dailyGoal',
+        'onboardingCompleted',
+        'updatedAt',
+        'profile',
+        'completedLogDates'
+      ];
+    }
+
+    function isValidUserProfile(p) {
+      return p is map
+        && p.keys().hasOnly([
+          'age',
+          'sex',
+          'heightCm',
+          'weightKg',
+          'startWeightKg',
+          'targetWeightKg',
+          'activityLevel',
+          'primaryGoal',
+          'healthConditions',
+          'preferences',
+          'onboardingCompleted',
+          'weightHistory'
+        ])
+        && (!('age' in p) || isNumberInRange(p.age, 0, 130))
+        && (!('sex' in p) || (p.sex is string && p.sex.size() <= 64))
+        && (!('heightCm' in p) || isNumberInRange(p.heightCm, 50, 260))
+        && (!('weightKg' in p) || isNumberInRange(p.weightKg, 15, 400))
+        && (!('startWeightKg' in p) || isNumberInRange(p.startWeightKg, 15, 400))
+        && (!('targetWeightKg' in p) || isNumberInRange(p.targetWeightKg, 15, 400))
+        && (!('activityLevel' in p) || (p.activityLevel is string && p.activityLevel.size() <= 64))
+        && (!('primaryGoal' in p) || (p.primaryGoal is string && p.primaryGoal.size() <= 64))
+        && (!('healthConditions' in p) || (p.healthConditions is list && p.healthConditions.size() <= 20))
+        && (!('preferences' in p) || (p.preferences is list && p.preferences.size() <= 30))
+        && (!('onboardingCompleted' in p) || p.onboardingCompleted is bool)
+        && (!('weightHistory' in p) || (p.weightHistory is list && p.weightHistory.size() <= 60));
+    }
+
+    function isValidUserFieldValues(data) {
+      return (!('dailyGoal' in data) || isNumberInRange(data.dailyGoal, 500, 10000))
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
+        && (!('profile' in data) || isValidUserProfile(data.profile))
+        && (!('completedLogDates' in data) || (data.completedLogDates is map && data.completedLogDates.size() <= 400));
+    }
+
+    function isValidUserCreate(userId) {
+      let data = incoming();
+      return hasOnlyAllowedFields(userAllowedKeys())
+        && !('isPro' in data)
+        && !('subscription' in data)
+        && hasRequiredFields(['userId', 'dailyGoal'])
+        && data.userId == userId
+        && isValidUserFieldValues(data);
+    }
+
+    function isValidUserUpdate(userId) {
+      let data = incoming();
+      let prev = existing();
+      return affectedKeysAllowed(userAllowedKeys())
+        && areImmutableFieldsUnchanged(['isPro', 'subscription'])
+        && 'userId' in data
+        && data.userId == userId
+        && (!('userId' in prev) || data.userId == prev.userId)
+        && (!('dailyGoal' in prev) || 'dailyGoal' in data)
+        && isValidUserFieldValues(data);
+    }
+
+    function mealAllowedKeys() {
+      return [
+        'id',
+        'userId',
+        'name',
+        'calories',
+        'protein',
+        'carbs',
+        'fat',
+        'servings',
+        'mealCategory',
+        'timestamp',
+        'createdAt',
+        'foodId',
+        'servingSizeText',
+        'sugar',
+        'fiber',
+        'category'
+      ];
+    }
+
+    function isValidMealFieldValues(data, mealId) {
+      return (!('id' in data) || (isValidId(data.id) && data.id == mealId))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 200))
+        && (!('calories' in data) || isNumberInRange(data.calories, 0, 50000))
+        && (!('protein' in data) || isNumberInRange(data.protein, 0, 5000))
+        && (!('carbs' in data) || isNumberInRange(data.carbs, 0, 5000))
+        && (!('fat' in data) || isNumberInRange(data.fat, 0, 5000))
+        && (!('servings' in data) || (data.servings is number && data.servings > 0 && data.servings <= 1000))
+        && (!('mealCategory' in data) || data.mealCategory in ['Breakfast', 'Lunch', 'Dinner', 'Snacks'])
+        && (!('timestamp' in data) || (data.timestamp is number && data.timestamp > 0))
+        && (!('createdAt' in data) || (data.createdAt is number && data.createdAt >= 0))
+        && (!('foodId' in data) || (data.foodId is string && data.foodId.size() <= 128))
+        && (!('servingSizeText' in data) || (data.servingSizeText is string && data.servingSizeText.size() <= 100))
+        && (!('sugar' in data) || isNumberInRange(data.sugar, 0, 5000))
+        && (!('fiber' in data) || isNumberInRange(data.fiber, 0, 5000))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 100));
+    }
+
+    function isValidMealCreate(userId, mealId) {
+      let data = incoming();
+      return hasOnlyAllowedFields(mealAllowedKeys())
+        && hasRequiredFields([
+          'userId',
+          'name',
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+          'servings',
+          'mealCategory',
+          'timestamp'
+        ])
+        && data.userId == userId
+        && isValidMealFieldValues(data, mealId);
+    }
+
+    function isValidMealUpdate(userId, mealId) {
+      let data = incoming();
+      let prev = existing();
+      return affectedKeysAllowed(mealAllowedKeys())
+        && data.userId == prev.userId
+        && data.userId == userId
+        && (!('id' in prev) || ('id' in data && data.id == prev.id))
+        && (!('name' in prev) || 'name' in data)
+        && (!('calories' in prev) || 'calories' in data)
+        && (!('protein' in prev) || 'protein' in data)
+        && (!('carbs' in prev) || 'carbs' in data)
+        && (!('fat' in prev) || 'fat' in data)
+        && (!('servings' in prev) || 'servings' in data)
+        && (!('mealCategory' in prev) || 'mealCategory' in data)
+        && (!('timestamp' in prev) || 'timestamp' in data)
+        && isValidMealFieldValues(data, mealId);
+    }
+
+    function customFoodAllowedKeys() {
+      return [
+        'id',
+        'userId',
+        'name',
+        'calories',
+        'protein',
+        'carbs',
+        'fat',
+        'servingSizeText',
+        'createdAt',
+        'isCustom'
+      ];
+    }
+
+    function isValidCustomFoodFieldValues(data, foodId) {
+      return (!('id' in data) || (isValidId(data.id) && data.id == foodId))
+        && (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 200))
+        && (!('calories' in data) || isNumberInRange(data.calories, 0, 50000))
+        && (!('protein' in data) || isNumberInRange(data.protein, 0, 5000))
+        && (!('carbs' in data) || isNumberInRange(data.carbs, 0, 5000))
+        && (!('fat' in data) || isNumberInRange(data.fat, 0, 5000))
+        && (!('servingSizeText' in data) || (data.servingSizeText is string && data.servingSizeText.size() <= 100))
+        && (!('createdAt' in data) || (data.createdAt is number && data.createdAt >= 0))
+        && (!('isCustom' in data) || data.isCustom is bool);
+    }
+
+    function isValidCustomFoodCreate(userId, foodId) {
+      let data = incoming();
+      return hasOnlyAllowedFields(customFoodAllowedKeys())
+        && hasRequiredFields(['userId', 'name', 'calories', 'protein', 'carbs', 'fat'])
+        && data.userId == userId
+        && isValidCustomFoodFieldValues(data, foodId);
+    }
+
+    function isValidCustomFoodUpdate(userId, foodId) {
+      let data = incoming();
+      let prev = existing();
+      return affectedKeysAllowed(customFoodAllowedKeys())
+        && data.userId == prev.userId
+        && data.userId == userId
+        && (!('id' in prev) || ('id' in data && data.id == prev.id))
+        && (!('name' in prev) || 'name' in data)
+        && (!('calories' in prev) || 'calories' in data)
+        && (!('protein' in prev) || 'protein' in data)
+        && (!('carbs' in prev) || 'carbs' in data)
+        && (!('fat' in prev) || 'fat' in data)
+        && isValidCustomFoodFieldValues(data, foodId);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
     // User Profile & Settings
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list: if false; // Users cannot list other users
-      
-      allow create: if isOwner(userId) && isValidId(userId) 
-        && incoming().userId == userId
-        && incoming().dailyGoal is number
-        && incoming().dailyGoal >= 500 && incoming().dailyGoal <= 10000;
 
-      allow update: if isOwner(userId) && isValidId(userId)
-        && incoming().userId == userId
-        && (!('dailyGoal' in incoming()) || (incoming().dailyGoal is number && incoming().dailyGoal >= 500 && incoming().dailyGoal <= 10000));
-
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserCreate(userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserUpdate(userId);
       allow delete: if isOwner(userId);
 
       // Meal records subcollection
       match /meals/{mealId} {
         allow get, list: if isOwner(userId);
 
-        allow create: if isOwner(userId) && isValidId(mealId)
-          && incoming().userId == userId
-          && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 200
-          && incoming().calories is number
-          && incoming().protein is number
-          && incoming().carbs is number
-          && incoming().fat is number
-          && incoming().servings is number
-          && incoming().timestamp is number;
-
-        allow update: if isOwner(userId) && isValidId(mealId)
-          && incoming().userId == userId
-          && existing().userId == userId
-          && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 200
-          && incoming().calories is number;
-
+        allow create: if isOwner(userId) && isValidId(mealId) && isValidMealCreate(userId, mealId);
+        allow update: if isOwner(userId) && isValidId(mealId) && isValidMealUpdate(userId, mealId);
         allow delete: if isOwner(userId) && isValidId(mealId);
       }
 
@@ -71,19 +331,8 @@ service cloud.firestore {
       match /customFoods/{foodId} {
         allow get, list: if isOwner(userId);
 
-        allow create: if isOwner(userId) && isValidId(foodId)
-          && incoming().userId == userId
-          && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 200
-          && incoming().calories is number
-          && incoming().protein is number
-          && incoming().carbs is number
-          && incoming().fat is number;
-
-        allow update: if isOwner(userId) && isValidId(foodId)
-          && incoming().userId == userId
-          && existing().userId == userId
-          && incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 200;
-
+        allow create: if isOwner(userId) && isValidId(foodId) && isValidCustomFoodCreate(userId, foodId);
+        allow update: if isOwner(userId) && isValidId(foodId) && isValidCustomFoodUpdate(userId, foodId);
         allow delete: if isOwner(userId) && isValidId(foodId);
       }
     }

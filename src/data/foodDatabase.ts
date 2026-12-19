@@ -37,12 +37,12 @@ export const commonFoods: FoodItemTemplate[] = [
     ],
     "frequency": "Daily",
     "satietyScore": 80,
-    "healthScore": 95,
+    "healthScore": 80,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Filling and protein-rich, though energy-dense from peanuts and oil; watch portions."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -60,7 +60,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp2",
@@ -103,8 +104,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -122,7 +123,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp3",
@@ -180,7 +182,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp4",
@@ -221,8 +224,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -240,7 +243,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp5",
@@ -300,7 +304,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp6",
@@ -361,7 +366,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp7",
@@ -401,8 +407,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -420,7 +426,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp8",
@@ -461,8 +468,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -480,7 +487,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp9",
@@ -521,8 +529,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -540,7 +548,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp10",
@@ -598,7 +607,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp11",
@@ -656,7 +666,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp12",
@@ -697,8 +708,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -716,7 +727,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp13",
@@ -773,7 +785,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp14",
@@ -814,8 +827,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -833,7 +846,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sp15",
@@ -873,8 +887,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -892,7 +906,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "st1",
@@ -952,7 +967,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "st2",
@@ -1012,7 +1028,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st3",
@@ -1073,7 +1090,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "st4",
@@ -1133,7 +1151,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st5",
@@ -1192,7 +1211,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st6",
@@ -1252,7 +1272,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st7",
@@ -1311,7 +1332,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st8",
@@ -1370,7 +1392,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "st9",
@@ -1429,7 +1452,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "st10",
@@ -1489,7 +1513,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st11",
@@ -1551,7 +1576,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "st12",
@@ -1611,7 +1637,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st13",
@@ -1671,7 +1698,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st14",
@@ -1731,7 +1759,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "st15",
@@ -1791,7 +1820,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "bf1",
@@ -1807,7 +1837,7 @@ export const commonFoods: FoodItemTemplate[] = [
     "fat": 16,
     "servingSizeText": "1 sandwich (1/2 baguette + 2 eggs)",
     "confidenceLevel": "Medium",
-    "preparationNotes": "Mayister street food breakfast.",
+    "preparationNotes": "Popular street food breakfast.",
     "popularity": "Very Common",
     "fiber": 1,
     "sugar": 2,
@@ -1834,8 +1864,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -1853,7 +1883,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "bf2",
@@ -1914,7 +1945,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "bf3",
@@ -1973,7 +2005,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "bf4",
@@ -2036,7 +2069,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "bf5",
@@ -2096,7 +2130,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf6",
@@ -2156,7 +2191,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "bf7",
@@ -2173,9 +2209,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Fried in vegetable oil.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 140,
     "bestFor": [
       "Muscle Building",
       "Satiety"
@@ -2216,7 +2252,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "bf8",
@@ -2233,9 +2270,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Healthy protein option.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 124,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -2275,7 +2312,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "bf9",
@@ -2335,7 +2373,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf10",
@@ -2395,7 +2434,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf11",
@@ -2454,7 +2494,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf12",
@@ -2473,7 +2514,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Usually made with Chococam Tartina or Nutella.",
     "popularity": "Very Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -2514,7 +2554,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf13",
@@ -2554,8 +2595,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -2573,7 +2614,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "bf14",
@@ -2633,7 +2675,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "bf15",
@@ -2693,7 +2736,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "cp1",
@@ -2735,8 +2779,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -2754,7 +2798,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "cp2",
@@ -2795,8 +2840,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -2814,7 +2859,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp3",
@@ -2855,8 +2901,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -2874,7 +2920,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp4",
@@ -2936,7 +2983,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "cp5",
@@ -2977,8 +3025,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -2996,7 +3044,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp6",
@@ -3036,8 +3085,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3055,7 +3104,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "cp7",
@@ -3097,8 +3147,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Moderate to energy-dense; portion size determines how it fits your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3116,7 +3166,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "cp8",
@@ -3156,8 +3207,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3175,7 +3226,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "cp9",
@@ -3216,8 +3268,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3235,7 +3287,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "cp10",
@@ -3278,8 +3331,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3297,7 +3350,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp11",
@@ -3339,8 +3393,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3358,7 +3412,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp12",
@@ -3400,8 +3455,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3419,7 +3474,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "cp13",
@@ -3482,7 +3538,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "cp14",
@@ -3523,8 +3580,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3542,7 +3599,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "cp15",
@@ -3583,8 +3641,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3602,7 +3660,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "sf1",
@@ -3644,8 +3703,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3663,7 +3722,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Grilled"
   },
   {
     "id": "sf2",
@@ -3723,7 +3783,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sf3",
@@ -3741,9 +3802,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Low",
     "preparationNotes": "Very high fat content.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 180,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -3764,8 +3825,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3783,7 +3844,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sf4",
@@ -3843,7 +3905,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sf5",
@@ -3863,7 +3926,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Deep-fried dough.",
     "popularity": "Very Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -3905,7 +3967,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sf6",
@@ -3945,8 +4008,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -3964,7 +4027,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sf7",
@@ -4024,67 +4088,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
-  },
-  {
-    "id": "sf8",
-    "name": "Bongo Meat",
-    "aliases": [
-      "bush meat",
-      "game"
-    ],
-    "category": "Street Foods",
-    "calories": 280,
-    "protein": 40,
-    "carbs": 0,
-    "fat": 12,
-    "servingSizeText": "1 portion (200g)",
-    "confidenceLevel": "Medium",
-    "preparationNotes": "Wild game meat.",
-    "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
-    "bestFor": [
-      "Muscle Building",
-      "Satiety",
-      "Weight Loss",
-      "Healthy Eating"
-    ],
-    "concerns": [],
-    "pairings": [
-      "Vegetables",
-      "Salad"
-    ],
-    "alternatives": [
-      "None"
-    ],
-    "frequency": "Daily",
-    "satietyScore": 80,
-    "healthScore": 95,
-    "foodType": "Individual",
-    "goalCompatibility": {
-      "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
-      },
-      "Maintain Weight": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
-      },
-      "Gain Weight": {
-        "level": "Moderate",
-        "reason": "Good for nutrients, but low in total energy."
-      },
-      "Build Muscle": {
-        "level": "Excellent",
-        "reason": "Provides essential amino acids for muscle repair."
-      },
-      "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
-      }
-    }
+    },
+    "preparationMethod": "Grilled"
   },
   {
     "id": "sf9",
@@ -4142,7 +4147,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "sf10",
@@ -4202,7 +4208,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sf11",
@@ -4263,7 +4270,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sf12",
@@ -4324,7 +4332,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sf13",
@@ -4383,7 +4392,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sf14",
@@ -4440,7 +4450,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sf15",
@@ -4482,8 +4493,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4501,7 +4512,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "td1",
@@ -4544,8 +4556,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Moderate to energy-dense; portion size determines how it fits your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4563,7 +4575,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "td2",
@@ -4604,8 +4617,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4623,7 +4636,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "td3",
@@ -4665,8 +4679,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Moderate to energy-dense; portion size determines how it fits your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4684,7 +4698,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "td4",
@@ -4724,8 +4739,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4743,7 +4758,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "td5",
@@ -4785,8 +4801,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Duplicate",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4804,7 +4820,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "td6",
@@ -4844,8 +4861,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -4863,7 +4880,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "td7",
@@ -4922,7 +4940,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "td10",
@@ -4981,7 +5000,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "td11",
@@ -5040,7 +5060,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "td19",
@@ -5080,8 +5101,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -5099,7 +5120,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "td20",
@@ -5158,7 +5180,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "sn1",
@@ -5216,7 +5239,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sn2",
@@ -5257,8 +5281,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -5276,7 +5300,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "sn3",
@@ -5295,7 +5320,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Sugar coated peanuts.",
     "popularity": "Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -5336,7 +5360,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "sn4",
@@ -5354,7 +5379,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Fried crunchy dough.",
     "popularity": "Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -5395,7 +5419,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "sn5",
@@ -5435,8 +5460,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -5454,7 +5479,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "sn6",
@@ -5473,7 +5499,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Store-bought sweet biscuits.",
     "popularity": "Occasional",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -5514,7 +5539,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "sn7",
@@ -5573,7 +5599,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "sn8",
@@ -5587,13 +5614,13 @@ export const commonFoods: FoodItemTemplate[] = [
     "protein": 3,
     "carbs": 25,
     "fat": 5,
-    "servingSizeText": "1 small bag (30g)",
+    "servingSizeText": "1 small bag (35g)",
     "confidenceLevel": "High",
     "preparationNotes": "Street popcorn.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 3,
+    "sugar": 1,
+    "sodium": 120,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
@@ -5631,7 +5658,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "sn9",
@@ -5689,7 +5717,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "sn10",
@@ -5707,7 +5736,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Dried dates.",
     "popularity": "Occasional",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -5748,7 +5776,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "sn11",
@@ -5806,7 +5835,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "sn12",
@@ -5864,7 +5894,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "sn13",
@@ -5882,13 +5913,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Condensed milk sweets.",
     "popularity": "Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -5896,14 +5928,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Rarely",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Sweet treat; enjoy occasionally in small portions."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -5918,10 +5950,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Can be enjoyed in moderation."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Poor",
+        "reason": "Sweet treat; enjoy occasionally in small portions."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "sn14",
@@ -5978,7 +6011,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "sn15",
@@ -5996,13 +6030,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Supermarket or street ice cream.",
     "popularity": "Occasional",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -6010,14 +6045,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Rarely",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Sweet treat; enjoy occasionally in small portions."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6032,10 +6067,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Poor",
+        "reason": "Sweet treat; enjoy occasionally in small portions."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "dr1",
@@ -6055,14 +6091,16 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "preparationNotes": "Calories depend entirely on added sugar.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 26,
+    "sodium": 15,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -6070,14 +6108,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Contains significant added sugar without lasting fullness."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6092,10 +6130,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Contains significant added sugar; keep portions modest."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr2",
@@ -6157,7 +6196,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr3",
@@ -6219,7 +6259,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr4",
@@ -6284,7 +6325,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr5",
@@ -6303,16 +6345,18 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Non-alcoholic malt beverage.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 36,
+    "sodium": 20,
     "bestFor": [
       "Weight Gain",
       "Pre-workout Energy",
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar"
+    ],
     "pairings": [
       "Grilled Fish",
       "Boiled Eggs"
@@ -6320,14 +6364,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Contains significant added sugar without lasting fullness."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6342,10 +6386,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Contains significant added sugar; keep portions modest."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr6",
@@ -6372,7 +6417,10 @@ export const commonFoods: FoodItemTemplate[] = [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "Alcohol",
+      "Empty Calories"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -6380,32 +6428,33 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Rarely",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Adds alcohol calories without satiety."
       },
       "Maintain Weight": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Alcohol adds liquid calories quickly; enjoy rarely."
       },
       "Gain Weight": {
-        "level": "Moderate",
-        "reason": "Good for nutrients, but low in total energy."
+        "level": "Poor",
+        "reason": "Not a nutritious source of calories."
       },
       "Build Muscle": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Alcohol can impair recovery and adds empty calories."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Poor",
+        "reason": "Alcoholic beverage; limit intake or avoid."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr7",
@@ -6466,7 +6515,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr8",
@@ -6524,7 +6574,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr9",
@@ -6549,7 +6600,10 @@ export const commonFoods: FoodItemTemplate[] = [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "Alcohol",
+      "Empty Calories"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -6557,32 +6611,33 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Rarely",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Adds alcohol calories without satiety."
       },
       "Maintain Weight": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Alcohol adds liquid calories quickly; enjoy rarely."
       },
       "Gain Weight": {
-        "level": "Moderate",
-        "reason": "Good for nutrients, but low in total energy."
+        "level": "Poor",
+        "reason": "Not a nutritious source of calories."
       },
       "Build Muscle": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Alcohol can impair recovery and adds empty calories."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Poor",
+        "reason": "Alcoholic beverage; limit intake or avoid."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr10",
@@ -6599,14 +6654,16 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "preparationNotes": "Water, lemon, sugar.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 26,
+    "sodium": 10,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -6614,14 +6671,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "Contains significant added sugar without lasting fullness."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6636,10 +6693,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Contains significant added sugar; keep portions modest."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr11",
@@ -6698,7 +6756,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr12",
@@ -6717,9 +6776,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Zero calories.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 0,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
@@ -6734,12 +6793,12 @@ export const commonFoods: FoodItemTemplate[] = [
     ],
     "frequency": "Daily",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 95,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Excellent",
+        "reason": "Calorie-free hydration."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6747,7 +6806,7 @@ export const commonFoods: FoodItemTemplate[] = [
       },
       "Gain Weight": {
         "level": "Moderate",
-        "reason": "Good for nutrients, but low in total energy."
+        "reason": "Essential hydration, though it adds no calories."
       },
       "Build Muscle": {
         "level": "Moderate",
@@ -6757,7 +6816,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr13",
@@ -6775,8 +6835,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "High sugar and caffeine.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
+    "fiber": 0,
+    "sugar": 38,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -6784,7 +6844,10 @@ export const commonFoods: FoodItemTemplate[] = [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Sugar",
+      "Caffeine"
+    ],
     "pairings": [
       "Grilled Fish",
       "Boiled Eggs"
@@ -6792,14 +6855,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Rarely",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "High in added sugar and stimulants; enjoy rarely."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -6814,10 +6877,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Poor",
+        "reason": "High in added sugar and stimulants; enjoy rarely."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr14",
@@ -6878,7 +6942,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr15",
@@ -6896,9 +6961,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "No sugar or milk.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 5,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
@@ -6936,7 +7001,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "fr1",
@@ -6954,7 +7020,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Common campus snack.",
     "popularity": "Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Loss",
@@ -6993,7 +7058,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr2",
@@ -7011,7 +7077,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationNotes": "Seasonal favorite.",
     "popularity": "Common",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Weight Gain",
@@ -7052,7 +7117,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr3",
@@ -7109,7 +7175,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr4",
@@ -7167,7 +7234,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr5",
@@ -7224,7 +7292,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr6",
@@ -7282,7 +7351,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr7",
@@ -7339,7 +7409,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr8",
@@ -7396,7 +7467,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr9",
@@ -7454,7 +7526,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "fr10",
@@ -7511,7 +7584,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "pr1",
@@ -7528,9 +7602,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Lean protein.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 74,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7570,7 +7644,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "pr2",
@@ -7587,9 +7662,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Contains more fat than breast.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 84,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7610,8 +7685,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -7629,7 +7704,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "pr3",
@@ -7646,9 +7722,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "preparationNotes": "Typical stewing beef.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 72,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7669,8 +7745,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -7688,7 +7764,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "pr4",
@@ -7705,9 +7782,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Lean red meat.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 86,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7747,7 +7824,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "pr5",
@@ -7764,9 +7842,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Low",
     "preparationNotes": "Commonly roasted or stewed.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 65,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7787,8 +7865,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -7806,7 +7884,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "pr6",
@@ -7823,9 +7902,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Lean protein.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 60,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7865,7 +7944,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "pr7",
@@ -7883,9 +7963,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Concentrated protein.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 180,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -7906,8 +7986,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -7925,7 +8005,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Smoked / Dried"
   },
   {
     "id": "pr8",
@@ -7966,8 +8047,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -7985,7 +8066,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Smoked / Dried"
   },
   {
     "id": "pr9",
@@ -8045,7 +8127,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "pr10",
@@ -8062,9 +8145,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Standard egg.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0.2,
+    "sodium": 62,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
@@ -8102,7 +8185,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "pr11",
@@ -8119,9 +8203,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Common campus food.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 320,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -8143,7 +8227,7 @@ export const commonFoods: FoodItemTemplate[] = [
     "goalCompatibility": {
       "Lose Weight": {
         "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "reason": "Protein-rich; drain excess oil to keep calories moderate."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8161,7 +8245,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "pr12",
@@ -8180,9 +8265,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "preparationNotes": "Slightly lower protein quality.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 80,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
@@ -8220,7 +8305,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "pr13",
@@ -8280,7 +8366,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "pr14",
@@ -8297,9 +8384,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "preparationNotes": "Used for soup flavoring.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 250,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -8320,8 +8407,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8339,7 +8426,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "pr15",
@@ -8357,9 +8445,9 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Offal, common in soups.",
     "popularity": "Occasional",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 95,
     "bestFor": [
       "Muscle Building",
       "Satiety",
@@ -8399,7 +8487,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "int1",
@@ -8425,7 +8514,11 @@ export const commonFoods: FoodItemTemplate[] = [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Calorie Density",
+      "Refined Carbs",
+      "Saturated Fat"
+    ],
     "pairings": [
       "Grilled Fish",
       "Boiled Eggs"
@@ -8433,14 +8526,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 40,
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
         "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8455,10 +8548,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Provides necessary energy for workouts."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Enjoy occasionally with a vegetable side."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "int2",
@@ -8515,7 +8609,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "int3",
@@ -8533,14 +8628,17 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Commonly added to bread and salads.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 90,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Fat",
+      "High Calorie Density"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -8548,14 +8646,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "High fat and calorie density; measure portions carefully."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8570,10 +8668,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Can be enjoyed in moderation."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Very energy-dense condiment; use sparingly."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "int4",
@@ -8631,7 +8730,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "int5",
@@ -8650,14 +8750,17 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "preparationNotes": "Used for spreading.",
     "popularity": "Common",
-    "fiber": 1,
-    "sugar": 2,
-    "sodium": 100,
+    "fiber": 0,
+    "sugar": 0,
+    "sodium": 95,
     "bestFor": [
       "Weight Loss",
       "Healthy Eating"
     ],
-    "concerns": [],
+    "concerns": [
+      "High Fat",
+      "High Calorie Density"
+    ],
     "pairings": [
       "Water",
       "Fresh Fruit"
@@ -8665,14 +8768,14 @@ export const commonFoods: FoodItemTemplate[] = [
     "alternatives": [
       "None"
     ],
-    "frequency": "Daily",
+    "frequency": "Occasional",
     "satietyScore": 50,
-    "healthScore": 80,
+    "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Moderate",
-        "reason": "Can be enjoyed in moderation."
+        "level": "Poor",
+        "reason": "High fat and calorie density; measure portions carefully."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8687,10 +8790,11 @@ export const commonFoods: FoodItemTemplate[] = [
         "reason": "Can be enjoyed in moderation."
       },
       "Eat Healthier": {
-        "level": "Excellent",
-        "reason": "Rich in nutrients and supports overall health."
+        "level": "Moderate",
+        "reason": "Very energy-dense condiment; use sparingly."
       }
-    }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "cp16",
@@ -8731,8 +8835,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Poor",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8750,7 +8854,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "cp17",
@@ -8791,8 +8896,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Combo",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8810,7 +8915,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "cp18",
@@ -8872,7 +8978,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Moderate",
         "reason": "Enjoy occasionally, but focus on whole foods."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "cp19",
@@ -8913,8 +9020,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8932,7 +9039,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "cp20",
@@ -8951,7 +9059,6 @@ export const commonFoods: FoodItemTemplate[] = [
     "popularity": "Very Common",
     "preparationNotes": "\"Deluxe\" garri soaking with added milk.",
     "fiber": 1,
-    "sugar": 2,
     "sodium": 100,
     "bestFor": [
       "Muscle Building",
@@ -8973,8 +9080,8 @@ export const commonFoods: FoodItemTemplate[] = [
     "foodType": "Individual",
     "goalCompatibility": {
       "Lose Weight": {
-        "level": "Excellent",
-        "reason": "Low in calorie density and keeps you full."
+        "level": "Moderate",
+        "reason": "Energy-dense dish; enjoy in moderate portions to fit your goal."
       },
       "Maintain Weight": {
         "level": "Excellent",
@@ -8992,7 +9099,8 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Rich in nutrients and supports overall health."
       }
-    }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "cp21",
@@ -9052,13 +9160,21 @@ export const commonFoods: FoodItemTemplate[] = [
         "level": "Excellent",
         "reason": "Provides good energy for daily activities."
       }
-    }
+    },
+    "preparationMethod": "Baked"
   },
-  // === Soft Drinks, Juices & Hot Drinks (Cameroon) ===
   {
     "id": "dr16",
     "name": "Coca-Cola (330ml Can)",
-    "aliases": ["coke", "coca", "coca cola", "coca-cola", "coke can", "canette coca", "coca 330ml"],
+    "aliases": [
+      "coke",
+      "coca",
+      "coca cola",
+      "coca-cola",
+      "coke can",
+      "canette coca",
+      "coca 330ml"
+    ],
     "category": "Drinks",
     "calories": 139,
     "protein": 0,
@@ -9071,26 +9187,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard chilled 330ml can of regular Coca-Cola.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Coca-Cola Zero / Diet Soda (330ml Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Coca-Cola Zero / Diet Soda (330ml Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 15,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid calories from added sugar without fullness." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Best kept occasional alongside water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds quick carbs, though nutrient-poor." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein; mostly added sugar." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar content." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid calories from added sugar without fullness."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Best kept occasional alongside water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds quick carbs, though nutrient-poor."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein; mostly added sugar."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar content."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr17",
     "name": "Coca-Cola (500ml Bottle)",
-    "aliases": ["coke 500ml", "coca 500ml", "coca-cola bottle", "coca cola bottle", "bouteille coca", "coke bottle", "petit coca plastique"],
+    "aliases": [
+      "coke 500ml",
+      "coca 500ml",
+      "coca-cola bottle",
+      "coca cola bottle",
+      "bouteille coca",
+      "coke bottle",
+      "petit coca plastique"
+    ],
     "category": "Drinks",
     "calories": 210,
     "protein": 0,
@@ -9103,26 +9255,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 500ml plastic PET bottle sold across Cameroon.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Coca-Cola Zero / Diet Soda (500ml Bottle)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Coca-Cola Zero / Diet Soda (500ml Bottle)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 12,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar adds calories quickly." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Consider sharing or switching to water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Easy calories, low micronutrients." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein and very high sugar." },
-      "Eat Healthier": { "level": "Poor", "reason": "Over 50g of added sugar per bottle." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar adds calories quickly."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Consider sharing or switching to water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Easy calories, low micronutrients."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein and very high sugar."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Over 50g of added sugar per bottle."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr18",
     "name": "Coca-Cola (1 Glass)",
-    "aliases": ["glass of coke", "verre de coca", "coca glass", "coke glass", "coca 250ml"],
+    "aliases": [
+      "glass of coke",
+      "verre de coca",
+      "coca glass",
+      "coke glass",
+      "coca 250ml"
+    ],
     "category": "Drinks",
     "calories": 105,
     "protein": 0,
@@ -9135,26 +9320,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 250ml glass poured from a shared bottle.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)", "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 18,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Added sugar in liquid form." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Smaller pour helps moderate sugar intake." },
-      "Gain Weight": { "level": "Moderate", "reason": "Modest carb boost." },
-      "Build Muscle": { "level": "Poor", "reason": "Provides no protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Added sugar in liquid form."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Smaller pour helps moderate sugar intake."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Modest carb boost."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Provides no protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr19",
     "name": "Coca-Cola Zero / Diet Soda (330ml Can)",
-    "aliases": ["coke zero", "coca zero", "diet coke", "diet soda", "coca sans sucre", "soda light", "coca zero 330ml"],
+    "aliases": [
+      "coke zero",
+      "coca zero",
+      "diet coke",
+      "diet soda",
+      "coca sans sucre",
+      "soda light",
+      "coca zero 330ml"
+    ],
     "category": "Drinks",
     "calories": 1,
     "protein": 0,
@@ -9167,26 +9387,58 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Zero-sugar carbonated cola or diet soft drink (330ml can).",
-    "bestFor": ["Weight Loss", "Zero Calorie Swap"],
-    "concerns": ["Artificial sweeteners"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Weight Loss",
+      "Zero Calorie Swap"
+    ],
+    "concerns": [
+      "Artificial sweeteners"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 55,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Satisfies soda cravings with virtually zero calories." },
-      "Maintain Weight": { "level": "Excellent", "reason": "No added sugar or calories." },
-      "Gain Weight": { "level": "Moderate", "reason": "Provides no calories." },
-      "Build Muscle": { "level": "Moderate", "reason": "Zero-calorie beverage option." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Better than sugary soda; water remains ideal." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Satisfies soda cravings with virtually zero calories."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "No added sugar or calories."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Provides no calories."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Zero-calorie beverage option."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Better than sugary soda; water remains ideal."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr20",
     "name": "Coca-Cola Zero / Diet Soda (500ml Bottle)",
-    "aliases": ["coke zero 500ml", "coca zero 500ml", "diet soda 500ml", "bouteille coca zero", "diet coke bottle"],
+    "aliases": [
+      "coke zero 500ml",
+      "coca zero 500ml",
+      "diet soda 500ml",
+      "bouteille coca zero",
+      "diet coke bottle"
+    ],
     "category": "Drinks",
     "calories": 2,
     "protein": 0,
@@ -9199,26 +9451,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Zero-sugar 500ml PET bottle of Coca-Cola Zero or diet soda.",
-    "bestFor": ["Weight Loss", "Zero Calorie Swap"],
-    "concerns": ["Artificial sweeteners"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Weight Loss",
+      "Zero Calorie Swap"
+    ],
+    "concerns": [
+      "Artificial sweeteners"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 55,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Avoids 200+ kcal of liquid sugar." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Zero added sugar." },
-      "Gain Weight": { "level": "Moderate", "reason": "No energy contribution." },
-      "Build Muscle": { "level": "Moderate", "reason": "Calorie-free drink choice." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Lower sugar alternative to regular soda." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Avoids 200+ kcal of liquid sugar."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Zero added sugar."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "No energy contribution."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Calorie-free drink choice."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Lower sugar alternative to regular soda."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr21",
     "name": "Top Grenadine / Ananas / Orange / Pamplemousse (500ml Bottle)",
-    "aliases": ["top", "top grenadine", "top ananas", "top orange", "top pamplemousse", "top 500ml", "jus top", "top soda", "top citron"],
+    "aliases": [
+      "top",
+      "top grenadine",
+      "top ananas",
+      "top orange",
+      "top pamplemousse",
+      "top 500ml",
+      "jus top",
+      "top soda",
+      "top citron"
+    ],
     "category": "Drinks",
     "calories": 220,
     "protein": 0,
@@ -9231,26 +9518,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Cameroonian SABC Top flavored soda (Grenadine, Ananas, Orange, or Pamplemousse) in 500ml PET bottle.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)", "Foléré / Hibiscus Juice (Lightly Sweetened, 500ml Bottle)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 500ml Bottle)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 12,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar adds ~220 kcal quickly." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy occasionally and balance with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Provides extra calories from sugar." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein; mostly sugar." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar content." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar adds ~220 kcal quickly."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy occasionally and balance with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Provides extra calories from sugar."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein; mostly sugar."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar content."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr22",
     "name": "Top Grenadine / Ananas / Orange / Pamplemousse (650ml Glass Bottle)",
-    "aliases": ["grand top", "top 650ml", "top bouteille verre", "big top", "top grenadine 650ml", "top pamplemousse 650ml", "top ananas 650ml"],
+    "aliases": [
+      "grand top",
+      "top 650ml",
+      "top bouteille verre",
+      "big top",
+      "top grenadine 650ml",
+      "top pamplemousse 650ml",
+      "top ananas 650ml"
+    ],
     "category": "Drinks",
     "calories": 285,
     "protein": 0,
@@ -9263,26 +9585,58 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Classic Cameroonian 650ml returnable glass bottle of Top soda.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["Very high added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Top Soda (1 Glass)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "Very high added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Top Soda (1 Glass)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 10,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Large bottle carries nearly 300 kcal of added sugar." },
-      "Maintain Weight": { "level": "Poor", "reason": "Best shared rather than finished solo." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense, though pure sugar." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Very high sugar per bottle." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Large bottle carries nearly 300 kcal of added sugar."
+      },
+      "Maintain Weight": {
+        "level": "Poor",
+        "reason": "Best shared rather than finished solo."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense, though pure sugar."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Very high sugar per bottle."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr23",
     "name": "Top Soda (1 Glass)",
-    "aliases": ["verre de top", "glass of top", "top glass", "top 250ml"],
+    "aliases": [
+      "verre de top",
+      "glass of top",
+      "top glass",
+      "top 250ml"
+    ],
     "category": "Drinks",
     "calories": 110,
     "protein": 0,
@@ -9295,26 +9649,58 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "1 standard glass (250ml) of Top soda poured from a bottle.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 18,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid added sugar." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Reasonable occasional serving." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds light carb energy." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Sweetened soda." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid added sugar."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Reasonable occasional serving."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds light carb energy."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Sweetened soda."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr24",
     "name": "Fanta / Orange Soda (330ml Can)",
-    "aliases": ["fanta", "fanta orange", "fanta can", "canette fanta", "orange soda", "fanta 330ml"],
+    "aliases": [
+      "fanta",
+      "fanta orange",
+      "fanta can",
+      "canette fanta",
+      "orange soda",
+      "fanta 330ml"
+    ],
     "category": "Drinks",
     "calories": 145,
     "protein": 0,
@@ -9327,26 +9713,58 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Chilled 330ml can of Fanta or orange soda.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)", "Coca-Cola Zero / Diet Soda (330ml Can)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Coca-Cola Zero / Diet Soda (330ml Can)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 15,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Added sugar in liquid form." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Keep occasional." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds quick carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Added sugar in liquid form."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Keep occasional."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds quick carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr25",
     "name": "Fanta / Orange Soda (500ml Bottle)",
-    "aliases": ["fanta 500ml", "fanta bottle", "bouteille fanta", "fanta orange 500ml"],
+    "aliases": [
+      "fanta 500ml",
+      "fanta bottle",
+      "bouteille fanta",
+      "fanta orange 500ml"
+    ],
     "category": "Drinks",
     "calories": 220,
     "protein": 0,
@@ -9359,26 +9777,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 500ml PET bottle of Fanta orange soda.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 12,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar content." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Best kept occasional." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds quick carb calories." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar content."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Best kept occasional."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds quick carb calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr26",
     "name": "Sprite / Lemon-Lime Soda (330ml Can)",
-    "aliases": ["sprite", "sprite can", "canette sprite", "lemon lime soda", "sprite 330ml", "7up"],
+    "aliases": [
+      "sprite",
+      "sprite can",
+      "canette sprite",
+      "lemon lime soda",
+      "sprite 330ml",
+      "7up"
+    ],
     "category": "Drinks",
     "calories": 132,
     "protein": 0,
@@ -9391,26 +9842,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 330ml can of Sprite or lemon-lime soda.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 16,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid calories from added sugar." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Occasional refreshment." },
-      "Gain Weight": { "level": "Moderate", "reason": "Simple carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Sweetened soft drink." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid calories from added sugar."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Occasional refreshment."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Simple carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Sweetened soft drink."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr27",
     "name": "Sprite / Lemon-Lime Soda (500ml Bottle)",
-    "aliases": ["sprite 500ml", "sprite bottle", "bouteille sprite", "7up 500ml"],
+    "aliases": [
+      "sprite 500ml",
+      "sprite bottle",
+      "bouteille sprite",
+      "7up 500ml"
+    ],
     "category": "Drinks",
     "calories": 200,
     "protein": 0,
@@ -9423,26 +9905,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 500ml PET bottle of Sprite or lemon-lime soda.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 14,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Best enjoyed occasionally." },
-      "Gain Weight": { "level": "Moderate", "reason": "Extra simple carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Best enjoyed occasionally."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Extra simple carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr28",
     "name": "Planet / Djino / Vimto Soda (330ml Can)",
-    "aliases": ["planet", "djino", "d'jino", "vimto", "planet cocktail", "djino cocktail", "vimto can", "planet 330ml", "djino 330ml"],
+    "aliases": [
+      "planet",
+      "djino",
+      "d'jino",
+      "vimto",
+      "planet cocktail",
+      "djino cocktail",
+      "vimto can",
+      "planet 330ml",
+      "djino 330ml"
+    ],
     "category": "Drinks",
     "calories": 150,
     "protein": 0,
@@ -9455,26 +9973,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Popular fruit-flavored soft drinks in Cameroon (Planet, D'jino, Vimto) in 330ml can.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)", "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 14,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar content." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Keep occasional." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds simple carb energy." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Sweetened soft drink." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar content."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Keep occasional."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds simple carb energy."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Sweetened soft drink."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr29",
     "name": "Planet / Djino / Vimto Soda (500ml Bottle)",
-    "aliases": ["planet 500ml", "djino 500ml", "d'jino 500ml", "vimto 500ml", "bouteille djino", "bouteille planet", "bouteille vimto"],
+    "aliases": [
+      "planet 500ml",
+      "djino 500ml",
+      "d'jino 500ml",
+      "vimto 500ml",
+      "bouteille djino",
+      "bouteille planet",
+      "bouteille vimto"
+    ],
     "category": "Drinks",
     "calories": 225,
     "protein": 0,
@@ -9487,26 +10040,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 500ml PET bottle of Planet, D'jino, or Vimto soft drink.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink", "Low satiety"],
-    "pairings": ["Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 12,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "High liquid sugar per bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Best kept occasional." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds fast calories." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "High liquid sugar per bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Best kept occasional."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds fast calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr30",
     "name": "Malta Guinness / Maltina (330ml Bottle/Can)",
-    "aliases": ["malta guinness", "maltina", "malta", "boisson malt", "non alcoholic malt", "malta 330ml"],
+    "aliases": [
+      "malta guinness",
+      "maltina",
+      "malta",
+      "boisson malt",
+      "non alcoholic malt",
+      "malta 330ml"
+    ],
     "category": "Drinks",
     "calories": 185,
     "protein": 1.5,
@@ -9519,26 +10105,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Non-alcoholic sweet dark malt beverage (330ml glass bottle or can), B-vitamin fortified.",
-    "bestFor": ["Quick Energy", "Weight Gain"],
-    "concerns": ["High added sugar", "Sugary drink"],
-    "pairings": ["Roasted Peanuts / Groundnuts (Small Sachet)", "Water"],
-    "alternatives": ["Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy",
+      "Weight Gain"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Roasted Peanuts / Groundnuts (Small Sachet)",
+      "Water"
+    ],
+    "alternatives": [
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 25,
     "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Calorie and sugar dense for a 330ml bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy occasionally as a treat." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy extra calories with B vitamins." },
-      "Build Muscle": { "level": "Moderate", "reason": "Provides carbs around workouts, low protein." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Fortified with B vitamins, but high in sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Calorie and sugar dense for a 330ml bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy occasionally as a treat."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy extra calories with B vitamins."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Provides carbs around workouts, low protein."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Fortified with B vitamins, but high in sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr31",
     "name": "Foléré / Hibiscus Juice (Sweetened, 1 Cup)",
-    "aliases": ["folere sweetened", "foléré sucré", "bissap sucré", "sweetened hibiscus juice", "zobo cup", "jus de foléré"],
+    "aliases": [
+      "folere sweetened",
+      "foléré sucré",
+      "bissap sucré",
+      "sweetened hibiscus juice",
+      "zobo cup",
+      "jus de foléré"
+    ],
     "category": "Drinks",
     "calories": 115,
     "protein": 0.5,
@@ -9551,26 +10172,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Homemade or street-sold hibiscus flower drink sweetened with sugar and spices.",
-    "bestFor": ["Refreshment", "Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink"],
-    "pairings": ["Water", "Roasted Peanuts / Groundnuts (Small Sachet)"],
-    "alternatives": ["Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Refreshment",
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Water",
+      "Roasted Peanuts / Groundnuts (Small Sachet)"
+    ],
+    "alternatives": [
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 45,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Watch sugar added during preparation." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Fine in single-cup servings." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds refreshing carbohydrate energy." },
-      "Build Muscle": { "level": "Moderate", "reason": "Antioxidant-rich carb drink." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Rich in hibiscus antioxidants; lightly sweetened is better." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Watch sugar added during preparation."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Fine in single-cup servings."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds refreshing carbohydrate energy."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Antioxidant-rich carb drink."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Rich in hibiscus antioxidants; lightly sweetened is better."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr32",
     "name": "Foléré / Hibiscus Juice (Sweetened, 500ml Bottle)",
-    "aliases": ["folere 500ml", "foléré 500ml", "bissap 500ml", "bouteille folere", "jus de bissap 500ml"],
+    "aliases": [
+      "folere 500ml",
+      "foléré 500ml",
+      "bissap 500ml",
+      "bouteille folere",
+      "jus de bissap 500ml"
+    ],
     "category": "Drinks",
     "calories": 230,
     "protein": 1,
@@ -9583,26 +10238,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Standard 500ml street-vendor bottle of sweetened Foléré / Bissap.",
-    "bestFor": ["Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink"],
-    "pairings": ["Water"],
-    "alternatives": ["Foléré / Hibiscus Juice (Lightly Sweetened, 500ml Bottle)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 500ml Bottle)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "A 500ml sweetened bottle packs ~50g sugar." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Better split into two servings." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds easy liquid calories." },
-      "Build Muscle": { "level": "Moderate", "reason": "Carbs only; pair with protein." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Choose lightly sweetened when possible." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "A 500ml sweetened bottle packs ~50g sugar."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Better split into two servings."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds easy liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Carbs only; pair with protein."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Choose lightly sweetened when possible."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr33",
     "name": "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)",
-    "aliases": ["light folere", "folere peu sucré", "foléré peu sucré", "lightly sweetened hibiscus", "low sugar bissap", "unsweetened folere"],
+    "aliases": [
+      "light folere",
+      "folere peu sucré",
+      "foléré peu sucré",
+      "lightly sweetened hibiscus",
+      "low sugar bissap",
+      "unsweetened folere"
+    ],
     "category": "Drinks",
     "calories": 55,
     "protein": 0.5,
@@ -9615,26 +10303,56 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Common",
     "preparationNotes": "Hibiscus infusion brewed with minimal sugar, mint, or pineapple peel.",
-    "bestFor": ["Hydration", "Weight Loss", "Antioxidants"],
+    "bestFor": [
+      "Hydration",
+      "Weight Loss",
+      "Antioxidants"
+    ],
     "concerns": [],
-    "pairings": ["Grilled Fish", "Boiled Plantain"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "pairings": [
+      "Grilled Fish",
+      "Boiled Plantain"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Daily",
     "satietyScore": 25,
     "healthScore": 78,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Low calorie, refreshing, and rich in antioxidants." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Light everyday drink option." },
-      "Gain Weight": { "level": "Moderate", "reason": "Low calorie refreshment." },
-      "Build Muscle": { "level": "Moderate", "reason": "Supports hydration with light carbs." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Natural hibiscus drink with modest sugar." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Low calorie, refreshing, and rich in antioxidants."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Light everyday drink option."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Low calorie refreshment."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Supports hydration with light carbs."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Natural hibiscus drink with modest sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr34",
     "name": "Foléré / Hibiscus Juice (Lightly Sweetened, 500ml Bottle)",
-    "aliases": ["light folere 500ml", "foléré peu sucré 500ml", "low sugar folere bottle", "bissap léger 500ml"],
+    "aliases": [
+      "light folere 500ml",
+      "foléré peu sucré 500ml",
+      "low sugar folere bottle",
+      "bissap léger 500ml"
+    ],
     "category": "Drinks",
     "calories": 110,
     "protein": 1,
@@ -9647,26 +10365,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Common",
     "preparationNotes": "500ml bottle of lightly sweetened homemade hibiscus juice.",
-    "bestFor": ["Hydration", "Refreshment"],
+    "bestFor": [
+      "Hydration",
+      "Refreshment"
+    ],
     "concerns": [],
-    "pairings": ["Grilled Fish", "Water"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "pairings": [
+      "Grilled Fish",
+      "Water"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 25,
     "healthScore": 72,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Half the sugar of regular sodas or sweet foléré." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Balanced refreshing beverage." },
-      "Gain Weight": { "level": "Moderate", "reason": "Light carbohydrate energy." },
-      "Build Muscle": { "level": "Moderate", "reason": "Good hydration alongside meals." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Natural antioxidants with controlled sugar." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Half the sugar of regular sodas or sweet foléré."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Balanced refreshing beverage."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Light carbohydrate energy."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Good hydration alongside meals."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Natural antioxidants with controlled sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr35",
     "name": "Ginger Juice / Gnamakoudji (500ml Bottle)",
-    "aliases": ["gnamakoudji", "jus de gingembre", "tangawisi", "ginger drink", "ginger juice 500ml", "djindja"],
+    "aliases": [
+      "gnamakoudji",
+      "jus de gingembre",
+      "tangawisi",
+      "ginger drink",
+      "ginger juice 500ml",
+      "djindja"
+    ],
     "category": "Drinks",
     "calories": 210,
     "protein": 0.5,
@@ -9679,26 +10428,65 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Freshly pressed spicy ginger drink (Gnamakoudji / Jus de Gingembre), typically sweetened.",
-    "bestFor": ["Digestion", "Quick Energy"],
-    "concerns": ["High added sugar", "Sugary drink"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Digestion",
+      "Quick Energy"
+    ],
+    "concerns": [
+      "High added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Foléré / Hibiscus Juice (Lightly Sweetened, 1 Cup)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 45,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Street ginger juice is often heavily sweetened." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy a smaller glass for flavor." },
-      "Gain Weight": { "level": "Moderate", "reason": "Easy carb calories." },
-      "Build Muscle": { "level": "Moderate", "reason": "Refreshing post-meal drink." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Ginger aids digestion; watch added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Street ginger juice is often heavily sweetened."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy a smaller glass for flavor."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Easy carb calories."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Refreshing post-meal drink."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Ginger aids digestion; watch added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr36",
     "name": "Packaged Fruit Juice (500ml Pack/Bottle)",
-    "aliases": ["fruit juice", "packaged juice", "jus de fruit", "jus en brique", "mango juice", "orange juice", "pineapple juice pack", "ceres", "tampico", "don simon"],
+    "aliases": [
+      "fruit juice",
+      "packaged juice",
+      "jus de fruit",
+      "jus en brique",
+      "mango juice",
+      "orange juice",
+      "pineapple juice pack",
+      "ceres",
+      "tampico",
+      "don simon"
+    ],
     "category": "Drinks",
     "calories": 230,
     "protein": 1,
@@ -9711,26 +10499,64 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Store-bought boxed or bottled fruit juice/nectar (500ml).",
-    "bestFor": ["Quick Energy", "Vitamin C"],
-    "concerns": ["High sugar", "Sugary drink", "Low fiber"],
-    "pairings": ["Water"],
-    "alternatives": ["Whole Fresh Fruit", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Quick Energy",
+      "Vitamin C"
+    ],
+    "concerns": [
+      "High sugar",
+      "Sugary drink",
+      "Low fiber"
+    ],
+    "pairings": [
+      "Water"
+    ],
+    "alternatives": [
+      "Whole Fresh Fruit",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Occasional",
     "satietyScore": 15,
     "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Concentrated fruit/added sugars without fiber." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Pour a single glass rather than the whole pack." },
-      "Gain Weight": { "level": "Moderate", "reason": "Easy calories." },
-      "Build Muscle": { "level": "Moderate", "reason": "Quick carbs after training." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Whole fruit gives more fiber and fullness." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Concentrated fruit/added sugars without fiber."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Pour a single glass rather than the whole pack."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Easy calories."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Quick carbs after training."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Whole fruit gives more fiber and fullness."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr37",
     "name": "Bottled Water (500ml)",
-    "aliases": ["supermont", "tangui", "source du pays", "eau minérale", "mineral water", "bottled water", "eau en bouteille", "water 500ml", "semme"],
+    "aliases": [
+      "supermont",
+      "tangui",
+      "source du pays",
+      "eau minérale",
+      "mineral water",
+      "bottled water",
+      "eau en bouteille",
+      "water 500ml",
+      "semme"
+    ],
     "category": "Drinks",
     "calories": 0,
     "protein": 0,
@@ -9743,26 +10569,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Plain still mineral or purified bottled water (e.g. Tangui, Supermont, Source du Pays).",
-    "bestFor": ["Hydration", "Weight Loss", "Digestion"],
+    "bestFor": [
+      "Hydration",
+      "Weight Loss",
+      "Digestion"
+    ],
     "concerns": [],
-    "pairings": ["Any Meal"],
-    "alternatives": ["None"],
+    "pairings": [
+      "Any Meal"
+    ],
+    "alternatives": [
+      "None"
+    ],
     "frequency": "Daily",
     "satietyScore": 35,
     "healthScore": 100,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Zero calories and supports fullness and hydration." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Essential daily hydration." },
-      "Gain Weight": { "level": "Excellent", "reason": "Supports digestion and recovery." },
-      "Build Muscle": { "level": "Excellent", "reason": "Crucial for muscle performance." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Best everyday drink choice." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Zero calories and supports fullness and hydration."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Essential daily hydration."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Essential hydration; adds no calories."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "Crucial for muscle performance."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Best everyday drink choice."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr38",
     "name": "Tea / Coffee with Milk & Sugar",
-    "aliases": ["café au lait", "thé au lait", "tea with milk and sugar", "coffee with milk and sugar", "nescafe au lait", "lipton au lait", "sweet tea", "sweet coffee", "milk tea"],
+    "aliases": [
+      "café au lait",
+      "thé au lait",
+      "tea with milk and sugar",
+      "coffee with milk and sugar",
+      "nescafe au lait",
+      "lipton au lait",
+      "sweet tea",
+      "sweet coffee",
+      "milk tea"
+    ],
     "category": "Drinks",
     "calories": 110,
     "protein": 3,
@@ -9775,26 +10635,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Hot tea or instant coffee prepared with evaporated/powdered milk (e.g. Peak, Nido) and 2–3 tsp sugar.",
-    "bestFor": ["Morning Energy"],
-    "concerns": ["Added sugar", "Sugary drink"],
-    "pairings": ["Boiled Egg (1 Egg)", "Baguette Bread (Quarter)"],
-    "alternatives": ["Black Coffee", "Unsweetened Tea"],
+    "bestFor": [
+      "Morning Energy"
+    ],
+    "concerns": [
+      "Added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Boiled Egg (1 Egg)",
+      "Baguette Bread (Quarter)"
+    ],
+    "alternatives": [
+      "Black Coffee",
+      "Unsweetened Tea"
+    ],
     "frequency": "Daily",
     "satietyScore": 30,
     "healthScore": 55,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Reducing sugar spoons trims calories easily." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Fits comfortably into a morning routine." },
-      "Gain Weight": { "level": "Excellent", "reason": "Milk adds useful calories and protein." },
-      "Build Muscle": { "level": "Moderate", "reason": "Pair with eggs for higher protein." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Go lighter on condensed milk and sugar." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Reducing sugar spoons trims calories easily."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Fits comfortably into a morning routine."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Milk adds useful calories and protein."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Pair with eggs for higher protein."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Go lighter on condensed milk and sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "dr39",
     "name": "Milo / Chocolat Drink",
-    "aliases": ["milo", "ovaltine", "matinal", "chocolat chaud", "hot chocolate", "cocoa drink", "boisson chocolatée", "milo with milk"],
+    "aliases": [
+      "milo",
+      "ovaltine",
+      "matinal",
+      "chocolat chaud",
+      "hot chocolate",
+      "cocoa drink",
+      "boisson chocolatée",
+      "milo with milk"
+    ],
     "category": "Drinks",
     "calories": 175,
     "protein": 5,
@@ -9807,27 +10703,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Chocolate malt beverage (Milo, Ovaltine, Matinal) prepared with milk and sugar.",
-    "bestFor": ["Morning Energy", "Weight Gain"],
-    "concerns": ["Added sugar", "Sugary drink"],
-    "pairings": ["Boiled Egg (1 Egg)", "Baguette Bread (Quarter)"],
-    "alternatives": ["Tea / Coffee with Milk & Sugar", "Black Coffee"],
+    "bestFor": [
+      "Morning Energy",
+      "Weight Gain"
+    ],
+    "concerns": [
+      "Added sugar",
+      "Sugary drink"
+    ],
+    "pairings": [
+      "Boiled Egg (1 Egg)",
+      "Baguette Bread (Quarter)"
+    ],
+    "alternatives": [
+      "Tea / Coffee with Milk & Sugar",
+      "Black Coffee"
+    ],
     "frequency": "Occasional",
     "satietyScore": 40,
     "healthScore": 50,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Skip extra sugar when milk and Milo are already sweet." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Nice breakfast warm drink." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy extra breakfast energy." },
-      "Build Muscle": { "level": "Moderate", "reason": "Provides some milk protein and carbs." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Enjoy with less added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Skip extra sugar when milk and Milo are already sweet."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Nice breakfast warm drink."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy extra breakfast energy."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Provides some milk protein and carbs."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Enjoy with less added sugar."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
-  // === Beers & Alcoholic Drinks Popular in Cameroon ===
   {
     "id": "alc1",
     "name": "Guinness Foreign Extra Stout (330ml Small Guinness)",
-    "aliases": ["small guinness", "petite guinness", "guinness 330ml", "guinness", "guinness stout", "stout", "guinness foreign extra stout"],
+    "aliases": [
+      "small guinness",
+      "petite guinness",
+      "guinness 330ml",
+      "guinness",
+      "guinness stout",
+      "stout",
+      "guinness foreign extra stout"
+    ],
     "category": "Drinks",
     "calories": 215,
     "protein": 2.5,
@@ -9840,26 +10771,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Cameroon 7.5% ABV Guinness Foreign Extra Stout, standard 330ml small bottle.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish", "Soya"],
-    "alternatives": ["Bottled Water (500ml)", "Coca-Cola Zero / Diet Soda (330ml Can)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish",
+      "Soya"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Coca-Cola Zero / Diet Soda (330ml Can)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Strong stout packs ~215 kcal per small bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Alternate with water and enjoy in moderation." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds liquid calories from alcohol and carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol can slow recovery and hydration." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage; drink plenty of water." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Strong stout packs ~215 kcal per small bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Alternate with water and enjoy in moderation."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds liquid calories from alcohol and carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol can slow recovery and hydration."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage; drink plenty of water."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc2",
     "name": "Guinness Foreign Extra Stout (650ml Big Guinness)",
-    "aliases": ["big guinness", "grande guinness", "guinness 650ml", "guinness foreign extra stout 650ml", "large guinness", "guinness grande bouteille"],
+    "aliases": [
+      "big guinness",
+      "grande guinness",
+      "guinness 650ml",
+      "guinness foreign extra stout 650ml",
+      "large guinness",
+      "guinness grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 425,
     "protein": 5,
@@ -9872,26 +10839,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Cameroon 7.5% ABV Guinness Foreign Extra Stout, large 650ml bottle.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Very calorie dense", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Guinness Foreign Extra Stout (330ml Small Guinness)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Very calorie dense",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Guinness Foreign Extra Stout (330ml Small Guinness)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 15,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "One big bottle carries ~425 kcal—similar to a full meal." },
-      "Maintain Weight": { "level": "Poor", "reason": "High alcohol and calorie load; hydrate well." },
-      "Gain Weight": { "level": "Moderate", "reason": "High calories, though mostly alcohol." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol impairs sleep and muscle recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Best kept occasional with water alongside." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "One big bottle carries ~425 kcal—similar to a full meal."
+      },
+      "Maintain Weight": {
+        "level": "Poor",
+        "reason": "High alcohol and calorie load; hydrate well."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "High calories, though mostly alcohol."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol impairs sleep and muscle recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Best kept occasional with water alongside."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc3",
     "name": "33 Export Lager (330ml Bottle/Can)",
-    "aliases": ["33 export", "33", "trente trois", "33 export 330ml", "bière 33", "petite 33"],
+    "aliases": [
+      "33 export",
+      "33",
+      "trente trois",
+      "33 export 330ml",
+      "bière 33",
+      "petite 33"
+    ],
     "category": "Drinks",
     "calories": 142,
     "protein": 1.5,
@@ -9904,26 +10906,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Popular Cameroonian 5% ABV pale lager (330ml bottle or can).",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish", "Soya"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish",
+      "Soya"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Alcohol adds empty calories and lowers fullness awareness." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Small bottle is easier to moderate." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol slows recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage; hydrate with water." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Alcohol adds empty calories and lowers fullness awareness."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Small bottle is easier to moderate."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol slows recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage; hydrate with water."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc4",
     "name": "33 Export Lager (650ml Bottle)",
-    "aliases": ["33 export 650ml", "grande 33", "33 bouteille", "big 33 export", "33 export grande"],
+    "aliases": [
+      "33 export 650ml",
+      "grande 33",
+      "33 bouteille",
+      "big 33 export",
+      "33 export grande"
+    ],
     "category": "Drinks",
     "calories": 280,
     "protein": 3,
@@ -9936,26 +10971,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Classic Cameroonian 650ml returnable bottle of 33 Export lager.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["33 Export Lager (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "33 Export Lager (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Large 650ml beer adds ~280 kcal." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Pair with water and protein-rich food." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense liquid." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol hampers muscle repair." },
-      "Eat Healthier": { "level": "Poor", "reason": "Moderate intake and drink water." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Large 650ml beer adds ~280 kcal."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Pair with water and protein-rich food."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense liquid."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol hampers muscle repair."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Moderate intake and drink water."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc5",
     "name": "Castel Beer (330ml Bottle/Can)",
-    "aliases": ["castel", "castel beer", "castel 330ml", "bière castel", "petite castel"],
+    "aliases": [
+      "castel",
+      "castel beer",
+      "castel 330ml",
+      "bière castel",
+      "petite castel"
+    ],
     "category": "Drinks",
     "calories": 145,
     "protein": 1.5,
@@ -9968,26 +11037,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 330ml bottle or can of Castel pale lager.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid alcohol calories." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy occasionally with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol reduces recovery quality." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid alcohol calories."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy occasionally with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol reduces recovery quality."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc6",
     "name": "Castel Beer (650ml Bottle)",
-    "aliases": ["castel 650ml", "grande castel", "big castel", "castel grande bouteille"],
+    "aliases": [
+      "castel 650ml",
+      "grande castel",
+      "big castel",
+      "castel grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 285,
     "protein": 3,
@@ -10000,26 +11100,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 650ml bottle of Castel Beer.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Castel Beer (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Castel Beer (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Nearly 285 kcal per large bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Pace slowly with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Extra liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol affects recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Nearly 285 kcal per large bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Pace slowly with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Extra liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol affects recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc7",
     "name": "Mutzig Lager (330ml Bottle/Can)",
-    "aliases": ["mutzig", "mutzig beer", "mutzig 330ml", "bière mutzig", "petite mutzig"],
+    "aliases": [
+      "mutzig",
+      "mutzig beer",
+      "mutzig 330ml",
+      "bière mutzig",
+      "petite mutzig"
+    ],
     "category": "Drinks",
     "calories": 148,
     "protein": 1.5,
@@ -10032,26 +11166,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Cameroon 5.5% ABV Mutzig lager, 330ml bottle or can.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid alcohol calories." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Small format helps moderate intake." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol slows recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid alcohol calories."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Small format helps moderate intake."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol slows recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc8",
     "name": "Mutzig Lager (650ml Bottle)",
-    "aliases": ["mutzig 650ml", "grande mutzig", "big mutzig", "mutzig grande bouteille"],
+    "aliases": [
+      "mutzig 650ml",
+      "grande mutzig",
+      "big mutzig",
+      "mutzig grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 290,
     "protein": 3,
@@ -10064,26 +11229,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 650ml bottle of Mutzig lager.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Mutzig Lager (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Mutzig Lager (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Almost 300 kcal per bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Drink water alongside." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense beverage." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol hampers recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Almost 300 kcal per bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Drink water alongside."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense beverage."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol hampers recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc9",
     "name": "Beaufort Lager (330ml Bottle/Can)",
-    "aliases": ["beaufort", "beaufort lager", "beaufort 330ml", "bière beaufort", "petite beaufort"],
+    "aliases": [
+      "beaufort",
+      "beaufort lager",
+      "beaufort 330ml",
+      "bière beaufort",
+      "petite beaufort"
+    ],
     "category": "Drinks",
     "calories": 138,
     "protein": 1.3,
@@ -10096,26 +11295,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Light crisp Beaufort Lager, 330ml bottle or can.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 26,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Alcohol adds calories without satiety." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Slightly lighter than stronger beers." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol affects muscle recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Alcohol adds calories without satiety."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Slightly lighter than stronger beers."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol affects muscle recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc10",
     "name": "Beaufort Lager (650ml Bottle)",
-    "aliases": ["beaufort 650ml", "grande beaufort", "big beaufort", "beaufort grande bouteille"],
+    "aliases": [
+      "beaufort 650ml",
+      "grande beaufort",
+      "big beaufort",
+      "beaufort grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 270,
     "protein": 2.6,
@@ -10128,26 +11358,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard 650ml bottle of Beaufort Lager.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Beaufort Lager (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Beaufort Lager (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "270 kcal per large bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Pair with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol impacts recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "270 kcal per large bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Pair with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol impacts recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc11",
     "name": "Kadji Beer (330ml Bottle/Can)",
-    "aliases": ["kadji", "kadji beer", "kadji 330ml", "bière kadji", "petite kadji"],
+    "aliases": [
+      "kadji",
+      "kadji beer",
+      "kadji 330ml",
+      "bière kadji",
+      "petite kadji"
+    ],
     "category": "Drinks",
     "calories": 145,
     "protein": 1.5,
@@ -10160,26 +11424,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Cameroonian UCB Kadji Beer, 330ml bottle or can.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Liquid alcohol calories." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy moderately with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol impairs recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Liquid alcohol calories."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy moderately with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol impairs recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc12",
     "name": "Kadji Beer (650ml Bottle)",
-    "aliases": ["kadji 650ml", "grande kadji", "big kadji", "kadji grande bouteille"],
+    "aliases": [
+      "kadji 650ml",
+      "grande kadji",
+      "big kadji",
+      "kadji grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 285,
     "protein": 3,
@@ -10192,26 +11487,60 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Standard 650ml bottle of Kadji Beer.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Kadji Beer (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Kadji Beer (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "285 kcal per large bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Drink water alongside." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense liquid." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol reduces recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "285 kcal per large bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Drink water alongside."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense liquid."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol reduces recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc13",
     "name": "Isenbeck Beer (330ml Bottle/Can)",
-    "aliases": ["isenbeck", "isenbeck beer", "isenbeck 330ml", "bière isenbeck", "petite isenbeck"],
+    "aliases": [
+      "isenbeck",
+      "isenbeck beer",
+      "isenbeck 330ml",
+      "bière isenbeck",
+      "petite isenbeck"
+    ],
     "category": "Drinks",
     "calories": 146,
     "protein": 1.5,
@@ -10224,26 +11553,57 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "German-style Pilsner brewed in Cameroon (Isenbeck), 330ml bottle or can.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Alcohol adds calories without fullness." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Enjoy moderately with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol slows recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Alcohol adds calories without fullness."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Enjoy moderately with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol slows recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc14",
     "name": "Isenbeck Beer (650ml Bottle)",
-    "aliases": ["isenbeck 650ml", "grande isenbeck", "big isenbeck", "isenbeck grande bouteille"],
+    "aliases": [
+      "isenbeck 650ml",
+      "grande isenbeck",
+      "big isenbeck",
+      "isenbeck grande bouteille"
+    ],
     "category": "Drinks",
     "calories": 288,
     "protein": 3,
@@ -10256,26 +11616,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Standard 650ml bottle of Isenbeck Beer.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High liquid calories", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Isenbeck Beer (330ml Bottle/Can)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High liquid calories",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Isenbeck Beer (330ml Bottle/Can)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Nearly 290 kcal per bottle." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Hydrate with water between drinks." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol impairs recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Alcoholic beverage." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Nearly 290 kcal per bottle."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Hydrate with water between drinks."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol impairs recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Alcoholic beverage."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc15",
     "name": "Palm Wine / Matango (1 Cup)",
-    "aliases": ["matango", "vin de palme", "mimbo", "white mimbo", "palm wine cup", "matango 250ml"],
+    "aliases": [
+      "matango",
+      "vin de palme",
+      "mimbo",
+      "white mimbo",
+      "palm wine cup",
+      "matango 250ml"
+    ],
     "category": "Drinks",
     "calories": 125,
     "protein": 0.5,
@@ -10288,26 +11683,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Freshly tapped naturally fermented palm sap (Matango / Mimbo); sugar & alcohol vary by fermentation time.",
-    "bestFor": ["Traditional Gatherings"],
-    "concerns": ["Alcohol", "Natural sugars", "Dehydrating"],
-    "pairings": ["Water", "Roasted Peanuts / Groundnuts (Small Sachet)", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)", "Coconut Water"],
+    "bestFor": [
+      "Traditional Gatherings"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Natural sugars",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Roasted Peanuts / Groundnuts (Small Sachet)",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Coconut Water"
+    ],
     "frequency": "Rarely",
     "satietyScore": 20,
     "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Contains both alcohol and sugars." },
-      "Maintain Weight": { "level": "Moderate", "reason": "A single cup is easy to budget." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds quick liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Fermented alcohol beverage." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Contains natural yeasts; enjoy modestly." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Contains both alcohol and sugars."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "A single cup is easy to budget."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds quick liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Fermented alcohol beverage."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Contains natural yeasts; enjoy modestly."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc16",
     "name": "Palm Wine / Matango (500ml Bottle)",
-    "aliases": ["matango 500ml", "vin de palme 500ml", "palm wine bottle", "mimbo 500ml", "bouteille matango"],
+    "aliases": [
+      "matango 500ml",
+      "vin de palme 500ml",
+      "palm wine bottle",
+      "mimbo 500ml",
+      "bouteille matango"
+    ],
     "category": "Drinks",
     "calories": 250,
     "protein": 1,
@@ -10320,26 +11750,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "500ml bottle of traditional fermented palm wine (Matango / Mimbo).",
-    "bestFor": ["Traditional Gatherings"],
-    "concerns": ["Alcohol", "Natural sugars", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Palm Wine / Matango (1 Cup)", "Bottled Water (500ml)"],
+    "bestFor": [
+      "Traditional Gatherings"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Natural sugars",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Palm Wine / Matango (1 Cup)",
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 20,
     "healthScore": 30,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "250 kcal of sugar and alcohol." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Best shared or balanced with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense drink." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol reduces recovery." },
-      "Eat Healthier": { "level": "Poor", "reason": "Moderate intake and hydrate." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "250 kcal of sugar and alcohol."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Best shared or balanced with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense drink."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol reduces recovery."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Moderate intake and hydrate."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc17",
     "name": "Red / White Wine (1 Glass)",
-    "aliases": ["red wine", "white wine", "vin rouge", "vin blanc", "wine", "verre de vin", "wine glass"],
+    "aliases": [
+      "red wine",
+      "white wine",
+      "vin rouge",
+      "vin blanc",
+      "wine",
+      "verre de vin",
+      "wine glass"
+    ],
     "category": "Drinks",
     "calories": 125,
     "protein": 0.1,
@@ -10352,26 +11818,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Common",
     "preparationNotes": "Standard 150ml table pour of dry red or white wine (~12% ABV).",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 15,
     "healthScore": 35,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Lower carb than sweet drinks, still ~125 kcal." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Easy to fit occasionally with water." },
-      "Gain Weight": { "level": "Moderate", "reason": "Adds light liquid calories." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol can interfere with recovery." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Keep servings modest and hydrate." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Lower carb than sweet drinks, still ~125 kcal."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Easy to fit occasionally with water."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Adds light liquid calories."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol can interfere with recovery."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Keep servings modest and hydrate."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
   {
     "id": "alc18",
     "name": "Sweet Cider / Smirnoff Ice / Booster (330ml Bottle)",
-    "aliases": ["smirnoff ice", "booster", "booster cider", "booster whisky cola", "sweet cider", "cidre", "radler", "booster 330ml", "smirnoff 330ml"],
+    "aliases": [
+      "smirnoff ice",
+      "booster",
+      "booster cider",
+      "booster whisky cola",
+      "sweet cider",
+      "cidre",
+      "radler",
+      "booster 330ml",
+      "smirnoff 330ml"
+    ],
     "category": "Drinks",
     "calories": 225,
     "protein": 0,
@@ -10384,27 +11886,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Sweetened ready-to-drink alcoholic beverage (Booster, Smirnoff Ice, Sweet Cider) in 330ml bottle.",
-    "bestFor": ["Social Occasions"],
-    "concerns": ["Alcohol", "High added sugar", "Sugary drink", "Dehydrating"],
-    "pairings": ["Water", "Grilled Fish"],
-    "alternatives": ["Bottled Water (500ml)", "Coca-Cola Zero / Diet Soda (330ml Can)"],
+    "bestFor": [
+      "Social Occasions"
+    ],
+    "concerns": [
+      "Alcohol",
+      "High added sugar",
+      "Sugary drink",
+      "Dehydrating"
+    ],
+    "pairings": [
+      "Water",
+      "Grilled Fish"
+    ],
+    "alternatives": [
+      "Bottled Water (500ml)",
+      "Coca-Cola Zero / Diet Soda (330ml Can)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 10,
     "healthScore": 14,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Combines both alcohol and heavy added sugar." },
-      "Maintain Weight": { "level": "Poor", "reason": "High sugar + alcohol calories." },
-      "Gain Weight": { "level": "Moderate", "reason": "Calorie dense, low nutrition." },
-      "Build Muscle": { "level": "Poor", "reason": "Alcohol + sugar with zero protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "High added sugar and alcohol." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Combines both alcohol and heavy added sugar."
+      },
+      "Maintain Weight": {
+        "level": "Poor",
+        "reason": "High sugar + alcohol calories."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Calorie dense, low nutrition."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Alcohol + sugar with zero protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "High added sugar and alcohol."
+      }
+    },
+    "preparationMethod": "Beverage"
   },
-  // === Common Meal Add-Ons, Snacks & Cooking Extras ===
   {
     "id": "add1",
     "name": "Palm Oil (1 Tbsp)",
-    "aliases": ["red oil", "huile rouge", "huile de palme", "palm oil", "red palm oil", "1 tbsp palm oil"],
+    "aliases": [
+      "red oil",
+      "huile rouge",
+      "huile de palme",
+      "palm oil",
+      "red palm oil",
+      "1 tbsp palm oil"
+    ],
     "category": "International",
     "calories": 120,
     "protein": 0,
@@ -10417,26 +11954,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Unrefined red palm oil commonly added to eru, achu, koki, or stews.",
-    "bestFor": ["Vitamin A", "Cooking"],
-    "concerns": ["High oil", "Very calorie dense", "High saturated fat"],
-    "pairings": ["Leafy Vegetables", "Boiled Plantain"],
-    "alternatives": ["Use half tablespoon", "Steamed Vegetables"],
+    "bestFor": [
+      "Vitamin A",
+      "Cooking"
+    ],
+    "concerns": [
+      "High oil",
+      "Very calorie dense",
+      "High saturated fat"
+    ],
+    "pairings": [
+      "Leafy Vegetables",
+      "Boiled Plantain"
+    ],
+    "alternatives": [
+      "Use half tablespoon",
+      "Steamed Vegetables"
+    ],
     "frequency": "Occasional",
     "satietyScore": 25,
     "healthScore": 45,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Very calorie dense—each tablespoon adds ~120 kcal." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Measure spoons carefully when cooking." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy way to boost dish energy." },
-      "Build Muscle": { "level": "Moderate", "reason": "Provides dietary fat and beta-carotene." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Rich in vitamin A; keep portions small." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Very calorie dense—each tablespoon adds ~120 kcal."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Measure spoons carefully when cooking."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy way to boost dish energy."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Provides dietary fat and beta-carotene."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Rich in vitamin A; keep portions small."
+      }
+    },
+    "preparationMethod": "Steamed"
   },
   {
     "id": "add2",
     "name": "Palm Oil (1 Ladle)",
-    "aliases": ["ladle palm oil", "louche huile rouge", "red oil ladle", "huile de palme louche", "extra palm oil"],
+    "aliases": [
+      "ladle palm oil",
+      "louche huile rouge",
+      "red oil ladle",
+      "huile de palme louche",
+      "extra palm oil"
+    ],
     "category": "International",
     "calories": 395,
     "protein": 0,
@@ -10449,26 +12021,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "One small cooking ladle (~3 tbsp) of red palm oil poured into soups or plates.",
-    "bestFor": ["Cooking", "Weight Gain"],
-    "concerns": ["High oil", "Very calorie dense", "High saturated fat"],
-    "pairings": ["Leafy Vegetables"],
-    "alternatives": ["Palm Oil (1 Tbsp)"],
+    "bestFor": [
+      "Cooking",
+      "Weight Gain"
+    ],
+    "concerns": [
+      "High oil",
+      "Very calorie dense",
+      "High saturated fat"
+    ],
+    "pairings": [
+      "Leafy Vegetables"
+    ],
+    "alternatives": [
+      "Palm Oil (1 Tbsp)"
+    ],
     "frequency": "Rarely",
     "satietyScore": 25,
     "healthScore": 25,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "A single ladle adds nearly 400 kcal of pure oil." },
-      "Maintain Weight": { "level": "Poor", "reason": "Consider scooping from under the oil layer." },
-      "Gain Weight": { "level": "Excellent", "reason": "Very energy dense." },
-      "Build Muscle": { "level": "Moderate", "reason": "High fat load without protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Very high saturated fat per ladle." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "A single ladle adds nearly 400 kcal of pure oil."
+      },
+      "Maintain Weight": {
+        "level": "Poor",
+        "reason": "Consider scooping from under the oil layer."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Very energy dense."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "High fat load without protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Very high saturated fat per ladle."
+      }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "add3",
     "name": "Vegetable / Groundnut Oil (1 Tbsp)",
-    "aliases": ["vegetable oil", "groundnut oil", "cooking oil", "huile végétale", "huile d'arachide", "mayor oil", "diamaor", "azur oil"],
+    "aliases": [
+      "vegetable oil",
+      "groundnut oil",
+      "cooking oil",
+      "huile végétale",
+      "huile d'arachide",
+      "mayor oil",
+      "diamaor",
+      "azur oil"
+    ],
     "category": "International",
     "calories": 120,
     "protein": 0,
@@ -10481,26 +12089,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Refined vegetable, soya, or groundnut cooking oil used for frying or sauces.",
-    "bestFor": ["Cooking"],
-    "concerns": ["High oil", "Very calorie dense"],
-    "pairings": ["Grilled Fish", "Vegetables"],
-    "alternatives": ["Grilling or boiling"],
+    "bestFor": [
+      "Cooking"
+    ],
+    "concerns": [
+      "High oil",
+      "Very calorie dense"
+    ],
+    "pairings": [
+      "Grilled Fish",
+      "Vegetables"
+    ],
+    "alternatives": [
+      "Grilling or boiling"
+    ],
     "frequency": "Occasional",
     "satietyScore": 20,
     "healthScore": 50,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "120 kcal per tablespoon adds up fast when frying." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Use measured spoons." },
-      "Gain Weight": { "level": "Excellent", "reason": "Dense energy addition." },
-      "Build Muscle": { "level": "Moderate", "reason": "Healthy cooking fat in small amounts." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Use sparingly." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "120 kcal per tablespoon adds up fast when frying."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Use measured spoons."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Dense energy addition."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Healthy cooking fat in small amounts."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Use sparingly."
+      }
+    },
+    "preparationMethod": "Grilled"
   },
   {
     "id": "add4",
     "name": "Pepper Sauce / Piment (1 Tbsp)",
-    "aliases": ["piment", "pepper sauce", "piment écrasé", "hot sauce", "chili sauce", "sauce piment", "pepper", "scotch bonnet sauce"],
+    "aliases": [
+      "piment",
+      "pepper sauce",
+      "piment écrasé",
+      "hot sauce",
+      "chili sauce",
+      "sauce piment",
+      "pepper",
+      "scotch bonnet sauce"
+    ],
     "category": "International",
     "calories": 25,
     "protein": 0.4,
@@ -10513,26 +12156,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "Medium",
     "popularity": "Very Common",
     "preparationNotes": "Cameroonian blended chili pepper sauce (piment) with aromatics and a light touch of oil.",
-    "bestFor": ["Flavor Boost", "Low Calorie Condiment"],
-    "concerns": ["Spicy", "Watch oil content in oily piment"],
-    "pairings": ["Grilled Fish", "Soya", "Boiled Plantain"],
-    "alternatives": ["Fresh chopped chili"],
+    "bestFor": [
+      "Flavor Boost",
+      "Low Calorie Condiment"
+    ],
+    "concerns": [
+      "Spicy",
+      "Watch oil content in oily piment"
+    ],
+    "pairings": [
+      "Grilled Fish",
+      "Soya",
+      "Boiled Plantain"
+    ],
+    "alternatives": [
+      "Fresh chopped chili"
+    ],
     "frequency": "Daily",
     "satietyScore": 25,
     "healthScore": 75,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Big flavor for very few calories." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Light everyday condiment." },
-      "Gain Weight": { "level": "Moderate", "reason": "Low calorie flavor boost." },
-      "Build Muscle": { "level": "Excellent", "reason": "Makes lean proteins tastier." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Low calorie, rich in capsaicin." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Big flavor for very few calories."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Light everyday condiment."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Low calorie flavor boost."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "Makes lean proteins tastier."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Low calorie, rich in capsaicin."
+      }
+    },
+    "preparationMethod": "Stewed"
   },
   {
     "id": "add5",
     "name": "Boiled Egg (1 Egg)",
-    "aliases": ["boiled egg", "hard boiled egg", "oeuf dur", "oeuf bouilli", "1 egg", "egg"],
+    "aliases": [
+      "boiled egg",
+      "hard boiled egg",
+      "oeuf dur",
+      "oeuf bouilli",
+      "1 egg",
+      "egg"
+    ],
     "category": "Protein Sources",
     "calories": 75,
     "protein": 6.3,
@@ -10545,26 +12223,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "One whole hard-boiled egg — zero added cooking oil.",
-    "bestFor": ["Protein Boost", "Weight Loss", "Muscle Building"],
+    "bestFor": [
+      "Protein Boost",
+      "Weight Loss",
+      "Muscle Building"
+    ],
     "concerns": [],
-    "pairings": ["Baguette Bread (Quarter)", "Sliced Avocado (Quarter)", "Boiled Plantain"],
-    "alternatives": ["None"],
+    "pairings": [
+      "Baguette Bread (Quarter)",
+      "Sliced Avocado (Quarter)",
+      "Boiled Plantain"
+    ],
+    "alternatives": [
+      "None"
+    ],
     "frequency": "Daily",
     "satietyScore": 85,
     "healthScore": 92,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "High protein and high fullness for only 75 kcal." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Nutrient-dense everyday protein." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy protein add-on to any meal." },
-      "Build Muscle": { "level": "Excellent", "reason": "Complete bioavailable protein." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Whole food with no frying oil." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "High protein and high fullness for only 75 kcal."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Nutrient-dense everyday protein."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Light in calories; pair with more energy-dense foods if trying to gain weight."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "Complete bioavailable protein."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Whole food with no frying oil."
+      }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "add6",
     "name": "Fried Egg / Omelette (1 Egg)",
-    "aliases": ["fried egg", "omelette", "1 fried egg", "oeuf au plat", "omelette simple", "plain omelette"],
+    "aliases": [
+      "fried egg",
+      "omelette",
+      "1 fried egg",
+      "oeuf au plat",
+      "omelette simple",
+      "plain omelette"
+    ],
     "category": "Protein Sources",
     "calories": 115,
     "protein": 6.3,
@@ -10577,26 +12288,59 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Single egg fried in ~1 tsp cooking oil or simple street omelette.",
-    "bestFor": ["Protein Boost", "Quick Breakfast"],
-    "concerns": ["Added cooking oil"],
-    "pairings": ["Baguette Bread (Quarter)", "Tomatoes"],
-    "alternatives": ["Boiled Egg (1 Egg)"],
+    "bestFor": [
+      "Protein Boost",
+      "Quick Breakfast"
+    ],
+    "concerns": [
+      "Added cooking oil"
+    ],
+    "pairings": [
+      "Baguette Bread (Quarter)",
+      "Tomatoes"
+    ],
+    "alternatives": [
+      "Boiled Egg (1 Egg)"
+    ],
     "frequency": "Daily",
     "satietyScore": 80,
     "healthScore": 78,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Filling protein; using minimal oil keeps calories low." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Balanced protein addition." },
-      "Gain Weight": { "level": "Excellent", "reason": "Protein plus healthy energy." },
-      "Build Muscle": { "level": "Excellent", "reason": "Complete protein source." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Nutritious; pair with veggies or boiled egg swap." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Filling protein; using minimal oil keeps calories low."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Balanced protein addition."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Light in calories; pair with more energy-dense foods if trying to gain weight."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "Complete protein source."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Nutritious; pair with veggies or boiled egg swap."
+      }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "add7",
     "name": "Sliced Avocado (Quarter)",
-    "aliases": ["quarter avocado", "avocado slice", "sliced avocado", "quart d'avocat", "pear slice", "avocat tranche"],
+    "aliases": [
+      "quarter avocado",
+      "avocado slice",
+      "sliced avocado",
+      "quart d'avocat",
+      "pear slice",
+      "avocat tranche"
+    ],
     "category": "Fruits",
     "calories": 120,
     "protein": 1.5,
@@ -10609,26 +12353,62 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Quarter of a Cameroonian creamy avocado (pear), great as a side or bread topping.",
-    "bestFor": ["Healthy Fats", "Fiber", "Satiety"],
-    "concerns": ["Calorie dense"],
-    "pairings": ["Boiled Egg (1 Egg)", "Baguette Bread (Quarter)", "Beans"],
-    "alternatives": ["None"],
+    "bestFor": [
+      "Healthy Fats",
+      "Fiber",
+      "Satiety"
+    ],
+    "concerns": [
+      "Calorie dense"
+    ],
+    "pairings": [
+      "Boiled Egg (1 Egg)",
+      "Baguette Bread (Quarter)",
+      "Beans"
+    ],
+    "alternatives": [
+      "None"
+    ],
     "frequency": "Daily",
     "satietyScore": 85,
     "healthScore": 94,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "Portion-controlled healthy fats and fiber keep you full." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Heart-healthy monounsaturated fats." },
-      "Gain Weight": { "level": "Excellent", "reason": "Nutritious calorie booster." },
-      "Build Muscle": { "level": "Excellent", "reason": "Great whole-food fat source." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Rich in potassium, fiber, and healthy fats." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "Portion-controlled healthy fats and fiber keep you full."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Heart-healthy monounsaturated fats."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Light in calories; pair with more energy-dense foods if trying to gain weight."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "Great whole-food fat source."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Rich in potassium, fiber, and healthy fats."
+      }
+    },
+    "preparationMethod": "Raw / Fresh"
   },
   {
     "id": "add8",
     "name": "Roasted Peanuts / Groundnuts (Small Sachet)",
-    "aliases": ["roasted peanuts", "sachet peanuts", "arachides grillées", "small groundnuts", "100 fcfa groundnuts", "peanuts sachet", "groundnuts handful"],
+    "aliases": [
+      "roasted peanuts",
+      "sachet peanuts",
+      "arachides grillées",
+      "small groundnuts",
+      "100 fcfa groundnuts",
+      "peanuts sachet",
+      "groundnuts handful"
+    ],
     "category": "Snacks",
     "calories": 205,
     "protein": 9,
@@ -10641,26 +12421,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard roadside 100 FCFA small sachet or small handful of roasted groundnuts.",
-    "bestFor": ["Portable Protein", "Satiety", "Weight Gain"],
-    "concerns": ["Calorie dense"],
-    "pairings": ["Banana", "Water", "Corn"],
-    "alternatives": ["Boiled Groundnuts"],
+    "bestFor": [
+      "Portable Protein",
+      "Satiety",
+      "Weight Gain"
+    ],
+    "concerns": [
+      "Calorie dense"
+    ],
+    "pairings": [
+      "Banana",
+      "Water",
+      "Corn"
+    ],
+    "alternatives": [
+      "Boiled Groundnuts"
+    ],
     "frequency": "Daily",
     "satietyScore": 80,
     "healthScore": 82,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Very filling, but watch multiple sachets." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Great portable protein & healthy fat snack." },
-      "Gain Weight": { "level": "Excellent", "reason": "Dense energy and plant protein." },
-      "Build Muscle": { "level": "Excellent", "reason": "9g protein in a compact snack." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Minimally processed whole nut." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Very filling, but watch multiple sachets."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Great portable protein & healthy fat snack."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Dense energy and plant protein."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "9g protein in a compact snack."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Minimally processed whole nut."
+      }
+    },
+    "preparationMethod": "Roasted"
   },
   {
     "id": "add9",
     "name": "Baguette Bread (Quarter)",
-    "aliases": ["quarter baguette", "quart de pain", "pain baguette", "small bread", "bread quarter", "baguette 1/4"],
+    "aliases": [
+      "quarter baguette",
+      "quart de pain",
+      "pain baguette",
+      "small bread",
+      "bread quarter",
+      "baguette 1/4"
+    ],
     "category": "Breakfast Foods",
     "calories": 135,
     "protein": 4.5,
@@ -10673,26 +12488,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Quarter of a standard Cameroonian bakery baguette (pain).",
-    "bestFor": ["Quick Carbs", "Portion Control"],
-    "concerns": ["Refined carbs"],
-    "pairings": ["Boiled Egg (1 Egg)", "Sliced Avocado (Quarter)", "Sardines in Oil (Half Tin)"],
-    "alternatives": ["Boiled Plantain"],
+    "bestFor": [
+      "Quick Carbs",
+      "Portion Control"
+    ],
+    "concerns": [
+      "Refined carbs"
+    ],
+    "pairings": [
+      "Boiled Egg (1 Egg)",
+      "Sliced Avocado (Quarter)",
+      "Sardines in Oil (Half Tin)"
+    ],
+    "alternatives": [
+      "Boiled Plantain"
+    ],
     "frequency": "Daily",
     "satietyScore": 45,
     "healthScore": 62,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Smaller quarter piece keeps breakfast lighter." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Easy carb side for eggs or beans." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy to pair with dense toppings." },
-      "Build Muscle": { "level": "Moderate", "reason": "Good quick carb alongside protein." },
-      "Eat Healthier": { "level": "Moderate", "reason": "Pair with protein and avocado for steady energy." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Smaller quarter piece keeps breakfast lighter."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Easy carb side for eggs or beans."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy to pair with dense toppings."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Good quick carb alongside protein."
+      },
+      "Eat Healthier": {
+        "level": "Moderate",
+        "reason": "Pair with protein and avocado for steady energy."
+      }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "add10",
     "name": "Sugar (1 Tsp)",
-    "aliases": ["white sugar", "sucre", "cube sugar", "carreau de sucre", "sugar spoon", "1 tsp sugar", "sugar"],
+    "aliases": [
+      "white sugar",
+      "sucre",
+      "cube sugar",
+      "carreau de sucre",
+      "sugar spoon",
+      "1 tsp sugar",
+      "sugar"
+    ],
     "category": "International",
     "calories": 20,
     "protein": 0,
@@ -10705,26 +12555,58 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "One level teaspoon or one standard sugar cube added to tea, coffee, pap, or garri.",
-    "bestFor": ["Quick Sweetener"],
-    "concerns": ["Added sugar"],
-    "pairings": ["Tea / Coffee with Milk & Sugar", "Pap"],
-    "alternatives": ["Cinnamon", "Fresh Fruit"],
+    "bestFor": [
+      "Quick Sweetener"
+    ],
+    "concerns": [
+      "Added sugar"
+    ],
+    "pairings": [
+      "Tea / Coffee with Milk & Sugar",
+      "Pap"
+    ],
+    "alternatives": [
+      "Cinnamon",
+      "Fresh Fruit"
+    ],
     "frequency": "Occasional",
     "satietyScore": 5,
     "healthScore": 20,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Small per spoon, but multiple spoons add up." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Keep to 1–2 teaspoons." },
-      "Gain Weight": { "level": "Moderate", "reason": "Pure quick carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "No protein or micronutrients." },
-      "Eat Healthier": { "level": "Poor", "reason": "Pure added sugar." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Small per spoon, but multiple spoons add up."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Keep to 1–2 teaspoons."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Pure quick carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "No protein or micronutrients."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Pure added sugar."
+      }
+    },
+    "preparationMethod": "Boiled"
   },
   {
     "id": "add11",
     "name": "Sardines in Oil (Half Tin)",
-    "aliases": ["half tin sardine", "demi boite sardine", "sardine add-on", "tinned sardines half", "sardines 1/2 tin"],
+    "aliases": [
+      "half tin sardine",
+      "demi boite sardine",
+      "sardine add-on",
+      "tinned sardines half",
+      "sardines 1/2 tin"
+    ],
     "category": "Protein Sources",
     "calories": 125,
     "protein": 13,
@@ -10737,26 +12619,63 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Half a standard tin of oil-packed sardines, drained of excess oil.",
-    "bestFor": ["Protein Boost", "Omega-3", "Calcium"],
-    "concerns": ["Sodium", "Oil if undrained"],
-    "pairings": ["Baguette Bread (Quarter)", "Boiled Plantain", "Tomatoes"],
-    "alternatives": ["Grilled Fish"],
+    "bestFor": [
+      "Protein Boost",
+      "Omega-3",
+      "Calcium"
+    ],
+    "concerns": [
+      "Sodium",
+      "Oil if undrained"
+    ],
+    "pairings": [
+      "Baguette Bread (Quarter)",
+      "Boiled Plantain",
+      "Tomatoes"
+    ],
+    "alternatives": [
+      "Grilled Fish"
+    ],
     "frequency": "Daily",
     "satietyScore": 85,
     "healthScore": 84,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Excellent", "reason": "13g protein for 125 kcal when drained." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Rich in omega-3 and calcium." },
-      "Gain Weight": { "level": "Excellent", "reason": "Great protein-rich topping." },
-      "Build Muscle": { "level": "Excellent", "reason": "High protein density." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Drain excess oil for best balance." }
-    }
+      "Lose Weight": {
+        "level": "Excellent",
+        "reason": "13g protein for 125 kcal when drained."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Rich in omega-3 and calcium."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Light in calories; pair with more energy-dense foods if trying to gain weight."
+      },
+      "Build Muscle": {
+        "level": "Excellent",
+        "reason": "High protein density."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Drain excess oil for best balance."
+      }
+    },
+    "preparationMethod": "Mixed / Prepared"
   },
   {
     "id": "add12",
     "name": "Packaged Biscuits / Crackers (Small Pack)",
-    "aliases": ["crackers", "biscuits", "parle g", "cream crackers", "gâteaux secs", "petit beurre", "packaged biscuits"],
+    "aliases": [
+      "crackers",
+      "biscuits",
+      "parle g",
+      "cream crackers",
+      "gâteaux secs",
+      "petit beurre",
+      "packaged biscuits"
+    ],
     "category": "Snacks",
     "calories": 190,
     "protein": 2.5,
@@ -10769,26 +12688,61 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Individual small shop pack of sweet biscuits or savory crackers.",
-    "bestFor": ["Quick Snack"],
-    "concerns": ["Refined flour", "Added sugar", "Low satiety"],
-    "pairings": ["Tea / Coffee with Milk & Sugar", "Yogurt (Small Cup / Sachet)"],
-    "alternatives": ["Roasted Peanuts / Groundnuts (Small Sachet)", "Banana"],
+    "bestFor": [
+      "Quick Snack"
+    ],
+    "concerns": [
+      "Refined flour",
+      "Added sugar",
+      "Low satiety"
+    ],
+    "pairings": [
+      "Tea / Coffee with Milk & Sugar",
+      "Yogurt (Small Cup / Sachet)"
+    ],
+    "alternatives": [
+      "Roasted Peanuts / Groundnuts (Small Sachet)",
+      "Banana"
+    ],
     "frequency": "Occasional",
     "satietyScore": 30,
     "healthScore": 38,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Easy to overeat with low fullness." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Fine as a quick occasional snack." },
-      "Gain Weight": { "level": "Moderate", "reason": "Convenient extra carbs." },
-      "Build Muscle": { "level": "Poor", "reason": "Very low protein." },
-      "Eat Healthier": { "level": "Poor", "reason": "Processed snack; pair with fruit or nuts." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Easy to overeat with low fullness."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Fine as a quick occasional snack."
+      },
+      "Gain Weight": {
+        "level": "Moderate",
+        "reason": "Convenient extra carbs."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Very low protein."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Processed snack; pair with fruit or nuts."
+      }
+    },
+    "preparationMethod": "Baked"
   },
   {
     "id": "add13",
     "name": "Chin-Chin (Small Pouch)",
-    "aliases": ["chin-chin", "small chin chin", "sachet croquettes", "100 fcfa chin chin", "pouch chin chin", "croquettes sachet"],
+    "aliases": [
+      "chin-chin",
+      "small chin chin",
+      "sachet croquettes",
+      "100 fcfa chin chin",
+      "pouch chin chin",
+      "croquettes sachet"
+    ],
     "category": "Snacks",
     "calories": 240,
     "protein": 3.5,
@@ -10801,26 +12755,64 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard roadside small plastic pouch of fried crunchy chin-chin (croquettes).",
-    "bestFor": ["Quick Energy", "Weight Gain"],
-    "concerns": ["Deep-fried", "High oil", "Calorie dense"],
-    "pairings": ["Water", "Roasted Peanuts / Groundnuts (Small Sachet)"],
-    "alternatives": ["Roasted Peanuts / Groundnuts (Small Sachet)", "Popcorn"],
+    "bestFor": [
+      "Quick Energy",
+      "Weight Gain"
+    ],
+    "concerns": [
+      "Deep-fried",
+      "High oil",
+      "Calorie dense"
+    ],
+    "pairings": [
+      "Water",
+      "Roasted Peanuts / Groundnuts (Small Sachet)"
+    ],
+    "alternatives": [
+      "Roasted Peanuts / Groundnuts (Small Sachet)",
+      "Popcorn"
+    ],
     "frequency": "Occasional",
     "satietyScore": 35,
     "healthScore": 32,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Poor", "reason": "Fried flour snack packs 240 kcal in a small pouch." },
-      "Maintain Weight": { "level": "Moderate", "reason": "Stick to one small pouch." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy calorie-dense snack." },
-      "Build Muscle": { "level": "Poor", "reason": "Low protein, high frying fat." },
-      "Eat Healthier": { "level": "Poor", "reason": "Deep-fried refined dough." }
-    }
+      "Lose Weight": {
+        "level": "Poor",
+        "reason": "Fried flour snack packs 240 kcal in a small pouch."
+      },
+      "Maintain Weight": {
+        "level": "Moderate",
+        "reason": "Stick to one small pouch."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy calorie-dense snack."
+      },
+      "Build Muscle": {
+        "level": "Poor",
+        "reason": "Low protein, high frying fat."
+      },
+      "Eat Healthier": {
+        "level": "Poor",
+        "reason": "Deep-fried refined dough."
+      }
+    },
+    "preparationMethod": "Fried"
   },
   {
     "id": "add14",
     "name": "Yogurt (Small Cup / Sachet)",
-    "aliases": ["yogurt", "yaourt", "dolait", "camlait", "sachet yaourt", "pot de yaourt", "drinking yogurt", "yoghurt"],
+    "aliases": [
+      "yogurt",
+      "yaourt",
+      "dolait",
+      "camlait",
+      "sachet yaourt",
+      "pot de yaourt",
+      "drinking yogurt",
+      "yoghurt"
+    ],
     "category": "Snacks",
     "calories": 115,
     "protein": 4,
@@ -10833,21 +12825,47 @@ export const commonFoods: FoodItemTemplate[] = [
     "confidenceLevel": "High",
     "popularity": "Very Common",
     "preparationNotes": "Standard Cameroonian small cup or sachet of sweetened drinking yogurt (e.g. Camlait, Dolait).",
-    "bestFor": ["Probiotics", "Calcium", "Light Snack"],
-    "concerns": ["Added sugar"],
-    "pairings": ["Banana", "Roasted Peanuts / Groundnuts (Small Sachet)"],
-    "alternatives": ["Plain Unsweetened Yogurt"],
+    "bestFor": [
+      "Probiotics",
+      "Calcium",
+      "Light Snack"
+    ],
+    "concerns": [
+      "Added sugar"
+    ],
+    "pairings": [
+      "Banana",
+      "Roasted Peanuts / Groundnuts (Small Sachet)"
+    ],
+    "alternatives": [
+      "Plain Unsweetened Yogurt"
+    ],
     "frequency": "Daily",
     "satietyScore": 55,
     "healthScore": 72,
     "foodType": "Individual",
     "goalCompatibility": {
-      "Lose Weight": { "level": "Moderate", "reason": "Light snack with calcium and protein; watch sweetened varieties." },
-      "Maintain Weight": { "level": "Excellent", "reason": "Refreshing digestion-friendly snack." },
-      "Gain Weight": { "level": "Excellent", "reason": "Easy nutrient-rich snack." },
-      "Build Muscle": { "level": "Moderate", "reason": "Adds dairy protein and calcium." },
-      "Eat Healthier": { "level": "Excellent", "reason": "Good source of probiotics and calcium." }
-    }
+      "Lose Weight": {
+        "level": "Moderate",
+        "reason": "Light snack with calcium and protein; watch sweetened varieties."
+      },
+      "Maintain Weight": {
+        "level": "Excellent",
+        "reason": "Refreshing digestion-friendly snack."
+      },
+      "Gain Weight": {
+        "level": "Excellent",
+        "reason": "Easy nutrient-rich snack."
+      },
+      "Build Muscle": {
+        "level": "Moderate",
+        "reason": "Adds dairy protein and calcium."
+      },
+      "Eat Healthier": {
+        "level": "Excellent",
+        "reason": "Good source of probiotics and calcium."
+      }
+    },
+    "preparationMethod": "Fermented"
   }
 ];
-

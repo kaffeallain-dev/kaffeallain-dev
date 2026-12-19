@@ -184,7 +184,8 @@ export function buildRealWeeklyRecap(params: {
     now
   });
 
-  const prevNow = now - 7 * 24 * 60 * 60 * 1000;
+  const prevAnchorDate = parseLocalDateKey(shiftLocalDateKey(todayKey, -7));
+  const prevNow = prevAnchorDate ? prevAnchorDate.getTime() : now - 7 * 24 * 60 * 60 * 1000;
   const prevPatterns = detectEatingPatterns({
     consumptions: prevLogs,
     profile,
@@ -261,17 +262,28 @@ export function buildRealWeeklyRecap(params: {
       );
     }
 
+    const currDrinkRate = currentPatterns.sweetenedDrinksCount / Math.max(1, loggedDaysCount);
+    const prevDrinkRate = prevPatterns.sweetenedDrinksCount / Math.max(1, prevLoggedDaysCount);
+    const rateNoteEn =
+      loggedDaysCount !== prevLoggedDaysCount
+        ? ` (${currDrinkRate.toFixed(1)}/day vs ${prevDrinkRate.toFixed(1)}/day)`
+        : '';
+    const rateNoteFr =
+      loggedDaysCount !== prevLoggedDaysCount
+        ? ` (${currDrinkRate.toFixed(1)}/j vs ${prevDrinkRate.toFixed(1)}/j)`
+        : '';
+
     if (sweetDrinksDelta < 0) {
       highlights.push(
         lang === 'fr'
-          ? `${Math.abs(sweetDrinksDelta)} boisson(s) sucrée(s) enregistrée(s) en moins que la semaine dernière.`
-          : `${Math.abs(sweetDrinksDelta)} fewer sweetened ${Math.abs(sweetDrinksDelta) === 1 ? 'drink' : 'drinks'} logged than last week.`
+          ? `${Math.abs(sweetDrinksDelta)} boisson(s) sucrée(s) enregistrée(s) en moins que la semaine dernière${rateNoteFr}.`
+          : `${Math.abs(sweetDrinksDelta)} fewer sweetened ${Math.abs(sweetDrinksDelta) === 1 ? 'drink' : 'drinks'} logged than last week${rateNoteEn}.`
       );
     } else if (sweetDrinksDelta > 0) {
       highlights.push(
         lang === 'fr'
-          ? `+${sweetDrinksDelta} boisson(s) sucrée(s) enregistrée(s) par rapport à la semaine dernière.`
-          : `${sweetDrinksDelta} more sweetened ${sweetDrinksDelta === 1 ? 'drink' : 'drinks'} logged than last week.`
+          ? `+${sweetDrinksDelta} boisson(s) sucrée(s) enregistrée(s) par rapport à la semaine dernière${rateNoteFr}.`
+          : `${sweetDrinksDelta} more sweetened ${sweetDrinksDelta === 1 ? 'drink' : 'drinks'} logged than last week${rateNoteEn}.`
       );
     }
 
@@ -324,7 +336,7 @@ export function buildRealWeeklyRecap(params: {
       descriptionEn: 'Mix grilled fish, boiled plantains, or steamed koki into your week.',
       descriptionFr: 'Alternez avec du poisson braisé, des plantains bouillis ou du koki vapeur.'
     };
-  } else if (currentPatterns.vegetableMealsCount === 0 && mealsCount >= 2) {
+  } else if (currentPatterns.vegetableMealsCount === 0 && currentPatterns.matchedCount >= 2) {
     challenge = {
       id: `ch-add-greens-${todayKey}`,
       titleEn: 'Add local greens to 2 meals this week',

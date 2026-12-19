@@ -58,6 +58,91 @@ interface HydrationEpoch {
   updatedSettings: UserSettings | null;
 }
 
+export function clearAllLocalStorageForOwner(ownerKey: string): void {
+  const identity = toOwnerIdentity(ownerKey);
+  const ownerTags = Array.from(
+    new Set(
+      identity.kind === 'user'
+        ? [ownerKey, identity.uid]
+        : [ownerKey, 'guest', 'g_guest']
+    )
+  ).filter(Boolean);
+
+  const prefixes = [
+    'mboafit_onboarding_',
+    'onboarding_completed_',
+    'mboafit_pending_scans_',
+    'mboafit_food_memory_',
+    'mboafit_engagement_state_',
+    'mboafit_completed_log_days_',
+    'mboafit_choplab_v1_',
+    'mboafit_monthly_recap_archive_',
+    'mboafit_monthly_recap_dismissed_',
+    'mboafit_monthly_recap_focus_',
+    'mboafit_monthly_recap_viewed_',
+    'mboafit_pro_early_access_',
+    'mboafit_profile_prompt_dismissed_',
+    'import_dismissed_',
+    'mboafit_migration_checked_',
+    'mboafit_health_consent_',
+    'mboafit_dev_pro_preview_',
+    'mboafit_dev_force_recap_',
+    'mboafit_free_scans_'
+  ];
+
+  // Clear exact known keys first (works even when localStorage.key/length is minimal in tests)
+  safeStorageRemoveItem(getOwnerOnboardingKey(ownerKey));
+  safeStorageRemoveItem('mboafit_welcome_seen');
+  for (const tag of ownerTags) {
+    for (const prefix of prefixes) {
+      safeStorageRemoveItem(`${prefix}${tag}`);
+    }
+  }
+  if (identity.kind === 'guest') {
+    safeStorageRemoveItem('mboafit_onboarding_completed');
+    safeStorageRemoveItem('dailycal_onboarding_completed');
+    safeStorageRemoveItem('mboafit_profile_prompt_dismissed');
+  }
+
+  // Sweep dynamic month-suffixed keys (e.g. mboafit_monthly_recap_viewed_<owner>_YYYY-MM)
+  try {
+    const storage =
+      typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage
+        : typeof localStorage !== 'undefined'
+          ? localStorage
+          : null;
+    if (storage && typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (!k) continue;
+        for (const prefix of prefixes) {
+          if (!k.startsWith(prefix)) continue;
+          const rest = k.slice(prefix.length);
+          if (ownerTags.some(tag => rest === tag || rest.startsWith(`${tag}_`))) {
+            keysToRemove.push(k);
+            break;
+          }
+        }
+      }
+      for (const k of keysToRemove) {
+        safeStorageRemoveItem(k);
+      }
+    }
+  } catch {
+    // Ignore storage enumeration errors
+  }
+
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem('mboafit_pending_invite');
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
 export class SyncController {
   private activeOwner: OwnerIdentity = { kind: 'guest' };
   private ownerKey: string = 'g_guest';
@@ -67,6 +152,7 @@ export class SyncController {
   // Race condition & generation guards
   private sessionGeneration: number = 0;
   private ownerLoadSeq: number = 0;
+  private hasInitiatedLoad: boolean = false;
   private isDraining: boolean = false;
   private drainChains: Map<string, Promise<void>> = new Map();
   private activeHydrations: Map<string, Set<HydrationEpoch>> = new Map();
@@ -139,13 +225,20 @@ export class SyncController {
     const nextKey = toOwnerKey(identity);
     this.isOnline = isOnline;
 
-    if (this.ownerKey === nextKey) {
+    if (this.ownerKey === nextKey && this.hasInitiatedLoad) {
+      return;
+    }
+
+    if (this.ownerKey === nextKey && !this.hasInitiatedLoad) {
+      this.hasInitiatedLoad = true;
+      this.loadDataForOwner(this.ownerKey, this.sessionGeneration);
       return;
     }
 
     // Cancel in-flight stale responses immediately
     this.sessionGeneration++;
     this.ownerLoadSeq = 0;
+    this.hasInitiatedLoad = true;
     this.activeOwner = identity;
     this.ownerKey = nextKey;
 
@@ -201,6 +294,7 @@ export class SyncController {
     targetOwnerKey: string, 
     capturedGeneration: number
   ): Promise<void> {
+    this.hasInitiatedLoad = true;
     const loadSeq = ++this.ownerLoadSeq;
     const isStale = () => 
       this.sessionGeneration !== capturedGeneration || 
@@ -428,7 +522,7 @@ export class SyncController {
       this.notify();
     } catch (err: any) {
       if (isStale()) return;
-      console.error(`Error loading data for ${targetOwnerKey}:`, err);
+      console.error(`Error loading data (${identity.kind}):`, err);
       this.state.syncStatus = 'error';
       this.state.syncError = err?.message || 'Failed to sync with cloud. Operating with local account storage.';
 
@@ -471,7 +565,7 @@ export class SyncController {
     const newChain = existingChain.then(async () => {
       await this.drainPendingWritesInternal(targetOwnerKey, capturedGeneration);
     }).catch(err => {
-      console.warn(`Serialized drain for ${targetOwnerKey} caught:`, err);
+      console.warn(`Serialized drain (${toOwnerIdentity(targetOwnerKey).kind}) caught:`, err);
     });
     this.drainChains.set(targetOwnerKey, newChain);
     return newChain;
@@ -922,8 +1016,9 @@ export class SyncController {
     }
   }
 
-  public async clearAllData(): Promise<void> {
+  public async clearAllData(options?: { includeCloud?: boolean }): Promise<void> {
     const currentOwnerKey = this.ownerKey;
+    this.sessionGeneration += 1;
     const capturedGeneration = this.sessionGeneration;
     const identity = toOwnerIdentity(currentOwnerKey);
 
@@ -931,35 +1026,44 @@ export class SyncController {
       this.sessionGeneration !== capturedGeneration ||
       this.ownerKey !== currentOwnerKey;
 
+    if (
+      options?.includeCloud === true &&
+      identity.kind === 'user' &&
+      typeof this.dependencies.firestore.deleteAllUserData === 'function'
+    ) {
+      await this.dependencies.firestore.deleteAllUserData(identity.uid);
+      if (isStale()) return;
+    }
+
     await this.dependencies.db.clearAllConsumptions(currentOwnerKey);
     if (isStale()) return;
     await this.dependencies.db.clearAllCustomFoods(currentOwnerKey);
     if (isStale()) return;
     await this.dependencies.db.clearPendingWrites(currentOwnerKey);
     if (isStale()) return;
+    if (typeof this.dependencies.db.clearAllSettings === 'function') {
+      await this.dependencies.db.clearAllSettings(currentOwnerKey);
+      if (isStale()) return;
+    }
 
-    const defaultSettings: UserSettings = { 
-      id: currentOwnerKey, 
-      dailyGoal: 2000, 
-      onboardingCompleted: false 
+    const defaultSettings: UserSettings = {
+      id: currentOwnerKey,
+      dailyGoal: 2000,
+      onboardingCompleted: false
     };
     await this.dependencies.db.updateSettings(currentOwnerKey, defaultSettings);
     if (isStale()) return;
 
-    safeStorageRemoveItem(getOwnerOnboardingKey(currentOwnerKey));
-    if (identity.kind === 'guest') {
-      safeStorageRemoveItem('mboafit_onboarding_completed');
-      safeStorageRemoveItem('dailycal_onboarding_completed');
-    } else {
-      safeStorageRemoveItem(`onboarding_completed_${identity.uid}`);
-      safeStorageRemoveItem(`mboafit_onboarding_${identity.uid}`);
-    }
+    clearAllLocalStorageForOwner(currentOwnerKey);
 
     this.state.settings = defaultSettings;
     this.state.allConsumptions = [];
     this.state.customFoods = [];
+    this.state.showImportPrompt = false;
+    this.state.syncError = null;
+    this.state.isLoading = false;
+    this.state.syncStatus =
+      identity.kind === 'user' && options?.includeCloud ? 'synced' : 'idle';
     this.notify();
-
-    await this.loadDataForOwner(currentOwnerKey, this.sessionGeneration);
   }
 }

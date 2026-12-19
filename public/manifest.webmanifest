@@ -1,0 +1,19 @@
+{
+  "name": "MboaFit",
+  "short_name": "MboaFit",
+  "description": "Cameroonian & African nutrition companion for local dishes, portions, and calm daily habits.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#064E3B",
+  "theme_color": "#064E3B",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -44,9 +44,11 @@ export class FoodConditionAI {
         }
       }
       
-      // 3. Portion specific warnings based on large estimated weights
-      // If estimated weight is > 500g for a single dense item, flag it
-      if (estimatedWeightGrams > 500) {
+      // 3. Portion specific warnings based on large estimated weights (skip water / low-cal drinks)
+      const isDrink =
+        (foodKnowledge.category || '').toLowerCase() === 'drinks' ||
+        /\b(ml|cl|bottle|can|glass|water|juice|beer|soda)\b/i.test(foodKnowledge.servingSizes?.medium || '');
+      if (estimatedWeightGrams > 500 && !isDrink) {
         warnings.add(`The portion size for ${foodKnowledge.name} is very large (${estimatedWeightGrams}g).`);
       }
     }

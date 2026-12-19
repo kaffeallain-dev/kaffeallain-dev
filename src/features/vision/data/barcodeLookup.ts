@@ -148,14 +148,21 @@ export function computeOpenFoodFactsNutrition(product: {
       ? rawKjServing / KJ_PER_KCAL
       : null;
 
-  const rawKcal100 = parsePositiveNumber(nutriments['energy-kcal_100g']);
-  const rawKj100 = parsePositiveNumber(nutriments['energy-kj_100g']);
+  const rawKcal100 =
+    parsePositiveNumber(nutriments['energy-kcal_100g']) ??
+    parsePositiveNumber(nutriments['energy-kcal_value']) ??
+    parsePositiveNumber(nutriments['energy-kcal']);
+  const rawKj100 =
+    parsePositiveNumber(nutriments['energy-kj_100g']) ??
+    (nutriments['energy_unit'] === 'kJ' ? parsePositiveNumber(nutriments['energy_100g']) : null);
   const kcal100Candidate =
     rawKcal100 !== null
       ? rawKcal100
       : rawKj100 !== null
       ? rawKj100 / KJ_PER_KCAL
-      : null;
+      : nutriments['energy_unit'] === 'kcal'
+        ? parsePositiveNumber(nutriments['energy_100g'])
+        : null;
 
   // Reject physically impossible / corrupted nutrition values instead of fabricating
   const kcal100 =
@@ -185,8 +192,10 @@ export function computeOpenFoodFactsNutrition(product: {
   const parsedServingSize = parseServingAmountMlOrG(servingSize);
   const parsedQuantity = parseServingAmountMlOrG(quantity);
 
-  // Case 1: Explicit per-serving calories are present and plausible
-  if (kcalServing !== null) {
+  // Case 1: Explicit per-serving calories are present, plausible, and don't contradict non-zero per-100g
+  const contradictoryZeroServing =
+    kcalServing === 0 && kcal100 !== null && kcal100 > 5 && (!parsedServingSize || parsedServingSize.amount >= 10);
+  if (kcalServing !== null && !contradictoryZeroServing) {
     // Derive serving amount (g/ml) so any omitted *_serving macro can be scaled from *_100g
     let servingAmount: number | null = null;
     if (parsedServingSize && parsedServingSize.amount > 0 && parsedServingSize.amount <= 1500) {
@@ -301,6 +310,13 @@ export function computeOpenFoodFactsNutrition(product: {
  * Guinness, Top, Malta, Fanta, etc.) to MboaFit's local foodDatabase.ts when possible,
  * otherwise returns Open Food Facts serving info for explicit user confirmation.
  */
+const BARCODE_CACHE_TTL_MS = 10 * 60 * 1000;
+const barcodeClientCache = new Map<string, { result: BarcodeLookupResult; expiresAt: number }>();
+
+export function clearBarcodeLookupCache(): void {
+  barcodeClientCache.clear();
+}
+
 export async function lookupBarcodeProduct(
   rawBarcode: string,
   options?: {
@@ -317,6 +333,13 @@ export async function lookupBarcodeProduct(
 
   if (options?.signal?.aborted) {
     return { found: false, barcode: cleanBarcode, reason: 'ABORTED' };
+  }
+
+  if (!options?.fetchImpl && !options?.catalog) {
+    const cached = barcodeClientCache.get(cleanBarcode);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.result;
+    }
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false && !options?.fetchImpl) {
@@ -345,16 +368,42 @@ export async function lookupBarcodeProduct(
     controller.abort();
   }, timeoutMs);
 
-  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
+  const directOffUrl = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
     cleanBarcode
-  )}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity,quantity`;
+  )}.json?fields=product_name,product_name_fr,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,quantity`;
 
   try {
-    const response = await fetchFn(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal
-    });
+    let response: Response | null = null;
+    if (!options?.fetchImpl && typeof window !== 'undefined') {
+      try {
+        const proxyRes = await fetchFn(`/api/barcode/${encodeURIComponent(cleanBarcode)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal
+        });
+        if (proxyRes.ok || proxyRes.status === 404) {
+          response = proxyRes;
+        }
+      } catch {
+        if (controller.signal.aborted) throw new Error('Aborted');
+      }
+    }
+
+    if (!response && (Boolean(options?.fetchImpl) || typeof window === 'undefined')) {
+      response = await fetchFn(directOffUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal
+      });
+    }
+
+    if (!response) {
+      return {
+        found: false,
+        barcode: cleanBarcode,
+        reason: 'ERROR'
+      };
+    }
 
     if (!response.ok) {
       return {
@@ -370,7 +419,12 @@ export async function lookupBarcodeProduct(
     }
 
     const product = payload.product;
-    const rawName = typeof product.product_name === 'string' ? product.product_name.trim() : '';
+    const rawName =
+      (typeof product.product_name === 'string' && product.product_name.trim()) ||
+      (typeof product.product_name_fr === 'string' && product.product_name_fr.trim()) ||
+      (typeof product.product_name_en === 'string' && product.product_name_en.trim()) ||
+      (typeof product.generic_name === 'string' && product.generic_name.trim()) ||
+      '';
     const brands = typeof product.brands === 'string' ? product.brands.trim() : '';
     const servingSize = typeof product.serving_size === 'string' ? product.serving_size.trim() : '';
     const quantity = typeof product.quantity === 'string' ? product.quantity.trim() : '';
@@ -386,7 +440,9 @@ export async function lookupBarcodeProduct(
       (parsedQty?.isMultipackSingleUnit ? `${parsedQty.amount}${parsedQty.unit}` : quantity) ||
       undefined;
 
-    // 1. Attempt to map known local brands (Coca-Cola, Guinness, Top, Malta, Fanta, etc.) to foodDatabase.ts
+    const computed = computeOpenFoodFactsNutrition(product);
+
+    // 1. Attempt to map known local brands (Coca-Cola 330ml, Guinness, Top, Malta, Fanta, etc.) when volume & sugar agree
     const [catalogMatch] = matchDetectedFoodsToCatalog(
       [
         {
@@ -401,32 +457,51 @@ export async function lookupBarcodeProduct(
     if (catalogMatch?.matched && catalogMatch.matchedFoodId) {
       const matchedFood = catalog.find(f => f.id === catalogMatch.matchedFoodId);
       if (matchedFood) {
-        return {
-          found: true,
-          barcode: cleanBarcode,
-          source: 'CATALOG_MATCH',
-          catalogFood: matchedFood,
-          productName: matchedFood.name,
-          brands: brands || undefined,
-          servingLabel: matchedFood.servingSizeText || '1 serving',
-          calories: matchedFood.calories,
-          protein: matchedFood.protein,
-          carbs: matchedFood.carbs,
-          fat: matchedFood.fat,
-          sugar: matchedFood.sugar,
-          isEstimate: false
-        };
+        const matchedVol = parseServingAmountMlOrG(matchedFood.servingSizeText);
+        const offVol = parseServingAmountMlOrG(servingSize || quantity);
+        const volumeConflicts =
+          matchedVol?.unit === 'ml' &&
+          offVol?.unit === 'ml' &&
+          !offVol.isMultipackSingleUnit &&
+          Math.abs(matchedVol.amount - offVol.amount) / Math.max(1, offVol.amount) > 0.2;
+        const offKcal100 = parsePositiveNumber(product.nutriments?.['energy-kcal_100g']);
+        const sugarDietConflict =
+          offKcal100 !== null && offKcal100 <= 5 && matchedFood.calories >= 30;
+
+        if (!volumeConflicts && !sugarDietConflict) {
+          const matchResult: BarcodeLookupMatch = {
+            found: true,
+            barcode: cleanBarcode,
+            source: 'CATALOG_MATCH',
+            catalogFood: matchedFood,
+            productName: matchedFood.name,
+            brands: brands || undefined,
+            servingLabel: matchedFood.servingSizeText || '1 serving',
+            calories: matchedFood.calories,
+            protein: matchedFood.protein,
+            carbs: matchedFood.carbs,
+            fat: matchedFood.fat,
+            sugar: matchedFood.sugar,
+            isEstimate: true
+          };
+          if (!options?.fetchImpl && !options?.catalog) {
+            barcodeClientCache.set(cleanBarcode, {
+              result: matchResult,
+              expiresAt: Date.now() + BARCODE_CACHE_TTL_MS
+            });
+          }
+          return matchResult;
+        }
       }
     }
 
     // 2. Fall back to verified Open Food Facts serving calculations (never fabricate)
-    const computed = computeOpenFoodFactsNutrition(product);
     if (!computed) {
       return { found: false, barcode: cleanBarcode, reason: 'NOT_FOUND' };
     }
 
     const displayName = rawName || combinedLabel;
-    return {
+    const offResult: BarcodeLookupMatch = {
       found: true,
       barcode: cleanBarcode,
       source: 'OPEN_FOOD_FACTS',
@@ -443,6 +518,13 @@ export async function lookupBarcodeProduct(
       sugar: computed.sugar,
       isEstimate: true
     };
+    if (!options?.fetchImpl && !options?.catalog) {
+      barcodeClientCache.set(cleanBarcode, {
+        result: offResult,
+        expiresAt: Date.now() + BARCODE_CACHE_TTL_MS
+      });
+    }
+    return offResult;
   } catch (err: any) {
     if (externallyAborted || options?.signal?.aborted) {
       return { found: false, barcode: cleanBarcode, reason: 'ABORTED' };

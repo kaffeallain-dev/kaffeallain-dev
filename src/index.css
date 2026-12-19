@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -172,14 +171,21 @@ html.dark .bg-white {
   background-color: var(--mboa-bg-surface) !important;
 }
 
+html.dark .bg-white\/95 {
+  background-color: rgba(13, 31, 24, 0.95) !important;
+}
+
 html.dark .bg-gray-100,
+html.dark .bg-gray-100\/70,
+html.dark .bg-gray-50\/70,
 html.dark .bg-slate-100 {
   background-color: var(--mboa-bg-subtle) !important;
 }
 
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/70,
-html.dark .bg-emerald-50\/60 {
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/90 {
   background-color: rgba(16, 185, 129, 0.14) !important;
 }
 
@@ -225,10 +231,156 @@ html.dark .text-gray-400 {
   color: #94A3B8 !important;
 }
 
+.mboa-ring-track {
+  stroke: #E5E7EB;
+}
+
+html.dark .mboa-ring-track {
+  stroke: #1E3A2F;
+}
+
 html.dark .text-\[\#064E3B\],
 html.dark .text-emerald-950,
 html.dark .text-emerald-900,
 html.dark .text-emerald-800,
 html.dark .text-emerald-700 {
   color: #6EE7B7 !important;
+}
+
+html.dark [data-testid="welcome-auth-choice-panel"] {
+  background-color: var(--mboa-bg-surface) !important;
+  border-color: var(--mboa-border) !important;
+}
+
+html.dark [data-testid="welcome-auth-choice-explanation"],
+html.dark .bg-\[\#F2EDE2\]\/90 {
+  background-color: var(--mboa-bg-subtle) !important;
+  border-color: var(--mboa-border) !important;
+}
+
+html.dark [data-testid="dark-mode-toggle"] > span,
+html.dark [data-testid="gentle-reminder-toggle"] > span,
+html.dark [data-testid="camera-capture-btn"],
+html.dark [data-testid="camera-capture-btn"] > div,
+html.dark [data-testid="camera-capture-btn"] > span {
+  background-color: #FFFFFF !important;
+}
+
+html.dark .border-slate-200\/90 {
+  border-color: var(--mboa-border) !important;
+}
+
+html.dark .border-white {
+  border-color: var(--mboa-bg-surface) !important;
+}
+
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/40 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/90,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-200\/90 {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+
+html.dark .text-amber-950\/90,
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #FDE68A !important;
+}
+
+html.dark .text-amber-700 {
+  color: #FCD34D !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-50\/60,
+html.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
+
+html.dark .border-red-200,
+html.dark .border-red-100 {
+  border-color: rgba(239, 68, 68, 0.32) !important;
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-red-600,
+html.dark .text-red-500,
+html.dark .text-red-500\/80 {
+  color: #FCA5A5 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/50,
+html.dark .bg-blue-100 {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+}
+
+html.dark .text-blue-500,
+html.dark .text-blue-600,
+html.dark .text-blue-700 {
+  color: #93C5FD !important;
+}
+
+html.dark .bg-orange-50 {
+  background-color: rgba(249, 115, 22, 0.16) !important;
+}
+
+html.dark .text-orange-700,
+html.dark .text-orange-500 {
+  color: #FDBA74 !important;
+}
+
+html.dark .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+
+html.dark .text-rose-700,
+html.dark .text-rose-500 {
+  color: #FDA4AF !important;
+}
+
+html.dark .text-emerald-600 {
+  color: #34D399 !important;
+}
+
+html.dark .text-emerald-700\/60 {
+  color: #6EE7B7 !important;
+}
+
+html.dark .text-emerald-950\/85,
+html.dark .text-emerald-900\/90,
+html.dark .text-emerald-900\/85 {
+  color: #D1FAE5 !important;
+}
+
+html.dark .shadow-emerald-200\/50 {
+  --tw-shadow-color: rgba(6, 78, 59, 0.35) !important;
+}
+
+:is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+html.dark :is(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible,
+:is([data-testid="insights-view"], [data-testid="choplab-view"], [data-testid="monthly-recap-view"], [data-testid="real-weekly-recap-view"], [data-testid="camera-screen"], [data-testid="scanning-screen"], [data-testid="welcome-screen"]) :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline-color: #34D399;
 }

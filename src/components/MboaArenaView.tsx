@@ -529,6 +529,8 @@ export function MboaArenaView({
                           <button
                             key={option.id}
                             type="button"
+                            role="radio"
+                            aria-checked={isSelected}
                             data-testid={`choplab-option-${option.id}`}
                             data-is-best={option.isBest ? 'true' : 'false'}
                             disabled={Boolean(evaluation)}
@@ -559,6 +561,8 @@ export function MboaArenaView({
                     {evaluation && (
                       <div
                         data-testid="choplab-feedback-card"
+                        role="status"
+                        aria-live="polite"
                         className="bg-[#08241A] border border-emerald-700/80 rounded-2xl p-4 space-y-3"
                       >
                         <div className="space-y-1">
@@ -591,6 +595,7 @@ export function MboaArenaView({
                         <div className="flex flex-col sm:flex-row gap-2 pt-1">
                           <button
                             type="button"
+                            aria-pressed={isCurrentTipSaved}
                             data-testid="choplab-save-tip-btn"
                             onClick={() => handleToggleSaveTip(activeCard)}
                             className={`flex-1 min-h-[46px] px-3.5 py-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors ${

@@ -42,8 +42,22 @@ export class FoodRecognitionPipeline {
   ): Promise<FoodRecognitionResult> {
     const startTime = Date.now();
 
-    // 0. Image Quality Assessment
-    const qualityResult = await ImageQualityValidator.analyzeImage(image.image);
+    // 0. Image Quality Assessment (reuse capture-time metrics when already computed to avoid redundant decode)
+    const hasPrecomputedQuality =
+      typeof image.quality === 'number' &&
+      Number.isFinite(image.quality) &&
+      typeof image.blurScore === 'number' &&
+      Number.isFinite(image.blurScore) &&
+      typeof image.brightnessScore === 'number' &&
+      Number.isFinite(image.brightnessScore) &&
+      image.blurScore < 1000;
+    const qualityResult = hasPrecomputedQuality
+      ? {
+          quality: image.quality as number,
+          blurScore: image.blurScore as number,
+          brightnessScore: image.brightnessScore as number
+        }
+      : await ImageQualityValidator.analyzeImage(image.image);
     let imageQuality: ImageQualityLevel = "HIGH";
     if (qualityResult.quality < 0.4) {
       imageQuality = "LOW";
@@ -59,6 +73,7 @@ export class FoodRecognitionPipeline {
       imageHeight: image.height,
       base64Data,
       mimeType,
+      userHint: config.userHint,
       timeoutMs: config.timeoutMs,
       maxRetries: config.maxRetries,
       retryDelayMs: config.retryDelayMs,
@@ -89,18 +104,25 @@ export class FoodRecognitionPipeline {
       // B. Match to MboaFit Database
       const match = matcher.matchFood(intelligence);
 
-      // Honor strong server-side catalog match when available in the local index
+      // Honor strong server-side catalog match when available in the local index (without overriding AMBIGUOUS safeguards)
       if (detection.matched && detection.matchedFoodId) {
         const serverIndexEntry = config.foodIndex.find(f => f.id === detection.matchedFoodId);
         if (serverIndexEntry) {
-          if (match.decision === 'UNKNOWN' || !match.foodKnowledgeId) {
+          if (match.decision === 'AMBIGUOUS') {
+            if (!match.fallbackSuggestions.some(s => s.foodKnowledgeId === serverIndexEntry.id)) {
+              match.fallbackSuggestions = [
+                { foodKnowledgeId: serverIndexEntry.id, name: serverIndexEntry.name },
+                ...match.fallbackSuggestions
+              ].slice(0, 4);
+            }
+          } else if (match.decision === 'UNKNOWN' || !match.foodKnowledgeId) {
             match.foodKnowledgeId = serverIndexEntry.id;
             match.matchedName = serverIndexEntry.name;
             match.matchConfidence = Math.max(match.matchConfidence, 0.85);
             match.matchType = 'EXACT_ALIAS';
             match.decision = detection.confidence >= 0.85 ? 'HIGH_CONFIDENCE' : 'NEEDS_CONFIRMATION';
           } else if (match.foodKnowledgeId !== serverIndexEntry.id) {
-            // Keep server's brand/container-aware match as primary and demote previous guess into alternatives
+            // Keep server's brand/container-aware match as primary, demote previous guess, and ask user to confirm
             const prevPrimary = {
               foodKnowledgeId: match.foodKnowledgeId,
               name: match.matchedName || serverIndexEntry.name
@@ -108,6 +130,7 @@ export class FoodRecognitionPipeline {
             match.foodKnowledgeId = serverIndexEntry.id;
             match.matchedName = serverIndexEntry.name;
             match.matchConfidence = Math.max(match.matchConfidence, 0.85);
+            match.decision = 'NEEDS_CONFIRMATION';
             if (!match.fallbackSuggestions.some(s => s.foodKnowledgeId === prevPrimary.foodKnowledgeId)) {
               match.fallbackSuggestions = [prevPrimary, ...match.fallbackSuggestions].slice(0, 4);
             }
@@ -179,6 +202,9 @@ export class FoodRecognitionPipeline {
         foodKnowledge: undefined,
         nutritionStatus: "needs_confirmation",
         suggestedPortionLabel: detection.suggestedPortionLabel,
+        ...(detection.box2d ? { box2d: detection.box2d } : {}),
+        ...(detection.cookingStyle ? { cookingStyle: detection.cookingStyle } : {}),
+        ...(detection.visibleIngredients ? { visibleIngredients: detection.visibleIngredients } : {}),
         serverMatchedFoodId: detection.matchedFoodId,
         serverAlternatives: detection.alternatives,
         uncataloguedEstimate: detection.uncataloguedEstimate
@@ -193,7 +219,8 @@ export class FoodRecognitionPipeline {
       processingTimeMs: Date.now() - startTime,
       imageQuality,
       status: detectionResponse.status,
-      statusMessage: detectionResponse.statusMessage
+      statusMessage: detectionResponse.statusMessage,
+      ...(detectionResponse.modelUsed ? { modelUsed: detectionResponse.modelUsed } : {})
     };
   }
 }

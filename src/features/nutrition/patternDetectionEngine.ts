@@ -3,6 +3,14 @@ import { commonFoods } from '../../data/foodDatabase';
 import { RecommendationEngine, type InsightTimeWindow } from '../../lib/RecommendationEngine';
 import { toLocalDateKey, shiftLocalDateKey } from '../../lib/dateUtils';
 import type { PersonalNutritionEvaluation } from './nutritionIntelligenceEngine';
+import {
+  foldText,
+  isFoodBlockedByDietaryPreference,
+  isLargePortionMeal,
+  isProteinRichMeal,
+  isSweetenedDrink,
+  isWaterOrUnsweetenedDrink
+} from './foodClassifiers';
 
 export type PatternCategory =
   | 'frequent_meal'
@@ -67,6 +75,7 @@ export interface PatternDetectionResult {
   proteinRichMealsCount: number;
   friedMealsCount: number;
   largePortionCount: number;
+  matchedCount: number;
   completedDaysCount: number;
   longestLoggedRun: number;
   patterns: FoodPatternCard[];
@@ -74,96 +83,15 @@ export interface PatternDetectionResult {
   nextMealSuggestions: NextMealSuggestionItem[];
 }
 
-const SWEETENED_DRINK_KEYWORDS = [
-  'coca-cola',
-  'coca cola',
-  'coke',
-  'fanta',
-  'sprite',
-  'top ',
-  'top grenadine',
-  'top ananas',
-  'top orange',
-  'top pamplemousse',
-  'planet',
-  'djino',
-  'vimto',
-  'malta',
-  'maltina',
-  'soda',
-  'sweetened',
-  'jus sucré',
-  'boisson sucrée',
-  'ginger beer',
-  'energy drink',
-  'red bull'
-];
-
-const UNSWEETENED_OR_ZERO_KEYWORDS = [
-  'zero',
-  'zéro',
-  'diet',
-  'light',
-  'sugar free',
-  'sans sucre',
-  'water',
-  'eau',
-  'unsweetened'
-];
-
-const PORK_KEYWORDS = ['pork', 'porc', 'bacon', 'ham', 'jambon', 'sausage', 'saucisse'];
-const MEAT_FISH_KEYWORDS = [
-  'beef',
-  'boeuf',
-  'bœuf',
-  'chicken',
-  'poulet',
-  'fish',
-  'poisson',
-  'mackerel',
-  'maquereau',
-  'tilapia',
-  'goat',
-  'chèvre',
-  'pork',
-  'porc',
-  'meat',
-  'viande',
-  'suya',
-  'soya',
-  'kati kati',
-  'kati-kati',
-  'mbongo',
-  'shrimp',
-  'crevette',
-  'crayfish',
-  'écrevisse',
-  'ndole',
-  'ndolé',
-  'eru',
-  'pepper soup',
-  'tripe',
-  'gizzard',
-  'gésier',
-  'egg',
-  'oeuf',
-  'œuf'
-];
-const DAIRY_KEYWORDS = ['milk', 'lait', 'cheese', 'fromage', 'yogurt', 'yaourt', 'butter', 'beurre', 'cream'];
 const FRIED_KEYWORDS = ['fried', 'frit', 'puff', 'beignet', 'chips', 'frites', 'dodo', 'accra', 'makala'];
 
 export function isSweetenedDrinkLog(log: ConsumptionRecord, template?: FoodItemTemplate): boolean {
-  const name = (log.name || '').toLowerCase();
-  if (UNSWEETENED_OR_ZERO_KEYWORDS.some(k => name.includes(k))) return false;
-  if (SWEETENED_DRINK_KEYWORDS.some(k => name.includes(k))) return true;
-  if (template?.category === 'Drinks') {
-    const sugar = Number(template.sugar || 0);
-    const cal = Number(template.calories || log.calories || 0);
-    if (sugar >= 12 || (cal >= 90 && !name.includes('milk') && !name.includes('lait') && !name.includes('beer') && !name.includes('bière') && !name.includes('guinness') && !name.includes('castel') && !name.includes('33 export'))) {
-      return true;
-    }
-  }
-  return false;
+  return isSweetenedDrink(
+    log.name || '',
+    log.sugar ?? template?.sugar,
+    log.calories ?? template?.calories,
+    log.category ?? template?.category
+  );
 }
 
 function isFriedLog(log: ConsumptionRecord, template?: FoodItemTemplate): boolean {
@@ -174,35 +102,15 @@ function isFriedLog(log: ConsumptionRecord, template?: FoodItemTemplate): boolea
 
 function isProteinRichLog(log: ConsumptionRecord, template?: FoodItemTemplate): boolean {
   const protein = Number(log.protein) || Number(template?.protein) || 0;
-  if (protein >= 18) return true;
+  const calories = Number(log.calories) || Number(template?.calories) || 0;
   if (template?.category === 'Protein Sources') return true;
-  return false;
+  return isProteinRichMeal(protein, calories, log.name || '', template?.category);
 }
 
 function matchesDietaryRestrictions(food: FoodItemTemplate, preferences: string[] | undefined): boolean {
   if (!Array.isArray(preferences) || preferences.length === 0) return true;
-  const prefs = preferences.map(p => p.toLowerCase().trim());
-  const text = `${food.name} ${(food.aliases || []).join(' ')} ${food.category || ''}`.toLowerCase();
-
-  if (prefs.some(p => p.includes('no pork') || p.includes('halal') || p.includes('sans porc'))) {
-    if (PORK_KEYWORDS.some(k => text.includes(k))) return false;
-    if (text.includes('beer') || text.includes('bière') || text.includes('guinness') || text.includes('castel') || text.includes('33 export') || text.includes('wine') || text.includes('vin')) {
-      if (prefs.some(p => p.includes('halal'))) return false;
-    }
-  }
-  if (prefs.some(p => p.includes('vegetarian') || p.includes('végétarien'))) {
-    const nonVeg = MEAT_FISH_KEYWORDS.filter(k => k !== 'egg' && k !== 'oeuf' && k !== 'œuf');
-    if (nonVeg.some(k => text.includes(k))) return false;
-  }
-  if (prefs.some(p => p.includes('vegan') || p.includes('végan') || p.includes('végétalien'))) {
-    if (MEAT_FISH_KEYWORDS.some(k => text.includes(k)) || DAIRY_KEYWORDS.some(k => text.includes(k))) {
-      return false;
-    }
-  }
-  if (prefs.some(p => p.includes('dairy-free') || p.includes('sans lactose') || p.includes('no dairy'))) {
-    if (DAIRY_KEYWORDS.some(k => text.includes(k))) return false;
-  }
-  return true;
+  const searchableName = `${food.name} ${(food.aliases || []).join(' ')}`;
+  return !isFoodBlockedByDietaryPreference(searchableName, food.category, preferences);
 }
 
 function getWindowDaysCount(window: InsightTimeWindow): number {
@@ -302,7 +210,7 @@ export function detectEatingPatterns(params: {
     const template = RecommendationEngine.matchLogToCatalogue(log, availableFoods);
     if (template) matchedCount++;
 
-    const normName = log.name.trim().toLowerCase();
+    const normName = foldText(log.name);
     const existing = dishCounts.get(normName) || { displayName: log.name.trim(), count: 0, totalCal: 0 };
     existing.count += 1;
     existing.totalCal += Number(log.calories) || 0;
@@ -321,7 +229,7 @@ export function detectEatingPatterns(params: {
     if (isFriedLog(log, template)) {
       friedMealsCount += 1;
     }
-    if (Number(log.servings) >= 1.75) {
+    if (Number(log.servings) >= 1.75 || isLargePortionMeal(log.calories)) {
       largePortionCount += 1;
     }
   }
@@ -524,6 +432,17 @@ export function detectEatingPatterns(params: {
     proteinRichMealsCount
   });
 
+  // Preselect an appropriate water / unsweetened drink swap from the active catalogue
+  const drinkSwapCandidate = [...(availableFoods && availableFoods.length > 0 ? availableFoods : commonFoods)]
+    .filter(
+      f =>
+        f &&
+        (f.category === 'Drinks' || isWaterOrUnsweetenedDrink(f.name, f.sugar, f.calories, f.category)) &&
+        isWaterOrUnsweetenedDrink(f.name, f.sugar, f.calories, f.category) &&
+        matchesDietaryRestrictions(f, profile?.preferences)
+    )
+    .sort((a, b) => (Number(a.calories) || 0) - (Number(b.calories) || 0))[0];
+
   // Build ONE friendly, structured Daily Coach recommendation (What I noticed / Why it matters / One thing you can try)
   const dailyCoach = buildDailyCoach({
     lang,
@@ -539,7 +458,8 @@ export function detectEatingPatterns(params: {
     matchedCount,
     completedDaysCount,
     completedAboveRef,
-    topSuggestion: nextMealSuggestions[0]
+    topSuggestion: nextMealSuggestions[0],
+    drinkSwapFoodId: drinkSwapCandidate?.id
   });
 
   return {
@@ -555,6 +475,7 @@ export function detectEatingPatterns(params: {
     proteinRichMealsCount,
     friedMealsCount,
     largePortionCount,
+    matchedCount,
     completedDaysCount,
     longestLoggedRun,
     patterns: patterns.slice(0, 5),
@@ -724,6 +645,7 @@ function buildDailyCoach(params: {
   completedDaysCount: number;
   completedAboveRef: number;
   topSuggestion?: NextMealSuggestionItem;
+  drinkSwapFoodId?: string;
 }): DailyCoachRecommendation {
   const {
     lang,
@@ -739,7 +661,8 @@ function buildDailyCoach(params: {
     matchedCount,
     completedDaysCount,
     completedAboveRef,
-    topSuggestion
+    topSuggestion,
+    drinkSwapFoodId
   } = params;
 
   const suggestionName = topSuggestion?.food.name || (lang === 'fr' ? 'Poisson braisé' : 'Grilled Fish');
@@ -761,7 +684,7 @@ function buildDailyCoach(params: {
         lang === 'fr'
           ? 'Essayez de remplacer une boisson sucrée sur deux par de l’eau fraîche ou du foléré peu sucré.'
           : 'Try swapping one sweet drink for cold water or lightly sweetened foléré next time.',
-      recommendedFoodId: topSuggestion?.food.id
+      recommendedFoodId: drinkSwapFoodId
     };
   }
 

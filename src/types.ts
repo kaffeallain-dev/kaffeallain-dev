@@ -70,6 +70,9 @@ export interface ConsumptionRecord {
   timestamp: number;
   foodId?: string;
   servingSizeText?: string;
+  sugar?: number;
+  fiber?: number;
+  category?: string;
 }
 
 /** A single timestamped body-weight measurement, used for trend analysis. */
@@ -94,6 +97,16 @@ export interface UserProfile {
   weightHistory?: WeightEntry[];
 }
 
+export interface UserSubscriptionInfo {
+  tier: 'free' | 'pro';
+  status: 'active' | 'trialing' | 'beta_slot' | 'canceled' | 'expired' | 'none';
+  source?: 'owner' | 'firestore' | 'beta_slot' | 'mtn_momo' | 'orange_money' | 'card' | 'dev_preview';
+  slotNumber?: number;
+  planId?: 'weekly' | 'monthly' | 'yearly' | 'beta_tester';
+  activatedAt?: number;
+  expiresAt?: number | null;
+}
+
 export interface UserSettings {
   id: string;
   dailyGoal: number;
@@ -103,6 +116,10 @@ export interface UserSettings {
   theme?: 'light' | 'dark';
   verifiedOwnerUid?: string;
   completedLogDates?: Record<string, boolean>;
+  /** Server/database-granted premium access flag (read-only from client perspective in Firestore rules). */
+  isPro?: boolean;
+  /** Structured subscription / beta-slot metadata from Firestore or billing API. */
+  subscription?: UserSubscriptionInfo;
 }
 
 export type AppLanguage = 'en' | 'fr';
