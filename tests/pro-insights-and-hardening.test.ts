@@ -480,6 +480,20 @@ test(
       assert.ok(monthlyBtn);
       assert.equal(monthlyBtn.getAttribute('aria-pressed'), 'true');
 
+      const mediumCard = container.querySelector('[data-testid="tier-card-medium"]') as HTMLButtonElement;
+      const proCard = container.querySelector('[data-testid="tier-card-pro"]') as HTMLButtonElement;
+      assert.ok(mediumCard, 'Medium (1,500 XAF/mo) tier card must render');
+      assert.ok(proCard, 'PRO (2,500 XAF/mo) tier card must render');
+      assert.match(mediumCard.textContent || '', /1,500|1 500/);
+      assert.match(proCard.textContent || '', /2,500|2 500/);
+      assert.equal(proCard.getAttribute('aria-pressed'), 'true');
+
+      await act(async () => {
+        mediumCard.click();
+      });
+      assert.equal(mediumCard.getAttribute('aria-pressed'), 'true');
+      assert.ok(container.querySelector('[data-testid="medium-tier-planned-note"]'));
+
       const tableRows = container.querySelectorAll('[data-testid="freemium-comparison-list"] tbody tr');
       assert.equal(tableRows.length, 11);
 

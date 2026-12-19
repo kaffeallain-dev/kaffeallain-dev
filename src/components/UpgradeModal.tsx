@@ -10,12 +10,15 @@ import {
   AlertCircle,
   Loader2,
   ShieldCheck,
-  KeyRound
+  KeyRound,
+  ChevronDown
 } from 'lucide-react';
 import {
   MBOAFIT_PRO_PLANS,
+  MBOAFIT_TIER_CARDS,
   type BillingPlanId,
-  type PaymentMethodId
+  type PaymentMethodId,
+  type SubscriptionTierId
 } from '../features/entitlements/billingPlans';
 import {
   fetchBillingStatus,
@@ -79,6 +82,7 @@ export function UpgradeModal({
   const [inviteConsentChecked, setInviteConsentChecked] = useState(false);
   const [checkoutConsentChecked, setCheckoutConsentChecked] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<BillingPlanId>('monthly');
+  const [selectedTier, setSelectedTier] = useState<SubscriptionTierId>('pro');
   const [earlyAccessSaved, setEarlyAccessSaved] = useState<boolean>(() =>
     hasProEarlyAccessInterest(ownerId)
   );
@@ -538,15 +542,25 @@ export function UpgradeModal({
           {!entitlement.isPro && freeScanQuota && !freeScanQuota.isUnlimited && (
             <div
               data-testid="upgrade-scan-usage-summary"
-              className="p-3 rounded-2xl bg-gray-50 border border-gray-200 space-y-1.5"
+              className={`p-3 rounded-2xl border space-y-1.5 ${
+                freeScanQuota.remaining === 0
+                  ? 'bg-amber-50 border-amber-200'
+                  : 'bg-gray-50 border-gray-200'
+              }`}
             >
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-gray-800">
-                  {lang === 'fr' ? 'Scans photo IA gratuits' : 'Free AI photo scans'}
+                <span className="font-bold text-gray-900">
+                  {freeScanQuota.remaining === 0 && freeScanQuota.limit > 0
+                    ? lang === 'fr'
+                      ? `Vos ${freeScanQuota.limit} scans caméra IA gratuits sont utilisés`
+                      : `You've used your ${freeScanQuota.limit} free AI camera scans`
+                    : lang === 'fr'
+                      ? 'Scans photo IA gratuits'
+                      : 'Free AI photo scans'}
                 </span>
                 <span
-                  className={`font-extrabold tabular-nums ${
-                    freeScanQuota.remaining === 0 ? 'text-amber-700' : 'text-emerald-700'
+                  className={`font-extrabold tabular-nums shrink-0 ${
+                    freeScanQuota.remaining === 0 ? 'text-amber-800' : 'text-emerald-700'
                   }`}
                 >
                   {freeScanQuota.limit === 0
@@ -566,30 +580,122 @@ export function UpgradeModal({
                   />
                 </div>
               )}
-              <p className="text-[11px] text-gray-600">
-                {formatFreeScanResetHint(freeScanQuota.window, lang)}
+              <p className="text-[11px] text-gray-700">
+                {freeScanQuota.remaining === 0
+                  ? lang === 'fr'
+                    ? 'La recherche manuelle, les 207 plats locaux et le code-barres restent gratuits.'
+                    : 'Manual search, all 207 local foods & barcode stay free.'
+                  : formatFreeScanResetHint(freeScanQuota.window, lang)}
               </p>
             </div>
           )}
 
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">
-              {lang === 'fr' ? 'Gratuit vs MboaFit PRO' : 'Free vs. MboaFit PRO'}
-            </h3>
+          {/* Side-by-Side Visual Tier Picker (Medium 1,500 XAF vs PRO 2,500 XAF) */}
+          {!entitlement.isPro && !entitlement.isOwner && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600">
+                {lang === 'fr' ? 'Choisir votre formule' : 'Choose your plan'}
+              </h3>
+              <div
+                data-testid="upgrade-tier-cards"
+                role="group"
+                aria-label={lang === 'fr' ? 'Formules Medium et PRO' : 'Medium and PRO plans'}
+                className="grid grid-cols-2 gap-2.5"
+              >
+                {MBOAFIT_TIER_CARDS.map(tier => {
+                  const active = selectedTier === tier.id;
+                  const highlights = lang === 'fr' ? tier.highlightsFr : tier.highlightsEn;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      data-testid={`tier-card-${tier.id}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSelectedTier(tier.id);
+                        if (tier.id === 'pro') {
+                          setSelectedPlan('monthly');
+                        }
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition-colors flex flex-col gap-2 ${
+                        active
+                          ? tier.id === 'pro'
+                            ? 'border-emerald-700 bg-emerald-50/75 ring-1 ring-emerald-700'
+                            : 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-600'
+                          : 'border-gray-200 bg-white hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="text-sm font-extrabold text-gray-900">
+                            {lang === 'fr' ? tier.nameFr : tier.nameEn}
+                          </span>
+                          {tier.badgeEn && (
+                            <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-700 text-white">
+                              {lang === 'fr' ? tier.badgeFr : tier.badgeEn}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-medium text-gray-600">
+                          {lang === 'fr' ? tier.taglineFr : tier.taglineEn}
+                        </p>
+                      </div>
+                      <div className="pt-0.5">
+                        <p className="text-sm font-extrabold text-emerald-900 tabular-nums leading-tight">
+                          {tier.priceXafMonthly.toLocaleString()} XAF
+                          <span className="text-[11px] font-semibold text-gray-600">
+                            /{lang === 'fr' ? 'mois' : 'mo'}
+                          </span>
+                        </p>
+                        <p className="text-[10px] text-gray-500 tabular-nums">
+                          {lang === 'fr' ? tier.perDayHintFr : tier.perDayHintEn}
+                        </p>
+                      </div>
+                      <ul className="space-y-1 pt-1 border-t border-gray-200/70">
+                        {highlights.map((line, i) => (
+                          <li key={i} className="flex items-start gap-1 text-[10px] leading-snug text-gray-700">
+                            <CheckCircle2 className="w-3 h-3 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Collapsible Full 11-Row Comparison Matrix (keeps DOM nodes accessible & mobile sheet compact) */}
+          <details
+            data-testid="upgrade-compare-details"
+            className="group rounded-2xl border border-gray-200 bg-white overflow-hidden"
+          >
+            <summary className="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-bold text-gray-800 hover:bg-gray-50 list-none">
+              <span>
+                {lang === 'fr'
+                  ? `Comparer toutes les fonctionnalités (${comparisonRows.length})`
+                  : `Compare all features (${comparisonRows.length})`}
+              </span>
+              <ChevronDown className="w-4 h-4 text-gray-500 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
             <div
               data-testid="freemium-comparison-list"
-              className="rounded-2xl border border-gray-200 overflow-hidden"
+              className="border-t border-gray-200 overflow-x-auto"
             >
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-600">
-                    <th scope="col" className="py-2 px-3">
+                  <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-bold text-gray-600">
+                    <th scope="col" className="py-2 px-2.5">
                       {lang === 'fr' ? 'Fonctionnalité' : 'Feature'}
                     </th>
-                    <th scope="col" className="py-2 px-2 text-center whitespace-nowrap">
+                    <th scope="col" className="py-2 px-1.5 text-center whitespace-nowrap">
                       {lang === 'fr' ? 'Gratuit' : 'Free'}
                     </th>
-                    <th scope="col" className="py-2 px-2 text-center text-emerald-800 whitespace-nowrap">
+                    <th scope="col" className="py-2 px-1.5 text-center text-emerald-700 whitespace-nowrap">
+                      Medium
+                    </th>
+                    <th scope="col" className="py-2 px-1.5 text-center text-emerald-900 whitespace-nowrap">
                       PRO
                     </th>
                   </tr>
@@ -597,29 +703,46 @@ export function UpgradeModal({
                 <tbody className="divide-y divide-gray-100 bg-white">
                   {comparisonRows.map(row => (
                     <tr key={row.id}>
-                      <td className="py-2 px-3 text-gray-800 font-medium leading-snug">
+                      <td className="py-2 px-2.5 text-gray-800 font-medium leading-snug text-[11px]">
                         {lang === 'fr' ? row.labelFr : row.labelEn}
                       </td>
-                      <td className="py-2 px-2 text-center whitespace-nowrap">
+                      <td className="py-2 px-1.5 text-center whitespace-nowrap">
                         {row.freeIncluded === 'no' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-gray-600">
-                            <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-gray-600">
+                            <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             <span>{lang === 'fr' ? row.freeFr : row.freeEn}</span>
                           </span>
                         ) : row.freeIncluded === 'limited' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-800">
                             <span>{lang === 'fr' ? row.freeFr : row.freeEn}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700">
-                            <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                             <span>{lang === 'fr' ? row.freeFr : row.freeEn}</span>
                           </span>
                         )}
                       </td>
-                      <td className="py-2 px-2 text-center whitespace-nowrap">
-                        <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-700">
-                          <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <td className="py-2 px-1.5 text-center whitespace-nowrap">
+                        {row.mediumIncluded === 'no' ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-gray-500">
+                            <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span>{lang === 'fr' ? row.mediumFr : row.mediumEn}</span>
+                          </span>
+                        ) : row.mediumIncluded === 'limited' ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700">
+                            <span>{lang === 'fr' ? row.mediumFr : row.mediumEn}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span>{lang === 'fr' ? row.mediumFr : row.mediumEn}</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-1.5 text-center whitespace-nowrap">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-800">
+                          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                           <span>{lang === 'fr' ? row.proFr : row.proEn}</span>
                         </span>
                       </td>
@@ -628,7 +751,7 @@ export function UpgradeModal({
                 </tbody>
               </table>
             </div>
-          </div>
+          </details>
         </div>
 
         {/* Paid Plans & Payment Method Selector */}
@@ -645,6 +768,16 @@ export function UpgradeModal({
               </div>
             )}
             <div className="space-y-2">
+              {selectedTier === 'medium' && (
+                <p
+                  data-testid="medium-tier-planned-note"
+                  className="text-[11px] font-medium text-emerald-900 bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-2 leading-snug"
+                >
+                  {lang === 'fr'
+                    ? 'Formule Medium prévue à 1 500 XAF/mois (~2,99 $/mois) au lancement des paiements. Options PRO ci-dessous.'
+                    : 'Medium tier is planned at 1,500 XAF/mo (~$2.99/mo) when live payments open. PRO billing options are listed below.'}
+                </p>
+              )}
               {MBOAFIT_PRO_PLANS.map(plan => {
                 const active = selectedPlan === plan.id;
                 const intervalLabel =

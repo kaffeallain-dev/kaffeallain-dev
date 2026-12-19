@@ -33,9 +33,12 @@ export interface FreemiumComparisonRow {
   labelFr: string;
   freeEn: string;
   freeFr: string;
+  mediumEn: string;
+  mediumFr: string;
   proEn: string;
   proFr: string;
   freeIncluded: 'yes' | 'limited' | 'no';
+  mediumIncluded: 'yes' | 'limited' | 'no';
 }
 
 export const DEFAULT_FREE_SCAN_LIMIT = 5;
@@ -299,9 +302,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Scans photo de repas IA',
       freeEn: scanFreeEn,
       freeFr: scanFreeFr,
+      mediumEn: 'Unlimited',
+      mediumFr: 'Illimités',
       proEn: 'Unlimited',
       proFr: 'Illimités',
-      freeIncluded: scanIncluded
+      freeIncluded: scanIncluded,
+      mediumIncluded: 'yes'
     },
     {
       id: 'local_catalog',
@@ -309,9 +315,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: '207 plats camerounais & recherche',
       freeEn: 'Included',
       freeFr: 'Inclus',
+      mediumEn: 'Included',
+      mediumFr: 'Inclus',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'yes'
+      freeIncluded: 'yes',
+      mediumIncluded: 'yes'
     },
     {
       id: 'barcode_custom',
@@ -319,9 +328,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Code-barres & aliments perso',
       freeEn: 'Included',
       freeFr: 'Inclus',
+      mediumEn: 'Included',
+      mediumFr: 'Inclus',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'yes'
+      freeIncluded: 'yes',
+      mediumIncluded: 'yes'
     },
     {
       id: 'daily_targets',
@@ -329,9 +341,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Objectif, macros & rythme 7 j',
       freeEn: 'Included',
       freeFr: 'Inclus',
+      mediumEn: 'Included',
+      mediumFr: 'Inclus',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'yes'
+      freeIncluded: 'yes',
+      mediumIncluded: 'yes'
     },
     {
       id: 'offline_export',
@@ -339,19 +354,25 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'File hors ligne & export CSV/JSON',
       freeEn: 'Included',
       freeFr: 'Inclus',
+      mediumEn: 'Included',
+      mediumFr: 'Inclus',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'yes'
+      freeIncluded: 'yes',
+      mediumIncluded: 'yes'
     },
     {
       id: 'pro_camera',
-      labelEn: 'Pro Camera (Burst, Tap-Focus, EV)',
-      labelFr: 'Caméra PRO (Rafale, Focus, EV)',
-      freeEn: 'PRO',
-      freeFr: 'PRO',
-      proEn: 'Included',
-      proFr: 'Inclus',
-      freeIncluded: 'no'
+      labelEn: 'Label OCR, Menu, Visual Q&A & Burst',
+      labelFr: 'OCR, menu, Q&R visuelle & rafale',
+      freeEn: 'Trial',
+      freeFr: 'Essai',
+      mediumEn: 'OCR/Menu/Q&A',
+      mediumFr: 'OCR/Menu/Q&R',
+      proEn: '+ Burst/EV',
+      proFr: '+ Rafale/EV',
+      freeIncluded: 'no',
+      mediumIncluded: 'limited'
     },
     {
       id: 'recaps',
@@ -359,9 +380,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Récap hebdo (5 cartes) & mensuel 3D',
       freeEn: 'Card 1',
       freeFr: 'Carte 1',
+      mediumEn: 'Card 1',
+      mediumFr: 'Carte 1',
       proEn: 'Full + Archive',
       proFr: 'Complet + Archives',
-      freeIncluded: 'limited'
+      freeIncluded: 'limited',
+      mediumIncluded: 'limited'
     },
     {
       id: 'ai_coach',
@@ -369,9 +393,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Coach nutrition IA (reformulation)',
       freeEn: 'PRO',
       freeFr: 'PRO',
+      mediumEn: 'PRO',
+      mediumFr: 'PRO',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'no'
+      freeIncluded: 'no',
+      mediumIncluded: 'no'
     },
     {
       id: 'trends_30d',
@@ -379,9 +406,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Calendrier 30 j, série & tendances',
       freeEn: '7–14 days',
       freeFr: '7–14 jours',
+      mediumEn: '7–14 days',
+      mediumFr: '7–14 jours',
       proEn: '30d + Split',
       proFr: '30 j + Écart',
-      freeIncluded: 'limited'
+      freeIncluded: 'limited',
+      mediumIncluded: 'limited'
     },
     {
       id: 'drinks_timing',
@@ -389,9 +419,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Boissons, horaires, macros & choix',
       freeEn: 'PRO',
       freeFr: 'PRO',
+      mediumEn: 'PRO',
+      mediumFr: 'PRO',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'no'
+      freeIncluded: 'no',
+      mediumIncluded: 'no'
     },
     {
       id: 'pace_weight',
@@ -399,9 +432,12 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
       labelFr: 'Rythme jours finis & tendance poids',
       freeEn: 'PRO',
       freeFr: 'PRO',
+      mediumEn: 'PRO',
+      mediumFr: 'PRO',
       proEn: 'Included',
       proFr: 'Inclus',
-      freeIncluded: 'no'
+      freeIncluded: 'no',
+      mediumIncluded: 'no'
     }
   ];
 }
