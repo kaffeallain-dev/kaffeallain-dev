@@ -1,6 +1,7 @@
 import { FoodItemTemplate } from "../types";
+import { expandedCameroonFoods } from "./expandedCameroonFoods";
 
-export const commonFoods: FoodItemTemplate[] = [
+const baseCommonFoods: FoodItemTemplate[] = [
   {
     "id": "sp1",
     "name": "Ndolé",
@@ -12869,3 +12870,36 @@ export const commonFoods: FoodItemTemplate[] = [
     "preparationMethod": "Fermented"
   }
 ];
+
+function normalizeCatalogueKey(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function mergeUniqueFoods(
+  base: FoodItemTemplate[],
+  extra: FoodItemTemplate[]
+): FoodItemTemplate[] {
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const merged: FoodItemTemplate[] = [];
+  for (const item of [...base, ...extra]) {
+    const idKey = String(item.id || "").trim();
+    const nameKey = normalizeCatalogueKey(item.name || "");
+    if (!idKey || !nameKey) continue;
+    if (seenIds.has(idKey) || seenNames.has(nameKey)) continue;
+    seenIds.add(idKey);
+    seenNames.add(nameKey);
+    merged.push(item);
+  }
+  return merged;
+}
+
+export const commonFoods: FoodItemTemplate[] = mergeUniqueFoods(
+  baseCommonFoods,
+  expandedCameroonFoods
+);

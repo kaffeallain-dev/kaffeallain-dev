@@ -40,6 +40,7 @@ import {
   readCachedFreeScanPolicy,
   type FreeScanQuotaSnapshot
 } from '../features/entitlements/scanQuota';
+import { commonFoods } from '../data/foodDatabase';
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -583,8 +584,8 @@ export function UpgradeModal({
               <p className="text-[11px] text-gray-700">
                 {freeScanQuota.remaining === 0
                   ? lang === 'fr'
-                    ? 'La recherche manuelle, les 207 plats locaux et le code-barres restent gratuits.'
-                    : 'Manual search, all 207 local foods & barcode stay free.'
+                    ? `La recherche manuelle, les ${commonFoods.length} plats locaux et le code-barres restent gratuits.`
+                    : `Manual search, all ${commonFoods.length} local foods & barcode stay free.`
                   : formatFreeScanResetHint(freeScanQuota.window, lang)}
               </p>
             </div>

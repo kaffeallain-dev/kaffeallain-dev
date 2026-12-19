@@ -21,7 +21,10 @@ import { matchDetectedFoodsToCatalog } from '../src/server/detectFoodCatalogMatc
 import { FoodDetectionEngine } from '../src/features/vision/domain/detection/FoodDetectionEngine';
 import { ResultsScreen } from '../src/components/ResultsScreen';
 import { CameraScreen } from '../src/components/CameraScreen';
+import { searchCatalogueFoods } from '../src/lib/manualFood';
+import { isAlcoholicDrink, isSweetenedDrink, isFoodBlockedByDietaryPreference } from '../src/features/nutrition/foodClassifiers';
 import type { FoodRecognitionResult } from '../src/features/vision/domain/pipeline/FoodRecognitionPipelineTypes';
+import express from 'express';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -403,3 +406,70 @@ test(
     });
   })
 );
+
+test('Express 4 POST handler with express.json() does not prematurely abort when listening on res.on("close")', async () => {
+  const app = express();
+  app.post('/probe', express.json(), async (_req, res) => {
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.on('close', onClose);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 60));
+      res.json({ abortedDuringHandler: controller.signal.aborted });
+    } finally {
+      res.off('close', onClose);
+    }
+  });
+
+  const server = app.listen(0);
+  try {
+    const addr = server.address() as { port: number };
+    const resp = await fetch(`http://127.0.0.1:${addr.port}/probe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sample: 'fanta' })
+    });
+    assert.equal(resp.status, 200);
+    const body = await resp.json();
+    assert.equal(body.abortedDuringHandler, false);
+  } finally {
+    server.close();
+  }
+});
+
+test('Expanded 620+ catalogue matches Fanta and Cameroon beers cleanly with accurate dietary/alcohol classifiers', () => {
+  assert.ok(commonFoods.length >= 620, `Expected >= 620 unique items, got ${commonFoods.length}`);
+
+  const fantaMatches = searchCatalogueFoods('fanta', commonFoods, 20);
+  assert.ok(fantaMatches.length >= 6, `Expected multiple Fanta formats/flavors, got ${fantaMatches.length}`);
+
+  const detectedDrinks = matchDetectedFoodsToCatalog(
+    [
+      { detectedName: 'Fanta Orange 330ml can', confidence: 0.96, category: 'Drinks' },
+      { detectedName: 'Manyan beer 650ml bottle', confidence: 0.92, category: 'Drinks' },
+      { detectedName: 'Doppel Munich 330ml', confidence: 0.91, category: 'Drinks' },
+      { detectedName: 'Guinness Smooth 650ml', confidence: 0.93, category: 'Drinks' },
+      { detectedName: '33 Export 500ml can', confidence: 0.9, category: 'Drinks' },
+      { detectedName: 'Castel Beer 650ml', confidence: 0.9, category: 'Drinks' },
+      { detectedName: 'Mutzig Lager 650ml', confidence: 0.9, category: 'Drinks' },
+      { detectedName: 'Kadji Beer 330ml', confidence: 0.9, category: 'Drinks' }
+    ],
+    commonFoods
+  );
+  for (const d of detectedDrinks) {
+    assert.equal(d.matched, true, `Expected catalogue match for ${d.detectedName}`);
+  }
+
+  // Non-alcoholic fruit cocktails must NOT be falsely classified as alcohol
+  assert.equal(isAlcoholicDrink('Djino Cocktail (500ml Bottle)', 'Drinks'), false);
+  assert.equal(isAlcoholicDrink('Planet Cocktail (650ml Glass Bottle)', 'Drinks'), false);
+  assert.equal(isSweetenedDrink('Djino Cocktail (500ml Bottle)', 55, 225, 'Drinks'), true);
+  assert.equal(isAlcoholicDrink('Manyan Beer (650ml Bottle)', 'Drinks'), true);
+  assert.equal(isAlcoholicDrink('Doppel Munich Lager (330ml Bottle)', 'Drinks'), true);
+  assert.equal(isAlcoholicDrink('Guinness Smooth (650ml Bottle)', 'Drinks'), true);
+  assert.equal(isFoodBlockedByDietaryPreference('Manyan Beer (650ml Bottle)', 'Drinks', ['Halal'], []), true);
+  assert.equal(isFoodBlockedByDietaryPreference('Ndomba de Poisson (Catfish Parcel)', 'Traditional Dishes', ['Vegetarian'], []), true);
+  assert.equal(isFoodBlockedByDietaryPreference('CamLait / Dolait Drinking Yogurt (250ml)', 'Drinks', ['Dairy-Free'], []), true);
+});

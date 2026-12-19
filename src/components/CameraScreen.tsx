@@ -59,6 +59,7 @@ import {
   type MenuScanResult
 } from '../features/vision/data/googleVisualClient';
 import type { FoodItemTemplate } from '../types';
+import { commonFoods } from '../data/foodDatabase';
 
 interface Props {
   onCapture: (image: ProcessedImageResult, options?: { userHint?: string }) => void;
@@ -1120,8 +1121,8 @@ export function CameraScreen({
               <p className="text-xs text-emerald-100/85 leading-relaxed">
                 {formatFreeScanResetHint(freeScanQuota.window, lang)}{' '}
                 {lang === 'fr'
-                  ? 'Le scan de code-barres, les 207 plats camerounais et la saisie manuelle restent 100 % gratuits.'
-                  : 'Barcode scanning, 207 Cameroonian dishes, and manual logging remain 100% free.'}
+                  ? `Le scan de code-barres, les ${commonFoods.length} plats camerounais et la saisie manuelle restent 100 % gratuits.`
+                  : `Barcode scanning, ${commonFoods.length} Cameroonian dishes, and manual logging remain 100% free.`}
               </p>
             </div>
             <div className="w-full max-w-xs space-y-2 pt-1">

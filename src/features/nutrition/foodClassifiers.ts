@@ -45,10 +45,10 @@ export function isAlcoholicDrink(foodName: string, category?: string): boolean {
   if (/\b0\.0\b|zero alcohol|non-alcoholic|sans alcool/.test(text)) {
     return false;
   }
-  if (/\bginger beer\b|\bmalta\s*guinness\b/.test(text)) {
+  if (/\bginger beer\b|\bmalta\s*guinness\b|\b(djino|planet|fanta|top|fruit|tropical)\s+cocktail\b/.test(text)) {
     return false;
   }
-  return /\b(beer|biere|bière|lager|pilsner|stout|castel|33 export|kadji|mutzig|beaufort|heineken|guinness|wine|vin|whisky|whiskey|vodka|rum|rhum|gin|cocktail|champagne|palm wine|vin de palme|matango|odontol)\b/.test(
+  return /\b(beer|biere|bière|lager|pilsner|stout|castel|33 export|kadji|mutzig|beaufort|heineken|guinness|manyan|doppel|tuborg|amstel|harp|orijin|origin|panache|shandy|bil-bil|bilbil|raphia|booster|cider|cidre|smirnoff|wine|vin|whisky|whiskey|vodka|rum|rhum|gin|cocktail|champagne|palm wine|vin de palme|matango|odontol)\b/.test(
     text
   );
 }
@@ -101,7 +101,7 @@ export function isSweetenedDrink(
   const isDrinkContext =
     isDrinkCat ||
     hasTopDrink ||
-    /\b(juice|jus|soda|cola|coca|coke|fanta|sprite|planet|djino|vimto|malta|maltina|maltaguinness|bissap|folere|ginger beer|ginger juice|jus de gingembre|gnamakoudji|baobab|smoothie|milkshake|syrup|sirop|nectar|energy drink|red bull|sweet tea|the sucre|ice tea|iced tea|hot chocolate|chocolat chaud|latte|milo|ovaltine|sweetened|drink|boisson)\b/.test(
+    /\b(juice|jus|soda|cola|coca|coke|fanta|sprite|pepsi|mirinda|7up|orangina|schweppes|planet|djino|vimto|malta|maltina|maltaguinness|power malt|bissap|folere|ginger beer|ginger juice|jus de gingembre|gnamakoudji|baobab|smoothie|milkshake|syrup|sirop|nectar|energy drink|red bull|reaktor|xxl|lucozade|sweet tea|the sucre|ice tea|iced tea|hot chocolate|chocolat chaud|latte|milo|ovaltine|sweetened|drink|boisson)\b/.test(
       fName
     );
 
@@ -179,7 +179,7 @@ export function isFoodBlockedByDietaryPreference(
     if ((allergy.includes('peanut') || allergy.includes('arachide') || allergy.includes('groundnut')) && /\b(peanut|arachide|groundnut|kuli|ndole)\b/.test(text)) {
       return true;
     }
-    if ((allergy.includes('fish') || allergy.includes('poisson') || allergy.includes('seafood') || allergy.includes('shellfish')) && /\b(fish|poisson|maquereau|tilapia|shrimp|crevette|crayfish|ecrevisse|sardine|sardines|tuna|thon|crab|lobster|prawn|prawns|stockfish|catfish|bonga|mackerel|salmon|saumon|mbongo)\b/.test(text)) {
+    if ((allergy.includes('fish') || allergy.includes('poisson') || allergy.includes('seafood') || allergy.includes('shellfish')) && /\b(fish|poisson|maquereau|tilapia|silure|carpe|capitaine|sole|bossu|hareng|morue|shrimp|crevette|crevettes|crayfish|ecrevisse|ecrevisses|gambas|calamar|encornet|sardine|sardines|tuna|thon|crab|crabe|lobster|prawn|prawns|stockfish|catfish|bonga|mackerel|salmon|saumon|mbongo|ndomba|thieboudienne|garba)\b/.test(text)) {
       return true;
     }
     if ((allergy.includes('dairy') || allergy.includes('milk') || allergy.includes('lactose') || allergy.includes('lait')) && /\b(milk|lait|cheese|fromage|yogurt|yaourt|butter|beurre|cream|creme|ice cream|milkshake)\b/.test(text)) {
@@ -192,17 +192,17 @@ export function isFoodBlockedByDietaryPreference(
 
   for (const pref of prefs) {
     if (pref.includes('vegetarian') || pref.includes('vegetarien')) {
-      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|fish|poisson|stockfish|catfish|bonga|sardine|sardines|tilapia|mackerel|maquereau|tuna|thon|salmon|saumon|prawn|prawns|crab|lobster|meat|viande|suya|soya|brochette|sausage|saucisse|bacon|ham|jambon|shrimp|crevette|crayfish|snail|escargot|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|eru|kati kati|ndole|mbongo|pepper soup|gizzard|gesier|tripe|tripes)\b/.test(text)) {
+      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|lapin|rabbit|fish|poisson|silure|carpe|capitaine|sole|bossu|hareng|morue|stockfish|catfish|bonga|sardine|sardines|tilapia|mackerel|maquereau|tuna|thon|salmon|saumon|prawn|prawns|gambas|calamar|encornet|crab|crabe|lobster|meat|viande|suya|soya|brochette|sausage|saucisse|saucisson|merguez|pepperoni|pate|bacon|ham|jambon|shrimp|crevette|crevettes|crayfish|ecrevisse|ecrevisses|snail|escargot|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|eru|kati kati|ndole|mbongo|ndomba|kondre|pepper soup|gizzard|gesier|gesiers|tripe|tripes|foie|rognon|rognons|bolognese|carbonara|lasagne|thieboudienne|garba|mafe)\b/.test(text)) {
         return true;
       }
     }
     if (pref.includes('vegan') || pref.includes('vegetalien')) {
-      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|fish|poisson|stockfish|catfish|bonga|sardine|sardines|tilapia|mackerel|maquereau|tuna|thon|salmon|saumon|prawn|prawns|crab|lobster|meat|viande|suya|soya|brochette|sausage|saucisse|egg|eggs|oeuf|oeufs|omelette|milk|lait|cheese|fromage|yogurt|yaourt|butter|beurre|honey|miel|shrimp|crevette|crayfish|snail|escargot|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|eru|kati kati|ndole|mbongo|pepper soup|gizzard|gesier|tripe|tripes)\b/.test(text)) {
+      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|lapin|rabbit|fish|poisson|silure|carpe|capitaine|sole|bossu|hareng|morue|stockfish|catfish|bonga|sardine|sardines|tilapia|mackerel|maquereau|tuna|thon|salmon|saumon|prawn|prawns|gambas|calamar|encornet|crab|crabe|lobster|meat|viande|suya|soya|brochette|sausage|saucisse|saucisson|merguez|pepperoni|pate|egg|eggs|oeuf|oeufs|omelette|milk|lait|camlait|dolait|cheese|fromage|yogurt|yaourt|butter|beurre|honey|miel|cream|creme|ice cream|milkshake|shrimp|crevette|crevettes|crayfish|ecrevisse|ecrevisses|snail|escargot|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|eru|kati kati|ndole|mbongo|ndomba|kondre|pepper soup|gizzard|gesier|gesiers|tripe|tripes|foie|rognon|rognons|bolognese|carbonara|lasagne|thieboudienne|garba|mafe)\b/.test(text)) {
         return true;
       }
     }
     if (pref.includes('no pork') || pref.includes('sans porc') || pref.includes('halal')) {
-      if (/\b(pork|porc|bacon|ham|jambon|lard|sausage|saucisse)\b/.test(text)) {
+      if (/\b(pork|porc|bacon|ham|jambon|lard|sausage|saucisse|saucisson|pepperoni)\b/.test(text)) {
         return true;
       }
     }
@@ -210,12 +210,12 @@ export function isFoodBlockedByDietaryPreference(
       return true;
     }
     if (pref.includes('pescatarian') || pref.includes('pescetarien')) {
-      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|meat|viande|suya|soya|bacon|ham|jambon|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|kati kati|gizzard|gesier|tripe|tripes)\b/.test(text)) {
+      if (/\b(beef|boeuf|chicken|poulet|pork|porc|goat|chevre|mutton|lamb|agneau|lapin|rabbit|meat|viande|suya|soya|bacon|ham|jambon|sausage|saucisse|saucisson|merguez|pepperoni|pate|kilishi|kilichi|kanda|pomo|muleba|cow skin|shawarma|hamburger|burger|steak|duck|canard|turkey|dinde|kati kati|kondre|gizzard|gesier|gesiers|tripe|tripes|foie|rognon|rognons|bolognese|carbonara|lasagne|mafe)\b/.test(text)) {
         return true;
       }
     }
     if (pref.includes('dairy-free') || pref.includes('no dairy') || pref.includes('sans lactose')) {
-      if (/\b(milk|lait|cheese|fromage|yogurt|yaourt|butter|beurre|cream|creme|ice cream|milkshake)\b/.test(text)) {
+      if (/\b(milk|lait|camlait|dolait|cheese|fromage|yogurt|yaourt|butter|beurre|cream|creme|ice cream|milkshake)\b/.test(text)) {
         return true;
       }
     }

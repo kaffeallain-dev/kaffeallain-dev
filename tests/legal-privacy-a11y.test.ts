@@ -93,7 +93,12 @@ async function runTests() {
   }
 
   // 6. Food database normalization & ChopLab trademark/claim scrub
-  assert.equal(commonFoods.length, 207, 'foodDatabase must contain 207 entries after duplicate removal');
+  assert.ok(commonFoods.length >= 620, `foodDatabase must contain >= 620 entries (3x expansion), got ${commonFoods.length}`);
+  const seenFoodIds = new Set<string>();
+  for (const f of commonFoods) {
+    assert.equal(seenFoodIds.has(f.id), false, `Duplicate food id: ${f.id}`);
+    seenFoodIds.add(f.id);
+  }
   assert.equal(
     commonFoods.some(f => f.id === 'sf8'),
     false,

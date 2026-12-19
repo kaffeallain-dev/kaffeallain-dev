@@ -4,6 +4,7 @@ import {
   safeStorageSetItem
 } from '../../lib/safeStorage';
 import { normalizeOwnerKey } from './proEntitlement';
+import { commonFoods } from '../../data/foodDatabase';
 
 export type FreeScanWindow = 'lifetime' | 'daily' | 'weekly' | 'monthly';
 
@@ -311,8 +312,8 @@ export function getFreemiumComparisonRows(policy: FreeScanPolicy): FreemiumCompa
     },
     {
       id: 'local_catalog',
-      labelEn: '207 Cameroonian Dishes & Search',
-      labelFr: '207 plats camerounais & recherche',
+      labelEn: `${commonFoods.length} Cameroonian Dishes & Search`,
+      labelFr: `${commonFoods.length} plats camerounais & recherche`,
       freeEn: 'Included',
       freeFr: 'Inclus',
       mediumEn: 'Included',

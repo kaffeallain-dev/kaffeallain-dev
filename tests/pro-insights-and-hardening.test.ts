@@ -334,8 +334,17 @@ test('3. detectEatingPatterns sugary_drinks dailyCoach selects a Drink swap ID (
   );
 });
 
-test('4. commonFoods keeps 207 items with 100% preparationMethod backfill, pr11 fixed, and compact valid favicon.ico', () => {
-  assert.equal(commonFoods.length, 207);
+test('4. commonFoods keeps 620+ unique items with 100% preparationMethod backfill, pr11 fixed, and compact valid favicon.ico', () => {
+  assert.ok(commonFoods.length >= 620, `Expected >= 620 items, got ${commonFoods.length}`);
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  for (const f of commonFoods) {
+    assert.equal(ids.has(f.id), false, `Duplicate id: ${f.id}`);
+    ids.add(f.id);
+    const nk = f.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    assert.equal(names.has(nk), false, `Duplicate normalized name: ${f.name}`);
+    names.add(nk);
+  }
   const missingPrep = commonFoods.filter(f => !f.preparationMethod || !f.preparationMethod.trim());
   assert.equal(missingPrep.length, 0);
 

@@ -58,6 +58,8 @@ function shouldFallbackModel(err: any): boolean {
     msg.includes("504") ||
     msg.includes("404") ||
     msg.includes("UNAVAILABLE") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
+    msg.includes("high demand") ||
     msg.includes("overloaded") ||
     msg.includes("DEADLINE_EXCEEDED") ||
     msg.includes("NOT_FOUND")
@@ -131,20 +133,43 @@ async function startServer() {
     contents: any,
     primaryConfig: Record<string, any>,
     fallbackConfig?: Record<string, any>,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    primaryTimeoutMs: number = 10_000
   ): Promise<{ response: any; modelUsed: string }> => {
+    const primaryController = new AbortController();
+    let primaryTimedOut = false;
+    const onOuterAbort = () => primaryController.abort();
+    if (abortSignal) {
+      if (abortSignal.aborted) {
+        primaryController.abort();
+      } else {
+        abortSignal.addEventListener("abort", onOuterAbort, { once: true });
+      }
+    }
+    const primaryTimer =
+      fallbackModel !== primaryModel && primaryTimeoutMs > 0
+        ? setTimeout(() => {
+            primaryTimedOut = true;
+            primaryController.abort();
+          }, primaryTimeoutMs)
+        : null;
+
     try {
       const response = await ai.models.generateContent({
         model: primaryModel,
         contents,
         config: {
           ...primaryConfig,
-          ...(abortSignal ? { abortSignal } : {})
+          abortSignal: primaryController.signal
         }
       });
       return { response, modelUsed: primaryModel };
     } catch (err: any) {
-      if (!abortSignal?.aborted && shouldFallbackModel(err) && fallbackModel !== primaryModel) {
+      const canFallback =
+        !abortSignal?.aborted &&
+        fallbackModel !== primaryModel &&
+        (primaryTimedOut || shouldFallbackModel(err));
+      if (canFallback) {
         const response = await ai.models.generateContent({
           model: fallbackModel,
           contents,
@@ -156,6 +181,9 @@ async function startServer() {
         return { response, modelUsed: fallbackModel };
       }
       throw err;
+    } finally {
+      if (primaryTimer) clearTimeout(primaryTimer);
+      if (abortSignal) abortSignal.removeEventListener("abort", onOuterAbort);
     }
   };
 
@@ -250,13 +278,13 @@ async function startServer() {
       const requestController = new AbortController();
       const timeoutHandle = setTimeout(() => {
         requestController.abort();
-      }, 22_000);
+      }, 30_000);
       const onClientClose = () => {
         if (!res.writableEnded) {
           requestController.abort();
         }
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const { imageBase64: rawBase64, mimeType, userHint: rawUserHint } = req.body || {};
@@ -315,7 +343,7 @@ async function startServer() {
 Rules:
 - Recognize ALL edible and drinkable categories:
   1) Everyday & Cameroonian / West & Central African dishes (e.g., "ndolé", "eru", "water fufu", "koki beans", "rice and beans", "rice and stew", "jollof rice", "plantain", "puff puff", "grilled fish", "soya", "indomie and egg", "achu").
-  2) Packaged beverages, soft drinks, beers, juices, hot drinks & water (e.g., "Coca-Cola", "Coca-Cola Zero", "Top Grenadine", "Top Ananas", "Fanta", "Sprite", "Planet", "Djino", "Vimto", "Malta Guinness", "Guinness Foreign Extra Stout", "33 Export", "Castel Beer", "Mutzig", "Beaufort Lager", "Kadji Beer", "Isenbeck", "Foléré", "Ginger Juice", "Palm Wine", "Bottled Water", "Milo"). Include container format when visible (e.g. "330ml can", "500ml bottle", "650ml bottle", "1 glass").
+  2) Packaged beverages, soft drinks, beers, juices, hot drinks & water (e.g., "Coca-Cola", "Coca-Cola Zero", "Top Grenadine", "Top Ananas", "Top Citron", "Top Cola", "Fanta Orange", "Fanta Citron", "Fanta Fruit Twist", "Fanta Grenadine", "Sprite", "Pepsi", "Mirinda", "7Up", "Orangina", "Schweppes Tonic", "Schweppes Agrum", "Planet", "Djino", "Vimto", "Malta Guinness", "Malta Quench", "Guinness Foreign Extra Stout", "Guinness Smooth", "33 Export", "Castel Beer", "Mutzig", "Beaufort Lager", "Kadji Beer", "Isenbeck", "Manyan", "Doppel Munich", "Tuborg", "Heineken", "Amstel", "Harp", "Booster Cider", "Orijin", "Panaché", "Foléré", "Ginger Juice", "Palm Wine", "Bil-Bil", "CamLait", "Bottled Water", "Milo"). Include container format when visible (e.g. "330ml can", "500ml can", "500ml bottle", "650ml bottle", "1 glass").
   3) Snacks & single cooking ingredients/add-ons (e.g., "palm oil", "vegetable oil", "mayonnaise", "ketchup", "pepper sauce", "boiled egg", "fried egg", "avocado", "roasted peanuts", "baguette bread", "butter", "sardines in oil", "chin-chin", "biscuits", "yogurt").
 - Multi-item detection: if a photo shows a plate of food AND a bottle/can of drink (or an add-on like egg/avocado), list EACH visible item separately in the foods array.
 - NEVER fabricate exact gram weights from pixels. Use standard container or local portion labels only (e.g., "330ml can", "500ml bottle", "650ml bottle", "1 glass (250ml)", "1 tbsp", "1 egg", "1 serving").
@@ -381,7 +409,7 @@ Return JSON matching the schema.`;
             requestContents,
             {
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
+              mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
               temperature: 0.1,
               maxOutputTokens: 1280,
               responseMimeType: "application/json",
@@ -478,7 +506,7 @@ Return JSON matching the schema.`;
         });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -496,13 +524,13 @@ Return JSON matching the schema.`;
       const requestController = new AbortController();
       const timeoutHandle = setTimeout(() => {
         requestController.abort();
-      }, 20_000);
+      }, 24_000);
       const onClientClose = () => {
         if (!res.writableEnded) {
           requestController.abort();
         }
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         if (process.env.MBOAFIT_ENFORCE_PRO_COACH === "true") {
@@ -644,7 +672,7 @@ ${JSON.stringify(payload)}`;
         });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -678,11 +706,11 @@ ${JSON.stringify(payload)}`;
     detectFoodGuard,
     async (req, res) => {
       const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 22_000);
+      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
       const onClientClose = () => {
         if (!res.writableEnded) requestController.abort();
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -772,7 +800,7 @@ Rules:
         return res.status(503).json({ error: "Unable to read nutrition label right now.", code: "LABEL_SCAN_FAILED" });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -785,11 +813,11 @@ Rules:
     detectFoodGuard,
     async (req, res) => {
       const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 24_000);
+      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
       const onClientClose = () => {
         if (!res.writableEnded) requestController.abort();
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -892,7 +920,7 @@ Rules:
         return res.status(503).json({ error: "Unable to scan menu right now.", code: "MENU_SCAN_FAILED" });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -905,11 +933,11 @@ Rules:
     visualToolsGuard,
     async (req, res) => {
       const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 18_000);
+      const timeoutHandle = setTimeout(() => requestController.abort(), 24_000);
       const onClientClose = () => {
         if (!res.writableEnded) requestController.abort();
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -979,7 +1007,7 @@ User question: "${question}"`;
         return res.status(503).json({ error: "Visual Q&A is temporarily unavailable.", code: "VISUAL_QA_FAILED" });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -993,11 +1021,11 @@ User question: "${question}"`;
     groundedSearchGuard,
     async (req, res) => {
       const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 22_000);
+      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
       const onClientClose = () => {
         if (!res.writableEnded) requestController.abort();
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const query = sanitizeUserHint(req.body?.query).slice(0, 120);
@@ -1068,7 +1096,7 @@ Rules:
         return res.status(503).json({ error: "Google Search nutrition lookup is temporarily unavailable.", code: "GROUNDED_LOOKUP_FAILED" });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
@@ -1081,11 +1109,11 @@ Rules:
     groundedSearchGuard,
     async (req, res) => {
       const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 16_000);
+      const timeoutHandle = setTimeout(() => requestController.abort(), 24_000);
       const onClientClose = () => {
         if (!res.writableEnded) requestController.abort();
       };
-      req.on("close", onClientClose);
+      res.on("close", onClientClose);
 
       try {
         const text = typeof req.body?.text === "string"
@@ -1167,7 +1195,7 @@ Rules:
         return res.status(503).json({ error: "Meal parsing is temporarily unavailable.", code: "PARSE_MEAL_FAILED" });
       } finally {
         clearTimeout(timeoutHandle);
-        req.off("close", onClientClose);
+        res.off("close", onClientClose);
       }
     }
   );
