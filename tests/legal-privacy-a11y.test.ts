@@ -231,7 +231,10 @@ async function runTests() {
   assert.ok(saveFocusIdx > cardBackEndIdx && cardBackEndIdx > 0, 'Save focus button must sit outside flip card');
 
   const cameraSrc = readWorkspaceFile('src/components/CameraScreen.tsx');
-  assert.ok(cameraSrc.includes('bottom-1.5'), 'CameraScreen privacy notice must sit cleanly in bottom-1.5');
+  assert.ok(
+    cameraSrc.includes('EXIF stripped') && cameraSrc.includes("onOpenLegal('privacy')"),
+    'CameraScreen must keep visible EXIF/privacy disclosure with link to privacy policy'
+  );
 
   const i18nSrc = readWorkspaceFile('src/lib/i18n.ts');
   for (const altKey of ['pending_scan_photo_alt', 'results_captured_meal_alt', 'scanning_meal_photo_alt']) {

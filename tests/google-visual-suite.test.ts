@@ -393,8 +393,14 @@ test(
     assert.match(text, /Label/);
     assert.match(text, /Menu/);
     assert.match(text, /Code/);
+    assert.equal(container.querySelector('[data-testid="camera-tools-panel"]'), null, 'pro tools panel should start collapsed');
+    const toolsToggle = container.querySelector('[data-testid="camera-tools-toggle"]') as HTMLButtonElement | null;
+    assert.ok(toolsToggle, 'camera-tools-toggle should render in plate mode');
+    await act(async () => {
+      toolsToggle?.click();
+    });
     const hintToggle = container.querySelector('[data-testid="camera-hint-toggle"]') as HTMLButtonElement | null;
-    assert.ok(hintToggle, 'camera-hint-toggle should render in plate mode');
+    assert.ok(hintToggle, 'camera-hint-toggle should render inside expanded pro tools panel');
 
     await act(async () => {
       hintToggle?.click();

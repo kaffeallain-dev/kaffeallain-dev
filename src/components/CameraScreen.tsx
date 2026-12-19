@@ -21,7 +21,8 @@ import {
   Sun,
   FileText,
   UtensilsCrossed,
-  MessageSquarePlus
+  MessageSquarePlus,
+  SlidersHorizontal
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCameraEngine } from '../features/vision/presentation/acquisition/useCameraEngine';
@@ -158,6 +159,7 @@ export function CameraScreen({
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [barcodeLookupResult, setBarcodeLookupResult] = useState<BarcodeLookupResult | null>(null);
   const [showPlateHint, setShowPlateHint] = useState(false);
+  const [showProTools, setShowProTools] = useState(false);
   const [plateHint, setPlateHint] = useState('');
   const [visualToolLoading, setVisualToolLoading] = useState<'label' | 'menu' | null>(null);
   const [visualToolError, setVisualToolError] = useState<string | null>(null);
@@ -929,93 +931,71 @@ export function CameraScreen({
   const ringRadius = 38;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashOffset = ringCircumference * (1 - autoLockProgress / 100);
+  const hasActiveProTool =
+    autoCaptureEnabled || (smartBurstEnabled && isPro) || gridEnabled || plateHint.trim().length > 0;
 
   return (
     <div data-testid="camera-screen" className="absolute inset-0 bg-black z-50 flex flex-col">
       <h1 className="sr-only">{lang === 'fr' ? 'Scanner un repas' : 'Scan a meal'}</h1>
-      {/* Top Controls with Dual-Mode Plate Snap / Barcode Pill */}
-      <div className="shrink-0 px-4 pt-4 sm:pt-6 pb-2 flex flex-col gap-1.5 z-20 bg-gradient-to-b from-black/80 via-black/45 to-transparent">
-        <div className="flex justify-between items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              isClosingRef.current = true;
-              onClose();
-            }}
-            aria-label={t('camera_close') || 'Close'}
-            title={t('camera_close') || 'Close'}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-black/45 rounded-full text-white backdrop-blur-md hover:bg-black/65 active:scale-95 transition-all shrink-0"
-          >
-            <X size={22} />
-          </button>
 
-          {/* Clean 4-mode visual pill: Plate, Label, Menu, Barcode */}
-          <div
-            data-testid="camera-mode-switcher"
-            role="group"
-            aria-label={lang === 'fr' ? 'Mode caméra' : 'Camera mode'}
-            className="inline-flex items-center gap-0.5 bg-black/60 border border-white/15 backdrop-blur-md p-0.5 rounded-full min-w-0 max-w-full"
-          >
-            <button
-              type="button"
-              data-testid="camera-mode-photo"
-              aria-pressed={captureMode === 'photo'}
-              onClick={switchToPlateSnap}
-              className={`min-h-[34px] px-2.5 sm:px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                captureMode === 'photo'
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'text-white/75 hover:text-white'
-              }`}
-            >
-              <CameraIcon size={13} className="shrink-0" />
-              <span>{lang === 'fr' ? 'Plat' : 'Plate'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="camera-mode-label"
-              aria-pressed={captureMode === 'label'}
-              onClick={switchToLabelMode}
-              className={`min-h-[34px] px-2 sm:px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                captureMode === 'label'
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'text-white/75 hover:text-white'
-              }`}
-            >
-              <FileText size={13} className="shrink-0" />
-              <span>{lang === 'fr' ? 'Étiquette' : 'Label'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="camera-mode-menu"
-              aria-pressed={captureMode === 'menu'}
-              onClick={switchToMenuMode}
-              className={`min-h-[34px] px-2 sm:px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                captureMode === 'menu'
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'text-white/75 hover:text-white'
-              }`}
-            >
-              <UtensilsCrossed size={13} className="shrink-0" />
-              <span>Menu</span>
-            </button>
-            <button
-              type="button"
-              data-testid="camera-mode-barcode"
-              aria-pressed={captureMode === 'barcode'}
-              onClick={switchToBarcodeMode}
-              className={`min-h-[34px] px-2 sm:px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                captureMode === 'barcode'
-                  ? 'bg-emerald-700 text-white shadow-sm'
-                  : 'text-white/75 hover:text-white'
-              }`}
-            >
-              <ScanBarcode size={13} className="shrink-0" />
-              <span>{lang === 'fr' ? 'Code' : 'Code'}</span>
-            </button>
-          </div>
+      {/* Minimalist Top Bar: Close · Quiet Status · Torch & Pro Tools Toggle */}
+      <div className="shrink-0 px-4 pt-4 sm:pt-5 pb-2 flex items-center justify-between gap-2 z-20 bg-gradient-to-b from-black/75 to-transparent">
+        <button
+          type="button"
+          onClick={() => {
+            isClosingRef.current = true;
+            onClose();
+          }}
+          aria-label={t('camera_close') || 'Close'}
+          title={t('camera_close') || 'Close'}
+          className="min-h-[42px] min-w-[42px] flex items-center justify-center bg-black/45 rounded-full text-white backdrop-blur-md hover:bg-black/65 active:scale-95 transition-all shrink-0"
+        >
+          <X size={21} />
+        </button>
 
+        {/* Single quiet status chip (only shown when relevant) */}
+        <div className="flex items-center justify-center min-w-0 flex-1 px-1">
+          {!network.isOnline ? (
+            <span
+              data-testid="camera-network-status"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-semibold text-amber-200 backdrop-blur-md"
+            >
+              <WifiOff size={12} className="shrink-0" />
+              <span className="truncate">{t('camera_status_offline')}</span>
+            </span>
+          ) : network.captureProfile.isCompactMode ? (
+            <span
+              data-testid="camera-network-status"
+              className="inline-flex items-center px-2.5 py-1 rounded-full bg-black/45 text-[11px] font-medium text-emerald-200 backdrop-blur-md truncate"
+            >
+              {t('camera_status_compact_network')}
+            </span>
+          ) : effectivePendingCount > 0 ? (
+            <span
+              data-testid="camera-pending-indicator"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/45 text-[11px] font-medium text-emerald-200 backdrop-blur-md"
+            >
+              <Clock size={12} className="shrink-0" />
+              <span>{t('camera_pending_count', { n: effectivePendingCount })}</span>
+            </span>
+          ) : !isPro && captureMode !== 'barcode' && freeScanQuota && !freeScanQuota.isUnlimited ? (
+            <span
+              data-testid="camera-free-scans-pill"
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border backdrop-blur-md ${
+                freeScanQuota.remaining <= 1
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/45'
+                  : 'bg-black/45 text-emerald-200 border-white/15'
+              }`}
+            >
+              {freeScanQuota.remaining}/{freeScanQuota.limit}{' '}
+              {lang === 'fr' ? 'gratuits' : 'free'}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Real Hardware Torch / Flash Control — ONLY rendered when active video track supports torch */}
-          {state.capabilities.torch ? (
+          {state.capabilities.torch && (
             <button
               type="button"
               data-testid="camera-torch-btn"
@@ -1023,70 +1003,38 @@ export function CameraScreen({
               aria-pressed={state.torchOn}
               aria-label={state.torchOn ? t('camera_torch_off') : t('camera_torch_on')}
               title={state.torchOn ? t('camera_torch_off') : t('camera_torch_on')}
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full backdrop-blur-md active:scale-95 transition-all shrink-0 ${
+              className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full backdrop-blur-md active:scale-95 transition-all shrink-0 ${
                 state.torchOn
                   ? 'bg-amber-400 text-gray-950'
                   : 'bg-black/45 text-white hover:bg-black/65'
               }`}
             >
-              <Zap size={20} className={state.torchOn ? 'fill-current' : undefined} />
+              <Zap size={19} className={state.torchOn ? 'fill-current' : undefined} />
             </button>
-          ) : (
-            <div className="min-h-[44px] min-w-[44px] shrink-0" aria-hidden="true" />
-          )}
-        </div>
-
-        {/* Compact Network / Pending / Free Scans Status Row */}
-        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center min-w-0">
-          {!network.isOnline ? (
-            <span
-              data-testid="camera-network-status"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300"
-            >
-              <WifiOff size={13} className="shrink-0" />
-              <span>{t('camera_status_offline')}</span>
-            </span>
-          ) : network.captureProfile.isCompactMode ? (
-            <span
-              data-testid="camera-network-status"
-              className="text-xs font-medium text-emerald-200"
-            >
-              {t('camera_status_compact_network')}
-            </span>
-          ) : effectivePendingCount > 0 ? (
-            <span
-              data-testid="camera-pending-indicator"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-200"
-            >
-              <Clock size={12} className="shrink-0" />
-              <span>{t('camera_pending_count', { n: effectivePendingCount })}</span>
-            </span>
-          ) : null}
-
-          {!isPro && captureMode !== 'barcode' && freeScanQuota && !freeScanQuota.isUnlimited && (
-            <span
-              data-testid="camera-free-scans-pill"
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                freeScanQuota.remaining <= 1
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
-                  : 'bg-black/55 text-emerald-200 border-emerald-400/35'
-              }`}
-            >
-              <span>
-                {freeScanQuota.remaining}/{freeScanQuota.limit}{' '}
-                {lang === 'fr' ? 'scans IA gratuits' : 'free AI scans'}
-              </span>
-            </span>
           )}
 
-          {sensors.needsSensorPermission && state.status === 'GRANTED' && captureMode === 'photo' && (
+          {/* Single Pro Tools Drawer Toggle (keeps viewfinder clean on open) */}
+          {captureMode === 'photo' && (
             <button
               type="button"
-              onClick={requestSensorPermission}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-white/90 underline underline-offset-2"
+              data-testid="camera-tools-toggle"
+              aria-expanded={showProTools}
+              aria-label={lang === 'fr' ? 'Options avancées caméra' : 'Camera pro tools'}
+              title={lang === 'fr' ? 'Options avancées' : 'Pro tools'}
+              onClick={() => setShowProTools(prev => !prev)}
+              className={`relative min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full backdrop-blur-md active:scale-95 transition-all shrink-0 ${
+                showProTools
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-black/45 text-white hover:bg-black/65'
+              }`}
             >
-              <Compass size={12} />
-              <span>{t('camera_enable_tilt_sensor')}</span>
+              <SlidersHorizontal size={18} />
+              {hasActiveProTool && !showProTools && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-black"
+                />
+              )}
             </button>
           )}
         </div>
@@ -1094,7 +1042,7 @@ export function CameraScreen({
 
       {/* Camera Viewfinder */}
       <div
-        className="flex-1 relative overflow-hidden bg-gray-900 rounded-3xl mx-2 mt-1 mb-36 touch-none"
+        className="flex-1 relative overflow-hidden bg-gray-900 rounded-3xl mx-2 touch-none"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -1323,7 +1271,7 @@ export function CameraScreen({
             )}
           </div>
 
-          {/* Reticle Box with subtle steady-lock scale */}
+          {/* Subtle Floating Corner Framing Guide (unobstructed viewfinder) */}
           <motion.div
             animate={
               prefersReducedMotion
@@ -1334,13 +1282,13 @@ export function CameraScreen({
             }
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className={`relative transition-all duration-200 ${
-              captureMode === 'barcode' ? 'w-[84%] h-[34%]' : 'w-[80%] h-[58%]'
-            } border border-white/25 rounded-3xl`}
+              captureMode === 'barcode' ? 'w-[82%] h-[32%]' : 'w-[76%] h-[54%]'
+            }`}
           >
-            <div className={`w-8 h-8 border-t-2 border-l-2 ${cornerColorClass} absolute top-0 left-0 rounded-tl-3xl transition-colors`} />
-            <div className={`w-8 h-8 border-t-2 border-r-2 ${cornerColorClass} absolute top-0 right-0 rounded-tr-3xl transition-colors`} />
-            <div className={`w-8 h-8 border-b-2 border-l-2 ${cornerColorClass} absolute bottom-0 left-0 rounded-bl-3xl transition-colors`} />
-            <div className={`w-8 h-8 border-b-2 border-r-2 ${cornerColorClass} absolute bottom-0 right-0 rounded-br-3xl transition-colors`} />
+            <div className={`w-7 h-7 border-t-2 border-l-2 ${cornerColorClass} absolute top-0 left-0 rounded-tl-2xl transition-colors`} />
+            <div className={`w-7 h-7 border-t-2 border-r-2 ${cornerColorClass} absolute top-0 right-0 rounded-tr-2xl transition-colors`} />
+            <div className={`w-7 h-7 border-b-2 border-l-2 ${cornerColorClass} absolute bottom-0 left-0 rounded-bl-2xl transition-colors`} />
+            <div className={`w-7 h-7 border-b-2 border-r-2 ${cornerColorClass} absolute bottom-0 right-0 rounded-br-2xl transition-colors`} />
 
             {/* Subtle Tilt Level Line when phone gyroscope is active */}
             {sensors.sensorsActive && captureMode === 'photo' && (
@@ -1360,174 +1308,183 @@ export function CameraScreen({
             )}
           </motion.div>
 
-          {/* Hardware Zoom, Motion Auto-Snap & Mode Controls */}
+          {/* Clean Viewfinder Footer: Minimal Zoom + Collapsible Pro Tools Tray */}
           <div className="w-full flex flex-col items-center gap-2 z-10">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
-              {/* Motion-assisted steady auto-capture toggle */}
-              {state.status === 'GRANTED' && captureMode === 'photo' && (
-                <>
-                  <button
-                    type="button"
-                    data-testid="camera-auto-capture-btn"
-                    aria-pressed={autoCaptureEnabled}
-                    aria-label={t('camera_auto_capture_aria')}
-                    onClick={handleAutoCaptureToggle}
-                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md active:scale-95 transition-all ${
-                      autoCaptureEnabled
-                        ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/30'
-                        : 'bg-black/55 text-white/85 hover:text-white'
-                    }`}
-                  >
-                    <Focus size={14} />
-                    <span>{autoCaptureEnabled ? t('camera_auto_capture_on') : t('camera_auto_capture_off')}</span>
-                  </button>
+            {/* Hardware Zoom Controls (minimal, right like iPhone/Pixel) */}
+            {zoomPresets.length > 1 && state.status === 'GRANTED' && (
+              <div
+                data-testid="camera-zoom-controls"
+                role="group"
+                aria-label={t('camera_zoom_label')}
+                className="pointer-events-auto inline-flex items-center gap-1 bg-black/50 backdrop-blur-md p-1 rounded-full"
+              >
+                {zoomPresets.map(preset => {
+                  const isActive = Math.abs(state.zoom - preset) < 0.2;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      data-testid={`camera-zoom-${preset}`}
+                      onClick={() => handleZoomSelect(preset)}
+                      className={`min-h-[30px] min-w-[36px] px-2.5 rounded-full text-[11px] font-bold tabular-nums transition-colors ${
+                        isActive
+                          ? 'bg-white text-gray-950'
+                          : 'text-white/85 hover:text-white'
+                      }`}
+                    >
+                      {preset}×
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-                  {/* Smart Best-Frame Burst (PRO) */}
-                  <button
-                    type="button"
-                    data-testid="camera-smart-burst-btn"
-                    aria-pressed={smartBurstEnabled && isPro}
-                    onClick={handleSmartBurstToggle}
-                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md active:scale-95 transition-all ${
-                      smartBurstEnabled && isPro
-                        ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/30'
-                        : 'bg-black/55 text-white/85 hover:text-white'
-                    }`}
-                  >
-                    {!isPro && onRequestUpgrade ? (
-                      <Lock size={12} className="text-amber-400" />
-                    ) : (
-                      <Layers size={14} />
-                    )}
-                    <span>
-                      {lang === 'fr' ? 'Rafale PRO' : 'Smart Burst'}
-                    </span>
-                  </button>
-
-                  {/* Plate Framing Grid Toggle */}
-                  <button
-                    type="button"
-                    data-testid="camera-grid-btn"
-                    aria-pressed={gridEnabled}
-                    aria-label={lang === 'fr' ? 'Grille de cadrage' : 'Framing grid'}
-                    onClick={() => {
-                      triggerHaptic(10);
-                      setGridEnabled(prev => !prev);
-                    }}
-                    className={`min-h-[36px] min-w-[36px] px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center backdrop-blur-md active:scale-95 transition-all ${
-                      gridEnabled
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-black/55 text-white/85 hover:text-white'
-                    }`}
-                  >
-                    <Grid3x3 size={14} />
-                  </button>
-                </>
-              )}
-
-              {/* Optional Dish Context Hint (sent to Gemini Vision for both live capture and gallery upload) */}
-              {captureMode === 'photo' && (
-                <button
-                  type="button"
-                  data-testid="camera-hint-toggle"
-                  aria-pressed={showPlateHint}
-                  onClick={() => setShowPlateHint(prev => !prev)}
-                  className={`min-h-[36px] px-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 backdrop-blur-md active:scale-95 transition-all ${
-                    showPlateHint || plateHint.trim()
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-black/55 text-white/85 hover:text-white'
-                  }`}
-                >
-                  <MessageSquarePlus size={14} />
-                  <span>{lang === 'fr' ? 'Indice' : 'Add note'}</span>
-                </button>
-              )}
-
-              {/* Hardware Exposure Compensation EV Controls (shown when supported) */}
-              {state.capabilities.exposureCompensation && state.status === 'GRANTED' && captureMode === 'photo' && (
-                <div
-                  data-testid="camera-ev-controls"
-                  role="group"
-                  aria-label={lang === 'fr' ? 'Exposition lumineuse' : 'Exposure'}
-                  className="inline-flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-xl text-white"
-                >
-                  <Sun size={13} className="text-amber-300 shrink-0" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const step = state.capabilities.exposureCompensation!.step || 0.5;
-                      void setExposureLevel(state.exposureCompensation - step);
-                    }}
-                    className="min-h-[30px] min-w-[26px] rounded-lg hover:bg-white/10 text-xs font-bold"
-                    aria-label={lang === 'fr' ? 'Assombrir' : 'Decrease exposure'}
-                  >
-                    −
-                  </button>
-                  <span className="text-[11px] font-bold tabular-nums min-w-[36px] text-center">
-                    {state.exposureCompensation > 0
-                      ? `+${state.exposureCompensation.toFixed(1)}`
-                      : state.exposureCompensation.toFixed(1)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const step = state.capabilities.exposureCompensation!.step || 0.5;
-                      void setExposureLevel(state.exposureCompensation + step);
-                    }}
-                    className="min-h-[30px] min-w-[26px] rounded-lg hover:bg-white/10 text-xs font-bold"
-                    aria-label={lang === 'fr' ? 'Éclaircir' : 'Increase exposure'}
-                  >
-                    +
-                  </button>
-                </div>
-              )}
-
-              {/* Hardware Zoom Controls (shown only when phone camera supports zoom) */}
-              {zoomPresets.length > 1 && state.status === 'GRANTED' && (
-                <div
-                  data-testid="camera-zoom-controls"
-                  role="group"
-                  aria-label={t('camera_zoom_label')}
-                  className="inline-flex items-center gap-1 bg-black/55 backdrop-blur-md p-1 rounded-xl"
-                >
-                  {zoomPresets.map(preset => {
-                    const isActive = Math.abs(state.zoom - preset) < 0.2;
-                    return (
+            {/* Expandable Pro Tools Tray (hidden by default for clutter-free basic snap) */}
+            {captureMode === 'photo' && showProTools && (
+              <div
+                data-testid="camera-tools-panel"
+                className="pointer-events-auto w-full max-w-sm bg-black/75 border border-white/15 backdrop-blur-md rounded-2xl p-2.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {state.status === 'GRANTED' && (
+                    <>
                       <button
-                        key={preset}
                         type="button"
-                        data-testid={`camera-zoom-${preset}`}
-                        onClick={() => handleZoomSelect(preset)}
-                        className={`min-h-[34px] min-w-[40px] px-2.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
-                          isActive
+                        data-testid="camera-auto-capture-btn"
+                        aria-pressed={autoCaptureEnabled}
+                        aria-label={t('camera_auto_capture_aria')}
+                        onClick={handleAutoCaptureToggle}
+                        className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-all ${
+                          autoCaptureEnabled
                             ? 'bg-emerald-700 text-white'
-                            : 'text-white/80 hover:text-white'
+                            : 'bg-white/10 text-white/90 hover:bg-white/20'
                         }`}
                       >
-                        {preset}×
+                        <Focus size={14} />
+                        <span>{autoCaptureEnabled ? t('camera_auto_capture_on') : t('camera_auto_capture_off')}</span>
                       </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
 
-            {captureMode === 'photo' && showPlateHint && (
-              <div className="pointer-events-auto w-full max-w-xs px-2">
-                <input
-                  type="text"
-                  data-testid="camera-hint-input"
-                  maxLength={160}
-                  value={plateHint}
-                  onChange={e => setPlateHint(e.target.value)}
-                  placeholder={
-                    lang === 'fr'
-                      ? 'Ex. : cuit à l’huile de palme, poulet...'
-                      : 'e.g. cooked with palm oil, chicken inside...'
-                  }
-                  aria-label={lang === 'fr' ? 'Indice pour la reconnaissance' : 'Optional note for recognition'}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-black/75 border border-white/25 text-xs text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                />
+                      <button
+                        type="button"
+                        data-testid="camera-smart-burst-btn"
+                        aria-pressed={smartBurstEnabled && isPro}
+                        onClick={handleSmartBurstToggle}
+                        className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-all ${
+                          smartBurstEnabled && isPro
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-white/10 text-white/90 hover:bg-white/20'
+                        }`}
+                      >
+                        {!isPro && onRequestUpgrade ? (
+                          <Lock size={12} className="text-amber-400" />
+                        ) : (
+                          <Layers size={14} />
+                        )}
+                        <span>{lang === 'fr' ? 'Rafale' : 'Burst'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="camera-grid-btn"
+                        aria-pressed={gridEnabled}
+                        aria-label={lang === 'fr' ? 'Grille de cadrage' : 'Framing grid'}
+                        onClick={() => {
+                          triggerHaptic(10);
+                          setGridEnabled(prev => !prev);
+                        }}
+                        className={`min-h-[36px] px-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 active:scale-95 transition-all ${
+                          gridEnabled
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-white/10 text-white/90 hover:bg-white/20'
+                        }`}
+                      >
+                        <Grid3x3 size={14} />
+                        <span>{lang === 'fr' ? 'Grille' : 'Grid'}</span>
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid="camera-hint-toggle"
+                    aria-pressed={showPlateHint}
+                    onClick={() => setShowPlateHint(prev => !prev)}
+                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1 active:scale-95 transition-all ${
+                      showPlateHint || plateHint.trim()
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-white/10 text-white/90 hover:bg-white/20'
+                    }`}
+                  >
+                    <MessageSquarePlus size={14} />
+                    <span>{lang === 'fr' ? 'Indice' : 'Add note'}</span>
+                  </button>
+
+                  {state.capabilities.exposureCompensation && state.status === 'GRANTED' && (
+                    <div
+                      data-testid="camera-ev-controls"
+                      role="group"
+                      aria-label={lang === 'fr' ? 'Exposition lumineuse' : 'Exposure'}
+                      className="inline-flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-xl text-white"
+                    >
+                      <Sun size={13} className="text-amber-300 shrink-0" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const step = state.capabilities.exposureCompensation!.step || 0.5;
+                          void setExposureLevel(state.exposureCompensation - step);
+                        }}
+                        className="min-h-[30px] min-w-[26px] rounded-lg hover:bg-white/15 text-xs font-bold"
+                        aria-label={lang === 'fr' ? 'Assombrir' : 'Decrease exposure'}
+                      >
+                        −
+                      </button>
+                      <span className="text-[11px] font-bold tabular-nums min-w-[34px] text-center">
+                        {state.exposureCompensation > 0
+                          ? `+${state.exposureCompensation.toFixed(1)}`
+                          : state.exposureCompensation.toFixed(1)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const step = state.capabilities.exposureCompensation!.step || 0.5;
+                          void setExposureLevel(state.exposureCompensation + step);
+                        }}
+                        className="min-h-[30px] min-w-[26px] rounded-lg hover:bg-white/15 text-xs font-bold"
+                        aria-label={lang === 'fr' ? 'Éclaircir' : 'Increase exposure'}
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+
+                  {sensors.needsSensorPermission && state.status === 'GRANTED' && (
+                    <button
+                      type="button"
+                      onClick={requestSensorPermission}
+                      className="min-h-[36px] px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white/90 inline-flex items-center gap-1"
+                    >
+                      <Compass size={13} />
+                      <span>{t('camera_enable_tilt_sensor')}</span>
+                    </button>
+                  )}
+                </div>
+
+                {showPlateHint && (
+                  <input
+                    type="text"
+                    data-testid="camera-hint-input"
+                    maxLength={160}
+                    value={plateHint}
+                    onChange={e => setPlateHint(e.target.value)}
+                    placeholder={
+                      lang === 'fr'
+                        ? 'Ex. : cuit à l’huile de palme, poulet...'
+                        : 'e.g. cooked with palm oil, chicken inside...'
+                    }
+                    aria-label={lang === 'fr' ? 'Indice pour la reconnaissance' : 'Optional note for recognition'}
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-black/70 border border-white/20 text-xs text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  />
+                )}
               </div>
             )}
 
@@ -2026,107 +1983,146 @@ export function CameraScreen({
         </AnimatePresence>
       </div>
 
-      {/* Compact scan privacy notice tucked cleanly in bottom black margin */}
-      <div className="absolute bottom-1.5 inset-x-4 flex justify-center z-30 pointer-events-none">
-        <p className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-1.5 bg-black/70 px-3 py-0.5 rounded-full text-[10px] text-gray-200 leading-tight text-center">
+      {/* Bottom Ergonomic Dock: Mode Dial (Thumb Zone) + Basic Snap Shutter Row + Micro Privacy */}
+      <div className="shrink-0 px-4 pt-3 pb-4 sm:pb-6 flex flex-col items-center gap-3 bg-black z-20">
+        {/* Clean Mode Switcher in Thumb Zone (like iPhone / Pixel Camera) */}
+        <div
+          data-testid="camera-mode-switcher"
+          role="group"
+          aria-label={lang === 'fr' ? 'Mode caméra' : 'Camera mode'}
+          className="flex items-center justify-center gap-1 sm:gap-2 max-w-full"
+        >
+          {[
+            { id: 'photo' as const, label: lang === 'fr' ? 'Plat' : 'Plate', icon: CameraIcon, onClick: switchToPlateSnap },
+            { id: 'label' as const, label: lang === 'fr' ? 'Étiquette' : 'Label', icon: FileText, onClick: switchToLabelMode },
+            { id: 'menu' as const, label: 'Menu', icon: UtensilsCrossed, onClick: switchToMenuMode },
+            { id: 'barcode' as const, label: lang === 'fr' ? 'Code' : 'Code', icon: ScanBarcode, onClick: switchToBarcodeMode }
+          ].map(m => {
+            const active = captureMode === m.id;
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                data-testid={`camera-mode-${m.id}`}
+                aria-pressed={active}
+                onClick={() => {
+                  if (m.id !== 'photo') setShowProTools(false);
+                  m.onClick();
+                }}
+                className={`min-h-[32px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-white/15 text-emerald-300'
+                    : 'text-white/60 hover:text-white'
+                }`}
+              >
+                <Icon size={13} className="shrink-0" />
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Shutter Row: Gallery · Basic Snap Shutter · Flip Camera */}
+        <div className="w-full max-w-xs flex justify-between items-center px-2">
+          <button
+            type="button"
+            onClick={handleGallery}
+            aria-label={t('camera_gallery') || 'Choose from gallery'}
+            title={t('camera_gallery') || 'Choose from gallery'}
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center bg-white/10 border border-white/10 rounded-full text-white hover:bg-white/20 active:scale-95 transition-all"
+          >
+            <ImageIcon size={21} />
+          </button>
+
+          <div className="relative flex items-center justify-center">
+            {/* Motion Auto-Capture Progress Ring */}
+            {autoCaptureEnabled && autoLockProgress > 0 && (
+              <svg
+                data-testid="camera-auto-lock-ring"
+                className="absolute -inset-1.5 w-[88px] h-[88px] -rotate-90 pointer-events-none"
+                viewBox="0 0 88 88"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="44"
+                  cy="44"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.2)"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="44"
+                  cy="44"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#34D399"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringDashOffset}
+                  className="transition-[stroke-dashoffset] duration-100 ease-linear"
+                />
+              </svg>
+            )}
+
+            <button
+              type="button"
+              data-testid="camera-capture-btn"
+              onClick={handleCapture}
+              disabled={state.status !== 'GRANTED' || state.streamInterrupted || state.isProcessing || captureMode === 'barcode'}
+              aria-label={
+                !network.isOnline ? t('camera_save_offline_aria') : t('camera_capture') || 'Capture photo'
+              }
+              title={
+                !network.isOnline ? t('camera_save_offline_aria') : t('camera_capture') || 'Capture photo'
+              }
+              className={`w-[76px] h-[76px] rounded-full flex items-center justify-center p-1 transition-opacity ${
+                captureMode === 'barcode' || state.status !== 'GRANTED' || state.streamInterrupted
+                  ? 'bg-white/30 opacity-50 cursor-not-allowed'
+                  : 'bg-white'
+              }`}
+            >
+              <span
+                className={`w-full h-full rounded-full border-4 bg-white shadow-lg transition-transform active:scale-95 flex items-center justify-center ${
+                  !network.isOnline ? 'border-amber-400' : 'border-emerald-600'
+                }`}
+              >
+                {!network.isOnline && <WifiOff size={20} className="text-amber-600" />}
+              </span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={state.isProcessing || state.status === 'INITIAL'}
+            onClick={toggleCameraType}
+            aria-label={t('camera_switch') || 'Switch camera'}
+            title={t('camera_switch') || 'Switch camera'}
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center bg-white/10 border border-white/10 rounded-full text-white hover:bg-white/20 disabled:opacity-40 active:scale-95 transition-all"
+          >
+            <RefreshCcw size={21} />
+          </button>
+        </div>
+
+        {/* Ultra-quiet single-line privacy link (keeps legal disclosure without clutter) */}
+        <p className="inline-flex items-center gap-1.5 text-[10px] text-gray-400 leading-none text-center">
           <span>
             {lang === 'fr'
-              ? 'Les scans en ligne envoient les photos (EXIF supprimées) à Google Gemini AI ; hors ligne, elles restent sur cet appareil.'
-              : 'Online scans send photos (EXIF stripped) to Google Gemini AI; offline photos stay on this device.'}
+              ? 'EXIF supprimées · IA sécurisée serveur'
+              : 'EXIF stripped · Server-only AI'}
           </span>
           {onOpenLegal && (
             <button
               type="button"
               onClick={() => onOpenLegal('privacy')}
-              className="underline text-emerald-300 hover:text-white font-semibold"
+              className="underline text-emerald-300/90 hover:text-white font-semibold"
             >
               {lang === 'fr' ? 'Confidentialité' : 'Privacy'}
             </button>
           )}
         </p>
-      </div>
-
-      {/* Bottom Controls */}
-      <div className="absolute bottom-0 left-0 right-0 h-36 flex justify-around items-center px-8 pb-8 z-20">
-        <button
-          type="button"
-          onClick={handleGallery}
-          aria-label={t('camera_gallery') || 'Choose from gallery'}
-          title={t('camera_gallery') || 'Choose from gallery'}
-          className="min-h-[48px] min-w-[48px] flex items-center justify-center bg-gray-800 rounded-full text-white hover:bg-gray-700 active:scale-95 transition-all"
-        >
-          <ImageIcon size={22} />
-        </button>
-
-        <div className="relative flex items-center justify-center">
-          {/* Motion Auto-Capture Progress Ring */}
-          {autoCaptureEnabled && autoLockProgress > 0 && (
-            <svg
-              data-testid="camera-auto-lock-ring"
-              className="absolute -inset-1.5 w-[92px] h-[92px] -rotate-90 pointer-events-none"
-              viewBox="0 0 88 88"
-              aria-hidden="true"
-            >
-              <circle
-                cx="44"
-                cy="44"
-                r={ringRadius}
-                fill="none"
-                stroke="rgba(255,255,255,0.2)"
-                strokeWidth="4"
-              />
-              <circle
-                cx="44"
-                cy="44"
-                r={ringRadius}
-                fill="none"
-                stroke="#34D399"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringDashOffset}
-                className="transition-[stroke-dashoffset] duration-100 ease-linear"
-              />
-            </svg>
-          )}
-
-          <button
-            type="button"
-            data-testid="camera-capture-btn"
-            onClick={handleCapture}
-            disabled={state.status !== 'GRANTED' || state.streamInterrupted || state.isProcessing || captureMode === 'barcode'}
-            aria-label={
-              !network.isOnline ? t('camera_save_offline_aria') : t('camera_capture') || 'Capture photo'
-            }
-            title={
-              !network.isOnline ? t('camera_save_offline_aria') : t('camera_capture') || 'Capture photo'
-            }
-            className={`w-20 h-20 rounded-full flex items-center justify-center p-1 transition-opacity ${
-              captureMode === 'barcode' || state.status !== 'GRANTED' || state.streamInterrupted
-                ? 'bg-white/30 opacity-50 cursor-not-allowed'
-                : 'bg-white'
-            }`}
-          >
-            <span
-              className={`block w-full h-full rounded-full border-4 bg-white shadow-lg transition-transform active:scale-95 flex items-center justify-center ${
-                !network.isOnline ? 'border-amber-400' : 'border-emerald-500'
-              }`}
-            >
-              {!network.isOnline && <WifiOff size={22} className="text-amber-600" />}
-            </span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          disabled={state.isProcessing || state.status === 'INITIAL'}
-          onClick={toggleCameraType}
-          aria-label={t('camera_switch') || 'Switch camera'}
-          title={t('camera_switch') || 'Switch camera'}
-          className="min-h-[48px] min-w-[48px] flex items-center justify-center bg-gray-800 rounded-full text-white hover:bg-gray-700 disabled:opacity-40 active:scale-95 transition-all"
-        >
-          <RefreshCcw size={22} />
-        </button>
       </div>
     </div>
   );

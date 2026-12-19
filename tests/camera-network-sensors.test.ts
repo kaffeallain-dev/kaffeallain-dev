@@ -437,7 +437,13 @@ test('5. Rendered CameraScreen wires hardware torch, zoom, motion Auto-snap togg
       'Clicking 2x zoom must apply real hardware zoom constraint'
     );
 
-    // Motion Auto-snap toggle rendered & toggles aria-pressed
+    // Open collapsed Pro Tools drawer, then verify Motion Auto-snap toggle
+    const toolsToggle = container.querySelector('[data-testid="camera-tools-toggle"]') as HTMLButtonElement;
+    assert.ok(toolsToggle, 'Pro tools toggle button must render');
+    assert.equal(container.querySelector('[data-testid="camera-tools-panel"]'), null, 'Pro tools panel must be collapsed by default');
+    await act(async () => {
+      toolsToggle.click();
+    });
     const autoBtn = container.querySelector('[data-testid="camera-auto-capture-btn"]') as HTMLButtonElement;
     assert.ok(autoBtn, 'Motion Auto-snap toggle button must render');
     assert.equal(autoBtn.getAttribute('aria-pressed'), 'false');
