@@ -10,7 +10,7 @@ coverage/
 .env*
 !.env.example
 .mboafit-beta-slots.json*
-data/
+/data/
 .aistudio/
 .antigravity/
 .agents/
