@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { JSDOM } from 'jsdom';
 import {
   createDetectFoodGuardMiddleware,
+  createRequestAbortContext,
   payloadTooLargeErrorHandler,
   verifyInternalApiSecret
 } from '../src/server/detectFoodGuards';
@@ -355,3 +356,92 @@ test('4. DashboardView offline banner renders calm message with direct Quick Log
     delete (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
   }
 });
+
+test('5. createRequestAbortContext never prematurely aborts Express JSON POST handlers in Node 22, while still aborting on timeout and true client disconnect', async () => {
+  const app = express();
+  app.use(express.json({ limit: '64kb' }));
+
+  let disconnectSignalAborted = false;
+
+  app.post('/api/test-ok', async (_req, res) => {
+    const abortCtx = createRequestAbortContext(res, 2_000);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      res.json({ aborted: abortCtx.signal.aborted, didTimeout: abortCtx.didTimeout() });
+    } finally {
+      abortCtx.cleanup();
+    }
+  });
+
+  app.post('/api/test-timeout', async (_req, res) => {
+    const abortCtx = createRequestAbortContext(res, 40);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (abortCtx.signal.aborted) {
+        res.status(504).json({ code: 'TIMEOUT', didTimeout: abortCtx.didTimeout() });
+        return;
+      }
+      res.json({ ok: true });
+    } finally {
+      abortCtx.cleanup();
+    }
+  });
+
+  app.post('/api/test-disconnect', async (_req, res) => {
+    const abortCtx = createRequestAbortContext(res, 5_000);
+    abortCtx.signal.addEventListener('abort', () => {
+      disconnectSignalAborted = true;
+    });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (!res.writableEnded) {
+        res.json({ ok: true });
+      }
+    } finally {
+      abortCtx.cleanup();
+    }
+  });
+
+  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+
+  try {
+    const { port } = server.address() as AddressInfo;
+
+    // 1) Normal POST JSON request completes cleanly without spurious abort
+    const okRes = await fetch(`http://127.0.0.1:${port}/api/test-ok`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: 'abc123' })
+    });
+    assert.equal(okRes.status, 200);
+    assert.deepEqual(await okRes.json(), { aborted: false, didTimeout: false });
+
+    // 2) Real timeout still triggers abort and 504
+    const timeoutRes = await fetch(`http://127.0.0.1:${port}/api/test-timeout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: 'abc123' })
+    });
+    assert.equal(timeoutRes.status, 504);
+    assert.deepEqual(await timeoutRes.json(), { code: 'TIMEOUT', didTimeout: true });
+
+    // 3) True client disconnect mid-flight still triggers abort on res close
+    const clientAbort = new AbortController();
+    setTimeout(() => clientAbort.abort(), 40);
+    await assert.rejects(
+      fetch(`http://127.0.0.1:${port}/api/test-disconnect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'abc123' }),
+        signal: clientAbort.signal
+      })
+    );
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(disconnectSignalAborted, true, 'Mid-flight client disconnect should abort server signal');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+

@@ -192,3 +192,36 @@ export function payloadTooLargeErrorHandler(
   }
   return next(err);
 }
+
+/**
+ * Creates a request-scoped AbortController tied to a timeout and premature client
+ * disconnect on `res` (NOT `req`, because in Node 18+/22+ `req` emits 'close' as soon
+ * as `express.json()` finishes reading the POST body while the response is still pending).
+ */
+export function createRequestAbortContext(res: Response, timeoutMs: number) {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timeoutHandle = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error("Request timed out"));
+  }, timeoutMs);
+
+  const onResponseClose = () => {
+    if (!res.writableEnded) {
+      controller.abort(new Error("Client disconnected"));
+    }
+  };
+  res.on("close", onResponseClose);
+
+  return {
+    controller,
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timeoutHandle);
+      res.off("close", onResponseClose);
+    }
+  };
+}
+

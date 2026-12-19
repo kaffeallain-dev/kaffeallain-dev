@@ -17,6 +17,7 @@ import {
   MAX_DETECT_FOOD_JSON_LIMIT,
   createDetectFoodGuardMiddleware,
   createIpRateLimiter,
+  createRequestAbortContext,
   payloadTooLargeErrorHandler,
   resolveClientIp,
   verifyInternalApiSecret
@@ -58,8 +59,6 @@ function shouldFallbackModel(err: any): boolean {
     msg.includes("504") ||
     msg.includes("404") ||
     msg.includes("UNAVAILABLE") ||
-    msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.includes("high demand") ||
     msg.includes("overloaded") ||
     msg.includes("DEADLINE_EXCEEDED") ||
     msg.includes("NOT_FOUND")
@@ -134,25 +133,28 @@ async function startServer() {
     primaryConfig: Record<string, any>,
     fallbackConfig?: Record<string, any>,
     abortSignal?: AbortSignal,
-    primaryTimeoutMs: number = 10_000
+    primaryTimeoutMs?: number
   ): Promise<{ response: any; modelUsed: string }> => {
-    const primaryController = new AbortController();
+    const canFallback = fallbackModel !== primaryModel;
+    let primaryController: AbortController | null = null;
+    let primaryTimer: ReturnType<typeof setTimeout> | null = null;
     let primaryTimedOut = false;
-    const onOuterAbort = () => primaryController.abort();
-    if (abortSignal) {
-      if (abortSignal.aborted) {
-        primaryController.abort();
+    const onParentAbort = () => primaryController?.abort(abortSignal?.reason);
+
+    if (canFallback && primaryTimeoutMs && primaryTimeoutMs > 0) {
+      primaryController = new AbortController();
+      if (abortSignal?.aborted) {
+        primaryController.abort(abortSignal.reason);
       } else {
-        abortSignal.addEventListener("abort", onOuterAbort, { once: true });
+        abortSignal?.addEventListener("abort", onParentAbort, { once: true });
+        primaryTimer = setTimeout(() => {
+          primaryTimedOut = true;
+          primaryController?.abort(new Error("Primary model attempt timed out"));
+        }, primaryTimeoutMs);
       }
     }
-    const primaryTimer =
-      fallbackModel !== primaryModel && primaryTimeoutMs > 0
-        ? setTimeout(() => {
-            primaryTimedOut = true;
-            primaryController.abort();
-          }, primaryTimeoutMs)
-        : null;
+
+    const activePrimarySignal = primaryController?.signal ?? abortSignal;
 
     try {
       const response = await ai.models.generateContent({
@@ -160,16 +162,16 @@ async function startServer() {
         contents,
         config: {
           ...primaryConfig,
-          abortSignal: primaryController.signal
+          ...(activePrimarySignal ? { abortSignal: activePrimarySignal } : {})
         }
       });
       return { response, modelUsed: primaryModel };
     } catch (err: any) {
-      const canFallback =
+      if (
         !abortSignal?.aborted &&
-        fallbackModel !== primaryModel &&
-        (primaryTimedOut || shouldFallbackModel(err));
-      if (canFallback) {
+        canFallback &&
+        (primaryTimedOut || shouldFallbackModel(err))
+      ) {
         const response = await ai.models.generateContent({
           model: fallbackModel,
           contents,
@@ -183,7 +185,9 @@ async function startServer() {
       throw err;
     } finally {
       if (primaryTimer) clearTimeout(primaryTimer);
-      if (abortSignal) abortSignal.removeEventListener("abort", onOuterAbort);
+      if (primaryController) {
+        abortSignal?.removeEventListener("abort", onParentAbort);
+      }
     }
   };
 
@@ -275,16 +279,8 @@ async function startServer() {
     payloadTooLargeErrorHandler,
     detectFoodGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => {
-        requestController.abort();
-      }, 30_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) {
-          requestController.abort();
-        }
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 35_000);
+      const requestController = abortCtx.controller;
 
       try {
         const { imageBase64: rawBase64, mimeType, userHint: rawUserHint } = req.body || {};
@@ -343,7 +339,7 @@ async function startServer() {
 Rules:
 - Recognize ALL edible and drinkable categories:
   1) Everyday & Cameroonian / West & Central African dishes (e.g., "ndolé", "eru", "water fufu", "koki beans", "rice and beans", "rice and stew", "jollof rice", "plantain", "puff puff", "grilled fish", "soya", "indomie and egg", "achu").
-  2) Packaged beverages, soft drinks, beers, juices, hot drinks & water (e.g., "Coca-Cola", "Coca-Cola Zero", "Top Grenadine", "Top Ananas", "Top Citron", "Top Cola", "Fanta Orange", "Fanta Citron", "Fanta Fruit Twist", "Fanta Grenadine", "Sprite", "Pepsi", "Mirinda", "7Up", "Orangina", "Schweppes Tonic", "Schweppes Agrum", "Planet", "Djino", "Vimto", "Malta Guinness", "Malta Quench", "Guinness Foreign Extra Stout", "Guinness Smooth", "33 Export", "Castel Beer", "Mutzig", "Beaufort Lager", "Kadji Beer", "Isenbeck", "Manyan", "Doppel Munich", "Tuborg", "Heineken", "Amstel", "Harp", "Booster Cider", "Orijin", "Panaché", "Foléré", "Ginger Juice", "Palm Wine", "Bil-Bil", "CamLait", "Bottled Water", "Milo"). Include container format when visible (e.g. "330ml can", "500ml can", "500ml bottle", "650ml bottle", "1 glass").
+  2) Packaged beverages, soft drinks, beers, juices, hot drinks & water (e.g., "Coca-Cola", "Coca-Cola Zero", "Top Grenadine", "Top Ananas", "Fanta", "Sprite", "Planet", "Djino", "Vimto", "Malta Guinness", "Guinness Foreign Extra Stout", "33 Export", "Castel Beer", "Mutzig", "Beaufort Lager", "Kadji Beer", "Isenbeck", "Foléré", "Ginger Juice", "Palm Wine", "Bottled Water", "Milo"). Include container format when visible (e.g. "330ml can", "500ml bottle", "650ml bottle", "1 glass").
   3) Snacks & single cooking ingredients/add-ons (e.g., "palm oil", "vegetable oil", "mayonnaise", "ketchup", "pepper sauce", "boiled egg", "fried egg", "avocado", "roasted peanuts", "baguette bread", "butter", "sardines in oil", "chin-chin", "biscuits", "yogurt").
 - Multi-item detection: if a photo shows a plate of food AND a bottle/can of drink (or an add-on like egg/avocado), list EACH visible item separately in the foods array.
 - NEVER fabricate exact gram weights from pixels. Use standard container or local portion labels only (e.g., "330ml can", "500ml bottle", "650ml bottle", "1 glass (250ml)", "1 tbsp", "1 egg", "1 serving").
@@ -410,18 +406,17 @@ Return JSON matching the schema.`;
             {
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
-              temperature: 0.1,
               maxOutputTokens: 1280,
               responseMimeType: "application/json",
               responseSchema
             },
             {
-              temperature: 0.1,
               maxOutputTokens: 1280,
               responseMimeType: "application/json",
               responseSchema
             },
-            requestController.signal
+            requestController.signal,
+            22_000
           );
 
           let json: any;
@@ -505,8 +500,7 @@ Return JSON matching the schema.`;
           retryable: true
         });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -521,16 +515,8 @@ Return JSON matching the schema.`;
     payloadTooLargeErrorHandler,
     nutritionCoachGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => {
-        requestController.abort();
-      }, 24_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) {
-          requestController.abort();
-        }
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 24_000);
+      const requestController = abortCtx.controller;
 
       try {
         if (process.env.MBOAFIT_ENFORCE_PRO_COACH === "true") {
@@ -605,37 +591,23 @@ ${JSON.stringify(payload)}`;
             required: ["whatINoticed", "whyItMatters", "oneThingToTry"]
           };
 
-          let response;
-          try {
-            response = await ai.models.generateContent({
-              model: primaryModel,
-              contents: prompt,
-              config: {
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                temperature: 0.25,
-                maxOutputTokens: 512,
-                abortSignal: requestController.signal,
-                responseMimeType: "application/json",
-                responseSchema
-              }
-            });
-          } catch (err: any) {
-            if (!requestController.signal.aborted && shouldFallbackModel(err) && fallbackModel !== primaryModel) {
-              response = await ai.models.generateContent({
-                model: fallbackModel,
-                contents: prompt,
-                config: {
-                  temperature: 0.25,
-                  maxOutputTokens: 512,
-                  abortSignal: requestController.signal,
-                  responseMimeType: "application/json",
-                  responseSchema
-                }
-              });
-            } else {
-              throw err;
-            }
-          }
+          const { response } = await generateWithModelFallback(
+            ai,
+            prompt,
+            {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              maxOutputTokens: 512,
+              responseMimeType: "application/json",
+              responseSchema
+            },
+            {
+              maxOutputTokens: 512,
+              responseMimeType: "application/json",
+              responseSchema
+            },
+            requestController.signal,
+            15_000
+          );
 
           const parsed = JSON.parse(response.text || "");
           const validated = validateAiCoachOutput(parsed, allowedIds);
@@ -671,8 +643,7 @@ ${JSON.stringify(payload)}`;
           code: "COACH_UNAVAILABLE"
         });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -705,12 +676,8 @@ ${JSON.stringify(payload)}`;
     payloadTooLargeErrorHandler,
     detectFoodGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) requestController.abort();
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 28_000);
+      const requestController = abortCtx.controller;
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -765,18 +732,17 @@ Rules:
           {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
-            temperature: 0.1,
             maxOutputTokens: 768,
             responseMimeType: "application/json",
             responseSchema: schema
           },
           {
-            temperature: 0.1,
             maxOutputTokens: 768,
             responseMimeType: "application/json",
             responseSchema: schema
           },
-          requestController.signal
+          requestController.signal,
+          18_000
         );
 
         const parsed = parseJsonObjectFromText(response.text || "");
@@ -799,8 +765,7 @@ Rules:
         console.error("Label scan error:", { status: status ?? null, code: error?.code ?? error?.name ?? "UNKNOWN" });
         return res.status(503).json({ error: "Unable to read nutrition label right now.", code: "LABEL_SCAN_FAILED" });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -812,12 +777,8 @@ Rules:
     payloadTooLargeErrorHandler,
     detectFoodGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) requestController.abort();
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 30_000);
+      const requestController = abortCtx.controller;
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -885,18 +846,17 @@ Rules:
           {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
-            temperature: 0.2,
             maxOutputTokens: 1200,
             responseMimeType: "application/json",
             responseSchema: schema
           },
           {
-            temperature: 0.2,
             maxOutputTokens: 1200,
             responseMimeType: "application/json",
             responseSchema: schema
           },
-          requestController.signal
+          requestController.signal,
+          19_000
         );
 
         const parsed = parseJsonObjectFromText(response.text || "");
@@ -919,8 +879,7 @@ Rules:
         console.error("Menu scan error:", { status: status ?? null, code: error?.code ?? error?.name ?? "UNKNOWN" });
         return res.status(503).json({ error: "Unable to scan menu right now.", code: "MENU_SCAN_FAILED" });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -932,12 +891,8 @@ Rules:
     payloadTooLargeErrorHandler,
     visualToolsGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 24_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) requestController.abort();
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 24_000);
+      const requestController = abortCtx.controller;
 
       try {
         const img = validateBase64ImageInput(req.body?.imageBase64, req.body?.mimeType);
@@ -979,14 +934,13 @@ User question: "${question}"`;
           },
           {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            temperature: 0.25,
             maxOutputTokens: 320
           },
           {
-            temperature: 0.25,
             maxOutputTokens: 320
           },
-          requestController.signal
+          requestController.signal,
+          15_000
         );
 
         const answer = sanitizeVisualQaAnswer(response.text || "", lang);
@@ -1006,8 +960,7 @@ User question: "${question}"`;
         console.error("Visual Q&A error:", { status: status ?? null, code: error?.code ?? error?.name ?? "UNKNOWN" });
         return res.status(503).json({ error: "Visual Q&A is temporarily unavailable.", code: "VISUAL_QA_FAILED" });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -1020,12 +973,8 @@ User question: "${question}"`;
     payloadTooLargeErrorHandler,
     groundedSearchGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 30_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) requestController.abort();
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 26_000);
+      const requestController = abortCtx.controller;
 
       try {
         const query = sanitizeUserHint(req.body?.query).slice(0, 120);
@@ -1057,15 +1006,14 @@ Rules:
           prompt,
           {
             tools: [{ googleSearch: {} }],
-            temperature: 0.1,
             maxOutputTokens: 700
           },
           {
             tools: [{ googleSearch: {} }],
-            temperature: 0.1,
             maxOutputTokens: 700
           },
-          requestController.signal
+          requestController.signal,
+          17_000
         );
 
         const parsed = parseJsonObjectFromText(response.text || "");
@@ -1095,8 +1043,7 @@ Rules:
         console.error("Grounded lookup error:", { status: status ?? null, code: error?.code ?? error?.name ?? "UNKNOWN" });
         return res.status(503).json({ error: "Google Search nutrition lookup is temporarily unavailable.", code: "GROUNDED_LOOKUP_FAILED" });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
@@ -1108,12 +1055,8 @@ Rules:
     payloadTooLargeErrorHandler,
     groundedSearchGuard,
     async (req, res) => {
-      const requestController = new AbortController();
-      const timeoutHandle = setTimeout(() => requestController.abort(), 24_000);
-      const onClientClose = () => {
-        if (!res.writableEnded) requestController.abort();
-      };
-      res.on("close", onClientClose);
+      const abortCtx = createRequestAbortContext(res, 20_000);
+      const requestController = abortCtx.controller;
 
       try {
         const text = typeof req.body?.text === "string"
@@ -1163,18 +1106,17 @@ Rules:
           prompt,
           {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            temperature: 0.1,
             maxOutputTokens: 700,
             responseMimeType: "application/json",
             responseSchema: schema
           },
           {
-            temperature: 0.1,
             maxOutputTokens: 700,
             responseMimeType: "application/json",
             responseSchema: schema
           },
-          requestController.signal
+          requestController.signal,
+          13_000
         );
 
         const parsed = parseJsonObjectFromText(response.text || "");
@@ -1194,8 +1136,7 @@ Rules:
         console.error("Meal text parse error:", { status: status ?? null, code: error?.code ?? error?.name ?? "UNKNOWN" });
         return res.status(503).json({ error: "Meal parsing is temporarily unavailable.", code: "PARSE_MEAL_FAILED" });
       } finally {
-        clearTimeout(timeoutHandle);
-        res.off("close", onClientClose);
+        abortCtx.cleanup();
       }
     }
   );
