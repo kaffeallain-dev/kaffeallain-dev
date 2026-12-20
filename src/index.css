@@ -384,3 +384,91 @@ html.dark :is(a, button, input, select, textarea, summary, [tabindex]:not([tabin
 :is([data-testid="insights-view"], [data-testid="choplab-view"], [data-testid="monthly-recap-view"], [data-testid="real-weekly-recap-view"], [data-testid="camera-screen"], [data-testid="scanning-screen"], [data-testid="welcome-screen"]) :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline-color: #34D399;
 }
+
+/* ============================================================================
+   Insights Editorial Hierarchy & Next Meal Spotlight
+   Scoped so other views stay untouched and [data-testid="insights-view"]
+   keeps its legacy class contract while rendering a neutral obsidian-slate
+   canvas with crisp typography and a distinct warm-bronze meal spotlight.
+   ============================================================================ */
+.insights-editorial-canvas {
+  background-color: #0B0E11 !important;
+  background-image:
+    radial-gradient(ellipse 80% 340px at 50% -40px, rgba(52, 211, 153, 0.08), transparent 70%),
+    linear-gradient(180deg, #0E1216 0%, #0B0E11 320px, #090C0F 100%);
+}
+
+.insights-next-meal-spotlight {
+  background-color: #1A1410;
+  background-image:
+    radial-gradient(ellipse 90% 180px at 100% 0%, rgba(245, 158, 11, 0.2), transparent 65%),
+    radial-gradient(ellipse 65% 140px at 0% 100%, rgba(217, 119, 6, 0.1), transparent 70%),
+    linear-gradient(155deg, #211811 0%, #17120E 55%, #120E0B 100%);
+}
+
+@keyframes insightsCtaSheen {
+  0%, 72% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+@keyframes insightsArrowNudge {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3.5px);
+  }
+}
+
+@keyframes insightsLiveDot {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.insights-cta-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 251, 235, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-140%) skewX(-20deg);
+  animation: insightsCtaSheen 4.5s ease-in-out infinite;
+}
+
+.insights-arrow-nudge {
+  animation: insightsArrowNudge 2.6s ease-in-out infinite;
+}
+
+.insights-live-dot {
+  animation: insightsLiveDot 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insights-cta-sheen::after,
+  .insights-arrow-nudge,
+  .insights-live-dot {
+    animation: none !important;
+  }
+}
+
+[data-reduced-motion="true"] .insights-cta-sheen::after,
+[data-reduced-motion="true"] .insights-arrow-nudge,
+[data-reduced-motion="true"] .insights-live-dot {
+  animation: none !important;
+}

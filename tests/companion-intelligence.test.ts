@@ -1116,7 +1116,15 @@ test('19 & 20. Redesigned InsightsView renders natural EN & FR copy across all 5
 
         assert.ok(container.querySelector('[data-testid="insights-hero-takeaway"]'));
         assert.ok(container.querySelector('[data-testid="insights-daily-coach-card"]'));
-        assert.ok(container.querySelector('[data-testid="insights-next-meal-card"]'));
+        const nextMealCard = container.querySelector('[data-testid="insights-next-meal-card"]');
+        assert.ok(nextMealCard);
+        assert.ok(
+          nextMealCard.className.includes('insights-next-meal-spotlight'),
+          'Next Meal card must render with distinct spotlight styling'
+        );
+        const nextMealInsight = nextMealCard.querySelector('[data-testid="next-meal-insight-callout"]');
+        assert.ok(nextMealInsight && (nextMealInsight.textContent || '').trim().length > 10, 'Next Meal card must include its own insight callout');
+        assert.ok(nextMealCard.querySelector('[data-testid="next-meal-log-btn"]'));
         assert.ok(container.querySelector('[data-testid="insights-weekly-review-card"]'));
         assert.ok(container.querySelector('[data-testid="insights-bottom-clearance"]'));
 
@@ -1127,10 +1135,12 @@ test('19 & 20. Redesigned InsightsView renders natural EN & FR copy across all 5
         if (lang === 'fr') {
           assert.ok(container.textContent!.includes('Votre Coach du Jour'));
           assert.ok(container.textContent!.includes('Votre Prochain Repas'));
+          assert.ok(container.textContent!.includes('Pourquoi ce plat'));
           assert.ok(container.textContent!.includes('Votre Bilan Hebdomadaire'));
         } else {
           assert.ok(container.textContent!.includes('Your Daily Coach'));
           assert.ok(container.textContent!.includes('Your Next Meal'));
+          assert.ok(container.textContent!.includes('Why this fits you'));
           assert.ok(container.textContent!.includes('Your Weekly Review'));
         }
 

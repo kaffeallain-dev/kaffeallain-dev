@@ -1143,16 +1143,16 @@ export function InsightsView({
     <div
       data-testid="insights-view"
       data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
-      className="min-h-full bg-[#071610] text-[#F4F7F5] px-4 sm:px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-44 select-none"
+      className="min-h-full bg-[#071610] insights-editorial-canvas text-[#F8FAFC] px-4 sm:px-5 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-44 select-none"
     >
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-2xl mx-auto space-y-5">
         {/* TOP CHRONOLOGICAL TIMEFRAME SEGMENTED CONTROL: Today | 7 Days | 14 Days | 30 Days */}
         <header>
           <div
             data-testid="time-window-selector"
             role="group"
             aria-label={lang === 'fr' ? 'Période d’analyse' : 'Insight time window'}
-            className="grid grid-cols-4 gap-1 bg-[#0B1F17] p-1 rounded-full border border-[#153427]"
+            className="grid grid-cols-4 gap-1 bg-[#121619] p-1 rounded-full border border-white/[0.08]"
           >
             {segmentedTabs.map(win => {
               const active = timeWindow === win.id;
@@ -1177,10 +1177,10 @@ export function InsightsView({
                     }
                     setTimeWindow(win.id);
                   }}
-                  className={`min-h-[38px] px-1.5 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs transition-colors whitespace-nowrap truncate inline-flex items-center justify-center gap-1 ${
+                  className={`min-h-[38px] px-1.5 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs transition-all whitespace-nowrap truncate inline-flex items-center justify-center gap-1 ${
                     active
-                      ? 'bg-[#34D399] text-[#071610] font-extrabold shadow-xs'
-                      : 'text-[#9BB5A8] hover:text-[#F4F7F5] font-semibold'
+                      ? 'bg-[#F8FAFC] text-[#0B0E11] font-extrabold shadow-xs'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC] font-semibold'
                   }`}
                 >
                   <span>{win.label}</span>
@@ -1195,18 +1195,18 @@ export function InsightsView({
         {monthlyRecapWindow.isUnlocked && !recapBannerDismissed && onOpenMonthlyRecap && (
           <div
             data-testid="insights-monthly-recap-banner"
-            className="rounded-2xl bg-[#0E241B] border border-[#F59E0B]/45 p-4 flex items-center justify-between gap-3"
+            className="rounded-2xl bg-gradient-to-br from-[#1C1812] to-[#121619] border border-[#F59E0B]/40 p-4 flex items-center justify-between gap-3"
           >
             <div className="min-w-0 space-y-1">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#F59E0B]">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#FBBF24]">
                 {t('monthly_recap_pro_badge')}
               </p>
-              <p className="text-sm font-extrabold text-[#F4F7F5] leading-snug">
+              <p className="font-display text-sm sm:text-[15px] font-extrabold text-[#F8FAFC] leading-snug">
                 {t('monthly_recap_banner_title', {
                   month: lang === 'fr' ? monthlyRecapWindow.monthLabelFr : monthlyRecapWindow.monthLabelEn
                 })}
               </p>
-              <p className="text-xs text-[#9BB5A8] leading-snug">
+              <p className="text-xs text-[#94A3B8] leading-snug">
                 {t('monthly_recap_banner_desc')}
               </p>
             </div>
@@ -1217,7 +1217,7 @@ export function InsightsView({
                 onClick={() =>
                   onOpenMonthlyRecap(monthlyRecapWindow.targetYear, monthlyRecapWindow.targetMonthIndex)
                 }
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#071610] font-extrabold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0B0E11] font-extrabold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap"
               >
                 <span>{t('monthly_recap_banner_cta')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1228,7 +1228,7 @@ export function InsightsView({
                   setRecapBannerDismissed(true);
                   dismissMonthlyRecapBanner(activeOwnerId, monthlyRecapWindow.monthKey);
                 }}
-                className="text-[11px] font-semibold text-[#9BB5A8] hover:text-[#F4F7F5]"
+                className="text-[11px] font-semibold text-[#94A3B8] hover:text-[#F8FAFC]"
               >
                 {t('dismiss')}
               </button>
@@ -1243,7 +1243,7 @@ export function InsightsView({
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="bg-[#0E241B] border border-[#34D399]/50 text-[#F4F7F5] p-3.5 rounded-2xl flex items-center gap-3"
+              className="bg-[#121619] border border-[#34D399]/40 text-[#F8FAFC] p-3.5 rounded-2xl flex items-center gap-3"
             >
               <div className="bg-[#34D399]/15 p-2 rounded-xl shrink-0">
                 <CheckCircle2 className="w-5 h-5 text-[#34D399]" />
@@ -1252,7 +1252,7 @@ export function InsightsView({
                 <p className="text-xs font-bold text-[#34D399] truncate">
                   {t('meal_logged_badge', { name: lastLoggedFood || '' })}
                 </p>
-                <p className="text-xs font-medium text-[#9BB5A8]">
+                <p className="text-xs font-medium text-[#CBD5E1]">
                   {t('insight_change_desc', { name: lastLoggedFood || '' })}
                 </p>
               </div>
@@ -1265,18 +1265,21 @@ export function InsightsView({
           <motion.section
             {...motionProps}
             data-testid="insights-empty-today"
-            className="bg-[#0E241B] border border-[#153427] rounded-2xl p-5 space-y-3.5"
+            className="bg-[#121619] border border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-4"
           >
-            <div className="space-y-1.5">
+            <div className="space-y-2">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                {lang === 'fr' ? 'APERÇU' : 'OVERVIEW'}
+              </p>
               <h1
                 data-testid="weekly-insight-headline"
-                className="text-lg sm:text-xl font-extrabold tracking-tight text-[#F4F7F5] leading-snug"
+                className="font-display text-xl sm:text-2xl font-extrabold tracking-[-0.02em] text-[#F8FAFC] leading-snug"
               >
                 {emptyStateHeading}
               </h1>
               <p
                 data-testid="insights-missing-info"
-                className="text-xs sm:text-[13px] text-[#9BB5A8] leading-relaxed"
+                className="text-[13px] text-[#94A3B8] leading-relaxed"
               >
                 {emptyStateExplanation}
               </p>
@@ -1302,13 +1305,16 @@ export function InsightsView({
             <motion.section
               {...motionProps}
               data-testid="insights-hero-takeaway"
-              className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+              className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
             >
-              {/* Metadata Tag */}
+              {/* Eyebrow + Metadata Tag */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#133024] border border-[#1D4434] px-3 py-1 text-[11px] font-semibold text-[#F4F7F5] tabular-nums">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                  {lang === 'fr' ? 'RÉSUMÉ' : 'SUMMARY'}
+                </span>
+                <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#0B0E11] border border-white/[0.08] px-3 py-1 text-[11px] font-semibold text-[#CBD5E1] tabular-nums">
                   <span>{headerProgressLabel}</span>
-                  <span aria-hidden="true" className="text-[#9BB5A8]">·</span>
+                  <span aria-hidden="true" className="text-[#64748B]">·</span>
                   <span>
                     {loggedDaysCount}{' '}
                     {loggedDaysCount === 1
@@ -1321,7 +1327,7 @@ export function InsightsView({
                   </span>
                   {weeklyInsight.explicitGoal && weeklyInsight.translatedGoal && (
                     <>
-                      <span aria-hidden="true" className="text-[#9BB5A8]">·</span>
+                      <span aria-hidden="true" className="text-[#64748B]">·</span>
                       <span data-testid="weekly-insight-goal-badge" className="text-[#34D399]">
                         {lang === 'fr' ? 'Objectif :' : 'Goal:'} {weeklyInsight.translatedGoal}
                       </span>
@@ -1331,17 +1337,17 @@ export function InsightsView({
               </div>
 
               {/* Primary Cumulative Headline + Logged Pace Subtitle (Zero Target/Budget) */}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <h1
                   data-testid="insights-cumulative-headline"
-                  className="text-[21px] sm:text-2xl font-extrabold tracking-tight text-[#F4F7F5] leading-snug tabular-nums"
+                  className="font-display text-[24px] sm:text-[28px] font-black tracking-[-0.025em] text-[#F8FAFC] leading-[1.15] tabular-nums"
                 >
                   {heroCumulativeHeadline}
                 </h1>
 
                 <p
                   data-testid="insights-logged-estimate-line"
-                  className="text-xs sm:text-[13px] font-medium text-[#9BB5A8] tabular-nums"
+                  className="text-[13px] font-medium text-[#94A3B8] tabular-nums"
                 >
                   {timeWindow === 'today'
                     ? lang === 'fr'
@@ -1358,9 +1364,9 @@ export function InsightsView({
                 data-testid="insights-kpi-strip"
                 className="grid grid-cols-3 gap-2 sm:gap-2.5 tabular-nums"
               >
-                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
+                    <span className="font-display text-[17px] sm:text-[20px] font-extrabold tracking-tight text-[#F8FAFC] truncate">
                       {loggedDaysCount} / {windowDaysCount}
                     </span>
                     <span
@@ -1370,18 +1376,23 @@ export function InsightsView({
                       <Check className="w-2.5 h-2.5 stroke-[3.2]" />
                     </span>
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.03em] text-[#8E9BA8] mt-1.5 leading-tight">
                     {lang === 'fr' ? 'Jours suivis' : 'Days Logged'}
                   </span>
                 </div>
 
-                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
-                  <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
+                <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                  <span className="font-display text-[17px] sm:text-[20px] font-extrabold tracking-tight text-[#F8FAFC] whitespace-nowrap">
                     {avgLoggedDayCalories !== null
-                      ? `${displayCalories.toLocaleString('en-US')} kcal`
+                      ? `${displayCalories.toLocaleString('en-US')}`
                       : '—'}
+                    {avgLoggedDayCalories !== null && (
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-[#8E9BA8] ml-0.5">
+                        kcal
+                      </span>
+                    )}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.03em] text-[#8E9BA8] mt-1.5 leading-tight">
                     {windowDaysCount === 1
                       ? lang === 'fr'
                         ? 'Enregistré'
@@ -1392,11 +1403,14 @@ export function InsightsView({
                   </span>
                 </div>
 
-                <div className="bg-[#0A1D15] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
-                  <span className="text-sm sm:text-base font-extrabold text-[#F4F7F5] truncate">
-                    {totalWindowCalories.toLocaleString('en-US')} kcal
+                <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                  <span className="font-display text-[17px] sm:text-[20px] font-extrabold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+                    {totalWindowCalories.toLocaleString('en-US')}
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-[#8E9BA8] ml-0.5">
+                      kcal
+                    </span>
                   </span>
-                  <span className="text-[10px] sm:text-[11px] font-medium text-[#9BB5A8] mt-1 truncate">
+                  <span className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.03em] text-[#8E9BA8] mt-1.5 leading-tight">
                     {lang === 'fr' ? 'Total suivi' : 'Total Logged'}
                   </span>
                 </div>
@@ -1406,11 +1420,11 @@ export function InsightsView({
               {weeklyInsight.matchedMealsCount === 0 ? (
                 <div
                   data-testid="insights-no-recommendation-card"
-                  className="bg-[#0A1D15] rounded-xl p-3.5 space-y-2"
+                  className="bg-[#0B0E11] border border-white/[0.06] border-l-2 border-l-[#64748B] rounded-xl p-3.5 space-y-2"
                 >
                   <p
                     data-testid="weekly-insight-summary"
-                    className="text-xs text-[#9BB5A8] leading-relaxed"
+                    className="text-[13px] text-[#CBD5E1] leading-relaxed"
                   >
                     {conciseObservation}
                   </p>
@@ -1418,18 +1432,18 @@ export function InsightsView({
               ) : (
                 <p
                   data-testid="weekly-insight-summary"
-                  className="bg-[#0A1D15] rounded-xl px-3.5 py-2.5 text-xs text-[#CBE0D5] leading-relaxed"
+                  className="bg-[#0B0E11] border border-white/[0.06] border-l-2 border-l-[#34D399] rounded-xl px-3.5 py-3 text-[13px] text-[#E2E8F0] leading-relaxed"
                 >
                   {conciseObservation}
                 </p>
               )}
 
               {/* Plain Meal Count Summary (zero technical jargon in primary view) */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5 text-[11px] text-[#9BB5A8] tabular-nums">
-                <span data-testid="weekly-insight-headline" className="font-semibold text-[#CBE0D5]">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5 text-[11px] text-[#8E9BA8] tabular-nums">
+                <span data-testid="weekly-insight-headline" className="font-semibold text-[#CBD5E1]">
                   {plainHeadline}
                 </span>
-                <span className="text-[#88A597]">
+                <span className="text-[#8E9BA8]">
                   {weeklyInsight.windowLabel} · {loggedDaysCount}/{windowDaysCount}{' '}
                   {lang === 'fr' ? 'j' : 'd'}
                 </span>
@@ -1437,7 +1451,7 @@ export function InsightsView({
 
               {/* Reversible "Finished logging for today" control + Personal Daily Reference ONLY when explicitly finished */}
               {todayLogs.length > 0 && (
-                <div className="pt-2 border-t border-[#153427] space-y-2.5">
+                <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
@@ -1447,7 +1461,7 @@ export function InsightsView({
                       className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors ${
                         isTodayFinished
                           ? 'bg-[#34D399]/15 border-[#34D399]/60 text-[#34D399]'
-                          : 'bg-[#0A1D15] border-[#1D4434] text-[#CBE0D5] hover:border-[#34D399]/50'
+                          : 'bg-[#0B0E11] border-white/[0.12] text-[#E2E8F0] hover:border-[#34D399]/50'
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -1478,10 +1492,10 @@ export function InsightsView({
                   {completedTodayComparison.isComparable && completedTodayComparison.referenceCalories !== null && (
                     <div
                       data-testid="insights-completed-day-progress"
-                      className="bg-[#0A1D15] border border-[#1D4434] rounded-xl p-3 space-y-2"
+                      className="bg-[#0B0E11] border border-white/[0.08] rounded-xl p-3 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                        <span className="font-bold text-[#F4F7F5]">
+                        <span className="font-bold text-[#F8FAFC]">
                           {lang === 'fr' ? 'Bilan de journée terminée' : 'Finished day check-in'}
                         </span>
                         <span className="font-extrabold text-[#34D399]">
@@ -1489,7 +1503,7 @@ export function InsightsView({
                           {completedTodayComparison.referenceCalories.toLocaleString('en-US')} kcal
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#132E22] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-[#34D399] transition-all duration-300"
                           style={{
@@ -1498,7 +1512,7 @@ export function InsightsView({
                         />
                       </div>
                       {completedTodayComparison.plainSummary && (
-                        <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                        <p className="text-[11px] text-[#94A3B8] leading-snug">
                           {completedTodayComparison.plainSummary}
                         </p>
                       )}
@@ -1508,7 +1522,7 @@ export function InsightsView({
                   {isTodayFinished && !completedTodayComparison.isComparable && (
                     <p
                       data-testid="insights-finished-no-personal-ref"
-                      className="text-[11px] text-[#9BB5A8] leading-snug"
+                      className="text-[11px] text-[#94A3B8] leading-snug"
                     >
                       {profileEvaluation.explanation}
                     </p>
@@ -1517,24 +1531,31 @@ export function InsightsView({
               )}
             </motion.section>
 
-            {/* SECTION 2: YOUR DAILY COACH (What I noticed / Why it matters / One thing you can try) */}
+            {/* SECTION 2: YOUR DAILY COACH (Distinct Cool Indigo-Slate Guidance Card) */}
             <section
               data-testid="insights-daily-coach-card"
-              className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+              className="bg-[#131722] border border-[#818CF8]/25 rounded-2xl p-4 sm:p-5 space-y-3.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-                  <h2 className="text-base font-extrabold text-[#F4F7F5]">
-                    {lang === 'fr' ? 'Votre Coach du Jour' : 'Your Daily Coach'}
-                  </h2>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-[#818CF8]/15 border border-[#818CF8]/25 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4 text-[#A5B4FC]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#A5B4FC] leading-none">
+                      {lang === 'fr' ? 'COACH DU JOUR' : 'DAILY COACH'}
+                    </p>
+                    <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC] leading-tight mt-0.5 truncate">
+                      {lang === 'fr' ? 'Votre Coach du Jour' : 'Your Daily Coach'}
+                    </h2>
+                  </div>
                 </div>
                 <button
                   type="button"
                   data-testid="coach-ai-enhance-btn"
                   disabled={aiCoachLoading}
                   onClick={handleRequestAiCoach}
-                  className="min-h-[32px] px-2.5 py-1 rounded-xl bg-[#0A1D15] border border-[#1D4434] hover:border-[#34D399]/60 text-[11px] font-bold text-[#34D399] inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                  className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#0D1018] border border-[#818CF8]/30 hover:border-[#A5B4FC]/60 text-[11px] font-bold text-[#C7D2FE] inline-flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0"
                 >
                   {!isPro && onRequestUpgrade ? (
                     <Lock className="w-3 h-3 text-amber-400 shrink-0" />
@@ -1557,47 +1578,52 @@ export function InsightsView({
                 </button>
               </div>
 
-              <div className="space-y-2.5 bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5">
-                <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#34D399]">
-                    {lang === 'fr' ? 'Ce que j’ai remarqué' : 'What I noticed'}
-                  </p>
-                  <p className="text-xs sm:text-[13px] text-[#F4F7F5] leading-relaxed mt-0.5">
-                    {activeCoach.whatINoticed}
-                  </p>
+              <div className="space-y-3">
+                <div className="bg-[#0D1018] border border-white/[0.06] rounded-xl px-3.5 py-3 space-y-2.5">
+                  <div>
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#34D399] inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
+                      <span>{lang === 'fr' ? 'Ce que j’ai remarqué' : 'What I noticed'}</span>
+                    </p>
+                    <p className="text-[13.5px] font-semibold text-[#F8FAFC] leading-relaxed mt-1">
+                      {activeCoach.whatINoticed}
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-white/[0.06]">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#A5B4FC] inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#818CF8]" aria-hidden="true" />
+                      <span>{lang === 'fr' ? 'Pourquoi c’est utile' : 'Why it matters'}</span>
+                    </p>
+                    <p className="text-[12.5px] text-[#CBD5E1] leading-relaxed mt-1">
+                      {activeCoach.whyItMatters}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9BB5A8]">
-                    {lang === 'fr' ? 'Pourquoi c’est utile' : 'Why it matters'}
-                  </p>
-                  <p className="text-xs text-[#CBE0D5] leading-relaxed mt-0.5">
-                    {activeCoach.whyItMatters}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#F59E0B]">
+
+                <div className="bg-[#F59E0B]/[0.09] border border-[#F59E0B]/25 rounded-xl px-3.5 py-2.5">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#FBBF24]">
                     {lang === 'fr' ? 'Une idée à essayer' : 'One thing you can try'}
                   </p>
-                  <p className="text-xs text-[#F4F7F5] font-medium leading-relaxed mt-0.5">
+                  <p className="text-[13px] text-[#FEF3C7] font-semibold leading-relaxed mt-1">
                     {activeCoach.oneThingToTry}
                   </p>
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#9BB5A8] leading-snug">
+              <p className="text-[11px] text-[#8E9BA8] leading-snug">
                 {lang === 'fr'
                   ? 'Optionnel : Google Gemini AI reformule ce résumé avec vos totaux et plats fréquents uniquement (sans nom ni e-mail).'
                   : 'Optional: Google Gemini AI rephrases this summary using only counts and frequent dish names (no name or email).'}
               </p>
 
               {aiCoachNotice && (
-                <p data-testid="coach-ai-fallback-notice" role="status" aria-live="polite" className="text-[11px] text-[#9BB5A8]">
+                <p data-testid="coach-ai-fallback-notice" role="status" aria-live="polite" className="text-[11px] text-[#CBD5E1]">
                   {aiCoachNotice}
                 </p>
               )}
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="text-[11px] text-[#9BB5A8]">
+                <span className="text-[11px] text-[#94A3B8]">
                   {lang === 'fr' ? 'Ce conseil vous est utile ?' : 'Was this helpful?'}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -1609,7 +1635,7 @@ export function InsightsView({
                     className={`min-h-[34px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
                       activeCoachVote === 'helpful'
                         ? 'bg-[#34D399] text-[#071610] border-[#34D399]'
-                        : 'bg-[#0A1D15] text-[#CBE0D5] border-[#153427] hover:border-[#34D399]/50'
+                        : 'bg-[#0D1018] text-[#CBD5E1] border-white/[0.1] hover:border-[#34D399]/50'
                     }`}
                   >
                     <ThumbsUp className="w-3 h-3" />
@@ -1623,7 +1649,7 @@ export function InsightsView({
                     className={`min-h-[34px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
                       activeCoachVote === 'not_helpful'
                         ? 'bg-amber-400/20 text-amber-200 border-amber-400/50'
-                        : 'bg-[#0A1D15] text-[#9BB5A8] border-[#153427] hover:border-amber-400/40'
+                        : 'bg-[#0D1018] text-[#94A3B8] border-white/[0.1] hover:border-amber-400/40'
                     }`}
                   >
                     <ThumbsDown className="w-3 h-3" />
@@ -1637,18 +1663,21 @@ export function InsightsView({
             {timeWindow === 'today' ? (
               <section
                 data-testid="insights-today-meals-list"
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+                className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-0.5">
-                    <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                      {lang === 'fr' ? 'JOURNAL' : 'LOG'}
+                    </p>
+                    <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC]">
                       {lang === 'fr' ? 'Repas enregistrés aujourd’hui' : 'Today’s Logged Meals'}
                     </h2>
-                    <p className="text-xs text-[#9BB5A8] tabular-nums">
+                    <p className="text-xs text-[#94A3B8] tabular-nums">
                       {windowDaySlots[0]?.fullLabel}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#0B0E11] border border-white/[0.08] text-xs font-bold text-[#F8FAFC] tabular-nums shrink-0">
                     {loggedMealsCount}{' '}
                     {loggedMealsCount === 1 ? t('unit_meal') : t('unit_meals')}
                   </span>
@@ -1662,9 +1691,9 @@ export function InsightsView({
                     data-date-key={windowDaySlots[0].dateKey}
                     aria-pressed={selectedDaySlot?.dateKey === windowDaySlots[0].dateKey}
                     onClick={() => setSelectedDateKey(windowDaySlots[0].dateKey)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#0A1D15] border border-[#34D399]/50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
+                    className="w-full min-h-[44px] rounded-xl bg-[#0B0E11] border border-[#34D399]/40 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
                   >
-                    <span className="text-xs font-bold text-[#F4F7F5]">{windowDaySlots[0].fullLabel}</span>
+                    <span className="text-xs font-bold text-[#F8FAFC]">{windowDaySlots[0].fullLabel}</span>
                     <span className="text-xs font-extrabold text-[#34D399] tabular-nums">
                       {windowDaySlots[0].calories?.toLocaleString('en-US')} kcal · {windowDaySlots[0].mealCount}{' '}
                       {windowDaySlots[0].mealCount === 1 ? t('unit_meal') : t('unit_meals')}
@@ -1676,14 +1705,15 @@ export function InsightsView({
                   {windowDaySlots[0]?.meals.map(meal => (
                     <li
                       key={meal.id}
-                      className="bg-[#0A1D15] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-[#F4F7F5] truncate">{meal.name}</p>
-                        <p className="text-[11px] text-[#9BB5A8]">{formatMealCategoryLabel(meal.mealCategory, lang)}</p>
+                        <p className="text-sm font-bold text-[#F8FAFC] truncate">{meal.name}</p>
+                        <p className="text-[11px] text-[#8E9BA8]">{formatMealCategoryLabel(meal.mealCategory, lang)}</p>
                       </div>
-                      <span className="text-xs font-bold text-[#34D399] tabular-nums shrink-0">
-                        ~{Math.round(meal.calories)} kcal
+                      <span className="text-xs font-extrabold text-[#F8FAFC] tabular-nums shrink-0">
+                        ~{Math.round(meal.calories)}{' '}
+                        <span className="text-[10.5px] font-semibold text-[#8E9BA8]">kcal</span>
                       </span>
                     </li>
                   ))}
@@ -1692,11 +1722,14 @@ export function InsightsView({
             ) : (
               <section
                 data-testid="insights-7day-timeline"
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+                className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-0.5">
-                    <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                      {lang === 'fr' ? 'RYTHME' : 'RHYTHM'}
+                    </p>
+                    <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC]">
                       {timeWindow === '30d'
                         ? lang === 'fr'
                           ? 'Activité enregistrée sur 30 jours'
@@ -1709,13 +1742,13 @@ export function InsightsView({
                         ? 'Activité enregistrée sur 7 jours'
                         : '7-Day Logged Activity'}
                     </h2>
-                    <p className="text-xs text-[#9BB5A8]">
+                    <p className="text-xs text-[#94A3B8]">
                       {lang === 'fr'
                         ? 'Touchez un jour pour voir ses repas enregistrés'
                         : 'Tap any day bar to inspect its logged entries'}
                     </p>
                   </div>
-                  <span className="text-[11px] font-bold text-[#34D399] tabular-nums shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#0B0E11] border border-white/[0.08] text-[11px] font-extrabold text-[#34D399] tabular-nums shrink-0">
                     {loggedDaysCount}/{windowDaysCount}
                   </span>
                 </div>
@@ -1724,20 +1757,20 @@ export function InsightsView({
                 {twoWeekSplit && (
                   <div
                     data-testid="insights-14d-trend-card"
-                    className="bg-[#0A1D15] rounded-xl p-3 space-y-2"
+                    className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-bold">
                       <span className="inline-flex items-center gap-1.5 text-[#34D399]">
                         <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{lang === 'fr' ? 'Rythme sur 2 semaines' : 'Two-week logging rhythm'}</span>
                       </span>
-                      <span data-testid="insights-habit-status" className="text-[#F4F7F5] tabular-nums">
+                      <span data-testid="insights-habit-status" className="text-[#F8FAFC] tabular-nums">
                         {lang === 'fr'
                           ? `S1 ${twoWeekSplit.week1LoggedCount}/7 · S2 ${twoWeekSplit.week2LoggedCount}/7`
                           : `W1 ${twoWeekSplit.week1LoggedCount}/7 · W2 ${twoWeekSplit.week2LoggedCount}/7`}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#9BB5A8] leading-snug">{twoWeekSplit.habitShiftNote}</p>
+                    <p className="text-[11px] text-[#94A3B8] leading-snug">{twoWeekSplit.habitShiftNote}</p>
                   </div>
                 )}
 
@@ -1788,27 +1821,27 @@ export function InsightsView({
                                   : `${day.fullLabel}: ${lang === 'fr' ? 'aucune entrée (inconnu)' : 'no entries (unknown)'}`
                               }
                               className={`flex flex-col items-center justify-end h-full min-w-0 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] transition-opacity ${
-                                isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
+                                isSelected ? 'opacity-100' : 'opacity-90 hover:opacity-100'
                               }`}
                             >
                               {day.isLoggedDay && day.calories !== null ? (
                                 <>
                                   {timeWindow === '7d' && (
-                                    <span className="text-[9px] sm:text-[10px] font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap mb-1 leading-none">
+                                    <span className="text-[10px] font-bold text-[#F8FAFC] tabular-nums whitespace-nowrap mb-1 leading-none">
                                       {day.calories.toLocaleString('en-US')}
                                     </span>
                                   )}
                                   <div
                                     className={`w-full rounded-t-md transition-all flex items-center justify-center ${
                                       isSelected
-                                        ? 'bg-[#34D399] ring-2 ring-[#F4F7F5]/75'
-                                        : 'bg-[#34D399]/75'
+                                        ? 'bg-[#34D399] ring-2 ring-[#F8FAFC]/85'
+                                        : 'bg-[#34D399]/80'
                                     }`}
                                     style={{ height: `${barHeightPct}%`, minHeight: '22px' }}
                                   >
                                     {timeWindow === '7d' && (
                                       <span
-                                        className="w-3.5 h-3.5 rounded-full bg-[#071610] text-[#34D399] inline-flex items-center justify-center shrink-0"
+                                        className="w-3.5 h-3.5 rounded-full bg-[#0B0E11] text-[#34D399] inline-flex items-center justify-center shrink-0"
                                         aria-hidden="true"
                                       >
                                         <Check className="w-2.5 h-2.5 stroke-[3.2]" />
@@ -1820,12 +1853,12 @@ export function InsightsView({
                                 <div
                                   className={`w-full h-[24px] rounded-md border border-dashed flex items-center justify-center px-0.5 ${
                                     isSelected
-                                      ? 'border-[#34D399] bg-[#133024]'
-                                      : 'border-[#4A7C66] bg-[#0A1D15]/45'
+                                      ? 'border-[#34D399] bg-[#182220]'
+                                      : 'border-slate-600/55 bg-[#0B0E11]'
                                   }`}
                                 >
                                   {timeWindow !== '30d' && (
-                                    <span className="text-[8px] font-medium text-[#8BA699] truncate">—</span>
+                                    <span className="text-[8px] font-medium text-[#64748B] truncate">—</span>
                                   )}
                                 </div>
                               )}
@@ -1839,17 +1872,17 @@ export function InsightsView({
                     <div
                       className={
                         timeWindow === '30d'
-                          ? 'border-t border-[#1A3B2C] pt-1.5 flex items-center justify-between text-[10px] text-[#9BB5A8] tabular-nums'
+                          ? 'border-t border-white/[0.1] pt-1.5 flex items-center justify-between text-[10px] text-[#94A3B8] tabular-nums'
                           : timeWindow === '14d'
-                          ? 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1'
-                          : 'border-t border-[#1A3B2C] pt-1.5 grid grid-cols-7 gap-1.5 sm:gap-2'
+                          ? 'border-t border-white/[0.1] pt-1.5 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1'
+                          : 'border-t border-white/[0.1] pt-1.5 grid grid-cols-7 gap-1.5 sm:gap-2'
                       }
                     >
                       {timeWindow === '30d' ? (
                         <>
                           <span>{windowDaySlots[0]?.fullLabel}</span>
                           <span>{windowDaySlots[14]?.fullLabel}</span>
-                          <span className="font-bold text-[#F4F7F5]">{windowDaySlots[29]?.fullLabel}</span>
+                          <span className="font-bold text-[#F8FAFC]">{windowDaySlots[29]?.fullLabel}</span>
                         </>
                       ) : (
                         windowDaySlots.map(day => {
@@ -1861,8 +1894,8 @@ export function InsightsView({
                                 isSelected
                                   ? 'text-[#34D399] font-bold'
                                   : day.isToday
-                                  ? 'text-[#F4F7F5] font-bold'
-                                  : 'text-[#9BB5A8]'
+                                  ? 'text-[#F8FAFC] font-bold'
+                                  : 'text-[#8E9BA8]'
                               }`}
                             >
                               {timeWindow === '14d' ? day.compactNumber : day.shortLabel}
@@ -1879,17 +1912,17 @@ export function InsightsView({
                   <div
                     data-testid="insights-selected-day-detail"
                     data-date-key={selectedDaySlot.dateKey}
-                    className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3 space-y-2"
+                    className="bg-[#0B0E11] border border-white/[0.08] rounded-xl p-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                      <span className="font-bold text-[#F4F7F5]">{selectedDaySlot.fullLabel}</span>
+                      <span className="font-bold text-[#F8FAFC]">{selectedDaySlot.fullLabel}</span>
                       {selectedDaySlot.isLoggedDay && selectedDaySlot.calories !== null ? (
                         <span className="font-extrabold text-[#34D399]">
                           ~{selectedDaySlot.calories.toLocaleString('en-US')} kcal · {selectedDaySlot.mealCount}{' '}
                           {selectedDaySlot.mealCount === 1 ? t('unit_meal') : t('unit_meals')}
                         </span>
                       ) : (
-                        <span className="font-semibold text-[#9BB5A8]">
+                        <span className="font-semibold text-[#94A3B8]">
                           {lang === 'fr' ? 'Aucune entrée enregistrée' : 'No entries logged'}
                         </span>
                       )}
@@ -1900,16 +1933,16 @@ export function InsightsView({
                         {selectedDaySlot.meals.slice(0, 4).map(meal => (
                           <li
                             key={meal.id}
-                            className="flex items-center justify-between gap-2 text-[11px] text-[#CBE0D5]"
+                            className="flex items-center justify-between gap-2 text-xs text-[#CBD5E1]"
                           >
                             <span className="truncate">{meal.name}</span>
-                            <span className="text-[#9BB5A8] tabular-nums shrink-0">
+                            <span className="text-[#94A3B8] font-medium tabular-nums shrink-0">
                               ~{Math.round(meal.calories)} kcal
                             </span>
                           </li>
                         ))}
                         {selectedDaySlot.meals.length > 4 && (
-                          <li className="text-[11px] font-medium text-[#8BA699] pt-0.5 tabular-nums">
+                          <li className="text-[11px] font-medium text-[#8E9BA8] pt-0.5 tabular-nums">
                             {lang === 'fr'
                               ? `+${selectedDaySlot.meals.length - 4} autre(s)`
                               : `+${selectedDaySlot.meals.length - 4} more`}
@@ -1917,7 +1950,7 @@ export function InsightsView({
                         )}
                       </ul>
                     ) : (
-                      <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                      <p className="text-[11px] text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Les jours sans entrée restent inconnus et ne sont jamais comptés comme 0 kcal.'
                           : 'Unlogged days remain unknown and are never counted as 0 kcal.'}
@@ -1929,7 +1962,7 @@ export function InsightsView({
                 {/* Honest Unlogged Caption (Zero deficit / budget language) */}
                 <p
                   data-testid="insights-chart-caption"
-                  className="text-[11px] text-[#9BB5A8] leading-snug tabular-nums"
+                  className="text-[11px] text-[#8E9BA8] leading-snug tabular-nums"
                 >
                   {unloggedDaysCount > 0
                     ? lang === 'fr'
@@ -1949,13 +1982,16 @@ export function InsightsView({
             {/* CARD 3: NUTRIENT ENERGY SHARE (4/4/9 KCAL/G; NEVER COUNTS MISSING NUTRIENTS AS 0G OR DIAGNOSES LOW INTAKE) */}
             <section
               data-testid="insights-nutrient-balance-card"
-              className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+              className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5"
             >
               <div className="space-y-0.5">
-                <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                  {lang === 'fr' ? 'MACRONUTRIMENTS' : 'MACRO MIX'}
+                </p>
+                <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC]">
                   {lang === 'fr' ? 'Répartition Énergétique des Macros' : 'Macro Energy Share'}
                 </h2>
-                <p data-testid="insights-macro-scope" className="text-xs text-[#9BB5A8]">
+                <p data-testid="insights-macro-scope" className="text-xs text-[#94A3B8]">
                   {lang === 'fr'
                     ? 'Part énergétique de vos repas enregistrés'
                     : 'Energy share from your logged meals'}
@@ -1966,72 +2002,78 @@ export function InsightsView({
                 <>
                   <div
                     data-testid="insights-macro-segmented-bar"
-                    className="w-full h-2.5 rounded-full overflow-hidden flex bg-[#0A1D15] gap-0.5"
+                    className="w-full h-3 rounded-full overflow-hidden flex bg-[#0B0E11] gap-0.5 p-0.5"
                     role="img"
                     aria-label={`${t('carbs')} ${macroBreakdown.carbsPct}%, ${t('protein')} ${macroBreakdown.proteinPct}%, ${t('fat')} ${macroBreakdown.fatPct}%`}
                   >
                     {macroBreakdown.carbsPct > 0 && (
-                      <div className="h-full bg-[#34D399]" style={{ width: `${macroBreakdown.carbsPct}%` }} />
+                      <div className="h-full rounded-l-full bg-[#34D399]" style={{ width: `${macroBreakdown.carbsPct}%` }} />
                     )}
                     {macroBreakdown.proteinPct > 0 && (
                       <div className="h-full bg-[#F59E0B]" style={{ width: `${macroBreakdown.proteinPct}%` }} />
                     )}
                     {macroBreakdown.fatPct > 0 && (
-                      <div className="h-full bg-[#38BDF8]" style={{ width: `${macroBreakdown.fatPct}%` }} />
+                      <div className="h-full rounded-r-full bg-[#38BDF8]" style={{ width: `${macroBreakdown.fatPct}%` }} />
                     )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 sm:gap-2.5 tabular-nums">
                     <div
                       data-testid="insights-macro-carbs"
-                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                      className="bg-[#0B0E11] border border-white/[0.06] border-t-2 border-t-[#34D399] rounded-xl p-2.5 sm:p-3 space-y-1.5 min-w-0"
                     >
-                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {t('carbs')} · {macroBreakdown.carbsPct}%
+                      <div className="flex flex-col items-start gap-1 min-w-0">
+                        <span className="text-[10.5px] font-semibold text-[#94A3B8] truncate w-full">
+                          {t('carbs')}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#34D399]/15 text-[10px] font-extrabold text-[#6EE7B7]">
+                          {macroBreakdown.carbsPct}%
                         </span>
                       </div>
-                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                      <p className="font-display text-lg sm:text-xl font-black text-[#F8FAFC] leading-none">
                         ~{macroBreakdown.avgCarbsGrams}g
                       </p>
-                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                      <p className="text-[10px] text-[#8E9BA8] leading-snug">
                         {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
                       </p>
                     </div>
 
                     <div
                       data-testid="insights-macro-protein"
-                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                      className="bg-[#0B0E11] border border-white/[0.06] border-t-2 border-t-[#F59E0B] rounded-xl p-2.5 sm:p-3 space-y-1.5 min-w-0"
                     >
-                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {t('protein')} · {macroBreakdown.proteinPct}%
+                      <div className="flex flex-col items-start gap-1 min-w-0">
+                        <span className="text-[10.5px] font-semibold text-[#94A3B8] truncate w-full">
+                          {t('protein')}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#F59E0B]/15 text-[10px] font-extrabold text-[#FCD34D]">
+                          {macroBreakdown.proteinPct}%
                         </span>
                       </div>
-                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                      <p className="font-display text-lg sm:text-xl font-black text-[#F8FAFC] leading-none">
                         ~{macroBreakdown.avgProteinGrams}g
                       </p>
-                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                      <p className="text-[10px] text-[#8E9BA8] leading-snug">
                         {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
                       </p>
                     </div>
 
                     <div
                       data-testid="insights-macro-fat"
-                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-2.5 sm:p-3 space-y-1 min-w-0"
+                      className="bg-[#0B0E11] border border-white/[0.06] border-t-2 border-t-[#38BDF8] rounded-xl p-2.5 sm:p-3 space-y-1.5 min-w-0"
                     >
-                      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#9BB5A8] truncate">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {t('fat')} · {macroBreakdown.fatPct}%
+                      <div className="flex flex-col items-start gap-1 min-w-0">
+                        <span className="text-[10.5px] font-semibold text-[#94A3B8] truncate w-full">
+                          {t('fat')}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#38BDF8]/15 text-[10px] font-extrabold text-[#7DD3FC]">
+                          {macroBreakdown.fatPct}%
                         </span>
                       </div>
-                      <p className="text-base sm:text-lg font-extrabold text-[#F4F7F5]">
+                      <p className="font-display text-lg sm:text-xl font-black text-[#F8FAFC] leading-none">
                         ~{macroBreakdown.avgFatGrams}g
                       </p>
-                      <p className="text-[10px] text-[#9BB5A8] leading-snug">
+                      <p className="text-[10px] text-[#8E9BA8] leading-snug">
                         {lang === 'fr' ? 'moy. / repas' : 'avg / meal'}
                       </p>
                     </div>
@@ -2040,7 +2082,7 @@ export function InsightsView({
               ) : (
                 <p
                   data-testid="insights-missing-macros-only"
-                  className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3.5 py-2.5 text-xs text-[#9BB5A8] leading-relaxed"
+                  className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3.5 py-2.5 text-xs text-[#94A3B8] leading-relaxed"
                 >
                   {lang === 'fr'
                     ? 'Les détails de macronutriments manquent pour ces repas enregistrés — les valeurs manquantes restent inconnues et ne sont pas comptées comme 0 g.'
@@ -2051,7 +2093,7 @@ export function InsightsView({
               {macroBreakdown.hasMacroData && macroBreakdown.missingMacroMealsCount > 0 && (
                 <p
                   data-testid="insights-missing-macros-note"
-                  className="text-[11px] text-[#9BB5A8] leading-snug"
+                  className="text-[11px] text-[#8E9BA8] leading-snug"
                 >
                   {lang === 'fr'
                     ? `${macroBreakdown.missingMacroMealsCount} repas enregistré(s) sans détail de macros exclu(s) du calcul (jamais compté(s) comme 0 g).`
@@ -2066,34 +2108,61 @@ export function InsightsView({
             {topCalorieDrivers.length > 0 && (
               <section
                 data-testid="insights-top-dishes-card"
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3.5"
+                className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5"
               >
                 <div className="space-y-0.5">
-                  <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                    {lang === 'fr' ? 'CONTRIBUTEURS' : 'TOP SOURCES'}
+                  </p>
+                  <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC]">
                     {lang === 'fr' ? 'Principales Sources de Calories' : 'Top Calorie Drivers'}
                   </h2>
-                  <p className="text-xs text-[#9BB5A8]">
+                  <p className="text-xs text-[#94A3B8]">
                     {lang === 'fr'
                       ? 'Part des calories enregistrées sur cette période'
                       : 'Share of logged calories in this window'}
                   </p>
                 </div>
 
-                <ul className="space-y-3.5">
-                  {topCalorieDrivers.map(dish => (
-                    <li key={dish.name} className="space-y-1.5">
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-2 text-xs sm:text-[13px]">
-                        <span className="font-bold text-[#F4F7F5] truncate">{dish.name}</span>
-                        <span className="text-[#9BB5A8] font-medium tabular-nums whitespace-nowrap">
-                          {dish.count}× · {dish.roundedCalories.toLocaleString('en-US')} kcal
-                        </span>
-                        <span className="font-bold text-[#F4F7F5] tabular-nums whitespace-nowrap">
-                          {dish.sharePct.toFixed(1)}% {lang === 'fr' ? 'du total' : 'of total'}
+                <ul className="space-y-3">
+                  {topCalorieDrivers.map((dish, idx) => (
+                    <li
+                      key={dish.name}
+                      className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-3 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={`w-6 h-6 rounded-lg text-[11px] font-black tabular-nums flex items-center justify-center shrink-0 mt-0.5 ${
+                              idx === 0
+                                ? 'bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FBBF24]'
+                                : 'bg-white/[0.06] border border-white/[0.08] text-[#CBD5E1]'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-bold text-[#F8FAFC] leading-snug truncate">
+                              {dish.name}
+                            </p>
+                            <p className="text-[11px] font-medium text-[#8E9BA8] tabular-nums">
+                              {dish.count}× · {dish.roundedCalories.toLocaleString('en-US')} kcal
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`font-display text-sm font-black tabular-nums whitespace-nowrap shrink-0 ${
+                            idx === 0 ? 'text-[#FBBF24]' : 'text-[#F8FAFC]'
+                          }`}
+                        >
+                          {dish.sharePct.toFixed(1)}%
+                          <span className="sr-only"> {lang === 'fr' ? 'du total' : 'of total'}</span>
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#132E22] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#34D399]"
+                          className={`h-full rounded-full ${idx === 0 ? 'bg-[#F59E0B]' : 'bg-[#34D399]'}`}
                           style={{ width: `${Math.max(4, Math.min(100, dish.sharePct))}%` }}
                         />
                       </div>
@@ -2108,35 +2177,50 @@ export function InsightsView({
               <section
                 data-testid="insights-local-idea-card"
                 data-idea-kind={localMealIdea.kind}
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+                className="bg-[#171513] border border-[#F59E0B]/25 rounded-2xl p-4 sm:p-5 space-y-3"
               >
                 {localMealIdea.kind === 'swap' ? (
                   <div data-testid="insights-smart-swap-card" className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Lightbulb className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
-                      <h2 className="text-base font-extrabold text-[#F4F7F5]">
-                        {localMealIdea.title}
-                      </h2>
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/25 flex items-center justify-center shrink-0">
+                        <Lightbulb className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#FBBF24] leading-none">
+                          {lang === 'fr' ? 'ALTERNATIVE LOCALE' : 'SMART SWAP'}
+                        </p>
+                        <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC] leading-tight mt-0.5">
+                          {localMealIdea.title}
+                        </h2>
+                      </div>
                     </div>
 
-                    <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5 space-y-3">
-                      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs sm:text-[13px] font-bold text-[#F4F7F5] leading-snug">
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+                        <div className="min-w-0 rounded-xl bg-[#0E0D0C] border border-white/[0.06] p-3 space-y-1 flex flex-col justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#8E9BA8]">
+                            {lang === 'fr' ? 'Actuel' : 'Instead of'}
+                          </span>
+                          <p className="text-[12.5px] font-bold text-[#CBD5E1] leading-snug">
                             {localMealIdea.beforeLabel}
                           </p>
-                          <p className="text-xs font-medium text-[#9BB5A8] tabular-nums">
+                          <p className="text-xs font-semibold text-[#8E9BA8] tabular-nums">
                             ~{localMealIdea.beforeKcal} kcal
                           </p>
                         </div>
 
-                        <ArrowRight className="w-4 h-4 text-[#9BB5A8] shrink-0" aria-hidden="true" />
+                        <div className="flex items-center justify-center">
+                          <ArrowRight className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+                        </div>
 
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs sm:text-[13px] font-bold text-[#F4F7F5] leading-snug">
+                        <div className="min-w-0 rounded-xl bg-[#1F1B16] border border-[#34D399]/35 p-3 space-y-1 flex flex-col justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#34D399]">
+                            {lang === 'fr' ? 'Option' : 'Try'}
+                          </span>
+                          <p className="text-[12.5px] font-bold text-[#F8FAFC] leading-snug">
                             {localMealIdea.afterLabel}
                           </p>
-                          <p className="text-xs font-medium text-[#9BB5A8] tabular-nums">
+                          <p className="text-xs font-bold text-[#34D399] tabular-nums">
                             ~{localMealIdea.afterKcal} kcal
                           </p>
                         </div>
@@ -2155,7 +2239,7 @@ export function InsightsView({
 
                       <p
                         data-testid="insights-mindful-tip"
-                        className="text-xs text-[#9BB5A8] leading-relaxed"
+                        className="text-xs text-[#CBD5E1] leading-relaxed"
                       >
                         {localMealIdea.bottomTip}
                       </p>
@@ -2163,12 +2247,12 @@ export function InsightsView({
                   </div>
                 ) : (
                   <div data-testid="insights-digestion-recovery-card" className="space-y-3">
-                    <div className="space-y-1">
-                      <p className="text-xs font-bold text-[#F59E0B] flex items-center gap-1.5">
-                        <Droplets className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <div className="space-y-1.5">
+                      <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#FBBF24] flex items-center gap-1.5">
+                        <Droplets className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{localMealIdea.title}</span>
                       </p>
-                      <p className="text-xs text-[#CBE0D5] font-medium leading-relaxed">
+                      <p className="text-[13px] text-[#F1F5F9] font-medium leading-relaxed">
                         {localMealIdea.intro}
                       </p>
                     </div>
@@ -2176,7 +2260,7 @@ export function InsightsView({
                       {localMealIdea.tips.map((tip, idx) => (
                         <li
                           key={idx}
-                          className="bg-[#0A1D15] border border-[#153427] rounded-xl px-3 py-2 text-xs text-[#9BB5A8] leading-relaxed flex items-start gap-2"
+                          className="bg-[#0E0D0C] border border-white/[0.07] rounded-xl px-3.5 py-2.5 text-xs text-[#CBD5E1] leading-relaxed flex items-start gap-2.5"
                         >
                           <Leaf className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
                           <span>{tip}</span>
@@ -2192,40 +2276,49 @@ export function InsightsView({
             {patternResult.patterns.length > 0 && (
               <section
                 data-testid="insights-food-patterns-card"
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+                className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3.5"
               >
                 <div className="space-y-0.5">
-                  <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#8E9BA8]">
+                    {lang === 'fr' ? 'TENDANCES' : 'PATTERNS'}
+                  </p>
+                  <h2 className="font-display text-[17px] font-extrabold text-[#F8FAFC]">
                     {lang === 'fr' ? 'Vos Habitudes Alimentaires' : 'Your Food Patterns'}
                   </h2>
-                  <p className="text-xs text-[#9BB5A8]">
+                  <p className="text-xs text-[#94A3B8]">
                     {lang === 'fr'
                       ? 'Repérées à partir de vos plats confirmés sur cette période'
                       : 'Spotted from your confirmed meals in this window'}
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5">
                   {patternResult.patterns.slice(0, 4).map(pattern => (
                     <div
                       key={pattern.id}
                       data-testid={`pattern-card-${pattern.category}`}
-                      className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3 space-y-1.5"
+                      className={`bg-[#0B0E11] border border-white/[0.06] border-l-2 rounded-xl px-3.5 py-3 space-y-2 ${
+                        pattern.tone === 'amber'
+                          ? 'border-l-[#F59E0B]'
+                          : pattern.tone === 'sky'
+                            ? 'border-l-[#38BDF8]'
+                            : 'border-l-[#34D399]'
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#F4F7F5] truncate">{pattern.title}</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[13px] font-bold text-[#F8FAFC] leading-snug">{pattern.title}</span>
                         <span
-                          className={`text-[11px] font-extrabold shrink-0 tabular-nums ${
+                          className={`text-xs font-extrabold shrink-0 tabular-nums whitespace-nowrap ${
                             pattern.tone === 'amber'
-                              ? 'text-[#F59E0B]'
+                              ? 'text-[#FBBF24]'
                               : pattern.tone === 'sky'
-                                ? 'text-[#38BDF8]'
+                                ? 'text-[#7DD3FC]'
                                 : 'text-[#34D399]'
                           }`}
                         >
                           {pattern.shortMetric}
                         </span>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-[#132E22] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
                             pattern.tone === 'amber'
@@ -2237,28 +2330,37 @@ export function InsightsView({
                           style={{ width: `${Math.max(12, Math.round(pattern.ratio * 100))}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-[#9BB5A8] leading-snug">{pattern.detail}</p>
+                      <p className="text-[11px] text-[#94A3B8] leading-snug">{pattern.detail}</p>
                     </div>
                   ))}
                 </div>
               </section>
             )}
 
-            {/* SECTION 4: YOUR NEXT MEAL (Cameroonian Catalogue Suggestions with Show Another / Save / Log Review) */}
+            {/* SECTION 4: ★ YOUR NEXT MEAL SPOTLIGHT ★ (Distinct Warm-Bronze Card, Own Insight Callout & Inviting Tactile Animation) */}
             {activeNextMeal && (
               <section
                 data-testid="insights-next-meal-card"
-                className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 sm:p-5 space-y-3"
+                className="insights-next-meal-spotlight border border-[#F59E0B]/40 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-[0_14px_38px_-14px_rgba(245,158,11,0.22)] relative overflow-hidden"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <h2 className="text-base font-extrabold text-[#F4F7F5]">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="space-y-1 min-w-0">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span
+                        className="w-2 h-2 rounded-full bg-[#FBBF24] insights-live-dot shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#FCD34D]">
+                        {lang === 'fr' ? 'IDÉE REPAS DU MOMENT' : 'NEXT MEAL PICK'}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-[18px] sm:text-[19px] font-extrabold text-[#FFFBEB] leading-tight">
                       {lang === 'fr' ? 'Votre Prochain Repas' : 'Your Next Meal'}
                     </h2>
-                    <p className="text-xs text-[#9BB5A8]">
+                    <p className="text-xs text-[#D6C7B2]">
                       {lang === 'fr'
-                        ? 'Idée tirée du catalogue local MboaFit'
-                        : 'Idea from the local MboaFit catalogue'}
+                        ? 'Suggestion du catalogue local MboaFit'
+                        : 'Suggestion from the local MboaFit catalogue'}
                     </p>
                   </div>
                   <button
@@ -2268,11 +2370,11 @@ export function InsightsView({
                     onClick={handleToggleSaveNextMeal}
                     className={`min-h-[36px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0 ${
                       isNextMealSaved
-                        ? 'bg-[#34D399]/15 border-[#34D399] text-[#34D399]'
-                        : 'bg-[#0A1D15] border-[#153427] text-[#CBE0D5] hover:border-[#34D399]/50'
+                        ? 'bg-[#F59E0B]/20 border-[#FBBF24] text-[#FDE68A]'
+                        : 'bg-[#120E0B]/70 border-[#F59E0B]/30 text-[#E7D8C3] hover:border-[#FBBF24]/70'
                     }`}
                   >
-                    <Bookmark className="w-3.5 h-3.5" />
+                    <Bookmark className={`w-3.5 h-3.5 ${isNextMealSaved ? 'fill-[#FDE68A]' : ''}`} />
                     <span>
                       {isNextMealSaved
                         ? lang === 'fr'
@@ -2280,54 +2382,122 @@ export function InsightsView({
                           : 'Saved'
                         : lang === 'fr'
                           ? 'Garder'
-                          : 'Save for later'}
+                          : 'Save'}
                     </span>
                   </button>
                 </div>
 
-                <div className="bg-[#0A1D15] border border-[#153427] rounded-xl p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 data-testid="next-meal-food-name" className="text-sm sm:text-base font-extrabold text-[#F4F7F5]">
-                        {activeNextMeal.food.name}
-                      </h3>
-                      <p className="text-xs text-[#9BB5A8] mt-0.5">
-                        {activeNextMeal.suggestedServing}
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeNextMeal.food.id}
+                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: 'easeOut' }}
+                    className="bg-[#120E0B]/75 border border-[#F59E0B]/20 rounded-xl p-4 space-y-3"
+                  >
+                    {/* Dish Name + Prominent Calorie Badge */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <h3
+                          data-testid="next-meal-food-name"
+                          className="font-display text-[20px] sm:text-[22px] font-black tracking-[-0.02em] text-[#FFFBEB] leading-tight"
+                        >
+                          {activeNextMeal.food.name}
+                        </h3>
+                        <p className="text-xs font-medium text-[#C7B8A5]">
+                          {activeNextMeal.suggestedServing}
+                        </p>
+                      </div>
+                      <span className="px-3 py-1.5 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-sm font-black text-[#FCD34D] tabular-nums whitespace-nowrap shrink-0">
+                        ~{activeNextMeal.estimatedCalories}
+                        <span className="text-[10.5px] font-bold text-[#FDE68A]/80 ml-0.5">kcal</span>
+                      </span>
+                    </div>
+
+                    {/* Macro Pills & Trait Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                      <span
+                        className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-bold text-[#F5EDE1]"
+                        aria-label={`${Math.round(activeNextMeal.protein)} ${lang === 'fr' ? 'grammes de protéines' : 'grams protein'}`}
+                      >
+                        {Math.round(activeNextMeal.protein)}g{' '}
+                        <span className="text-[#FBBF24] font-semibold">{lang === 'fr' ? 'prot.' : 'P'}</span>
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-bold text-[#F5EDE1]"
+                        aria-label={`${Math.round(activeNextMeal.carbs)} ${lang === 'fr' ? 'grammes de glucides' : 'grams carbs'}`}
+                      >
+                        {Math.round(activeNextMeal.carbs)}g{' '}
+                        <span className="text-[#6EE7B7] font-semibold">{lang === 'fr' ? 'gluc.' : 'C'}</span>
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-bold text-[#F5EDE1]"
+                        aria-label={`${Math.round(activeNextMeal.fat)} ${lang === 'fr' ? 'grammes de lipides' : 'grams fat'}`}
+                      >
+                        {Math.round(activeNextMeal.fat)}g{' '}
+                        <span className="text-[#7DD3FC] font-semibold">{lang === 'fr' ? 'lip.' : 'F'}</span>
+                      </span>
+                      {activeNextMeal.tags.map(tag => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-full bg-[#F59E0B]/12 border border-[#F59E0B]/25 text-[10.5px] font-bold text-[#FDE68A]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Dedicated Mini-Insight Callout */}
+                    <div
+                      data-testid="next-meal-insight-callout"
+                      className="bg-[#2B1F12]/90 border border-[#F59E0B]/25 border-l-[3px] border-l-[#F59E0B] rounded-xl px-3.5 py-2.5 space-y-1"
+                    >
+                      <p className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#FBBF24] inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{lang === 'fr' ? 'Pourquoi ce plat' : 'Why this fits you'}</span>
+                      </p>
+                      <p className="text-[13px] font-medium text-[#FEF3C7] leading-relaxed">
+                        {activeNextMeal.reason}
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#133024] border border-[#1D4434] text-xs font-extrabold text-[#34D399] tabular-nums shrink-0">
-                      ~{activeNextMeal.estimatedCalories} kcal
-                    </span>
-                  </div>
 
-                  <p className="text-xs text-[#CBE0D5] leading-relaxed">
-                    {activeNextMeal.reason}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {onLogFood && (
-                      <button
-                        type="button"
-                        data-testid="next-meal-log-btn"
-                        onClick={() => onLogFood(activeNextMeal.food)}
-                        className="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#34D399] hover:bg-emerald-300 text-[#071610] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <span>{lang === 'fr' ? 'Noter ce repas' : 'Log this meal'}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {patternResult.nextMealSuggestions.length > 1 && (
-                      <button
-                        type="button"
-                        data-testid="next-meal-another-btn"
-                        onClick={() => setNextMealOffset(prev => prev + 1)}
-                        className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0E241B] hover:bg-[#133024] border border-[#1D4434] text-[#CBE0D5] text-xs font-bold transition-colors"
-                      >
-                        {lang === 'fr' ? 'Autre idée' : 'Show another idea'}
-                      </button>
-                    )}
-                  </div>
-                </div>
+                    {/* Inviting Tactile Action Row */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {onLogFood && (
+                        <motion.button
+                          type="button"
+                          data-testid="next-meal-log-btn"
+                          whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                          whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                          onClick={() => onLogFood(activeNextMeal.food)}
+                          className={`flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#F59E0B] text-[#1A1105] text-[13px] font-extrabold inline-flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 relative overflow-hidden cursor-pointer ${
+                            prefersReducedMotion ? '' : 'insights-cta-sheen'
+                          }`}
+                        >
+                          <span className="relative z-10">
+                            {lang === 'fr' ? 'Noter ce repas' : 'Log this meal'}
+                          </span>
+                          <ArrowRight
+                            className={`w-4 h-4 relative z-10 ${prefersReducedMotion ? '' : 'insights-arrow-nudge'}`}
+                            aria-hidden="true"
+                          />
+                        </motion.button>
+                      )}
+                      {patternResult.nextMealSuggestions.length > 1 && (
+                        <button
+                          type="button"
+                          data-testid="next-meal-another-btn"
+                          onClick={() => setNextMealOffset(prev => prev + 1)}
+                          className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#1F1711] hover:bg-[#2A2017] border border-[#F59E0B]/30 text-[#FDE68A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{lang === 'fr' ? 'Autre idée' : 'Another idea'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </section>
             )}
 
@@ -2335,22 +2505,22 @@ export function InsightsView({
             {onOpenWeeklyRecap && (
               <section
                 data-testid="insights-weekly-review-card"
-                className="bg-gradient-to-br from-[#0E241B] to-[#123326] border border-[#34D399]/35 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3"
+                className="bg-gradient-to-br from-[#161B24] via-[#171B20] to-[#1E1A12] border border-[#D9A036]/40 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#34D399]">
-                    <Calendar className="w-3.5 h-3.5" />
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#F5D076]">
+                    <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{lang === 'fr' ? 'Votre Bilan Hebdomadaire' : 'Your Weekly Review'}</span>
                     <span className="px-1.5 py-0.5 rounded-md bg-[#D9A036]/15 border border-[#D9A036]/35 text-[#F5D076] text-[9px] font-extrabold tracking-wide">
                       {lang === 'fr' ? 'PRO · 5 cartes' : 'PRO · 5 slides'}
                     </span>
                   </div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-[#F4F7F5] leading-snug">
+                  <h2 className="font-display text-[15px] sm:text-base font-extrabold text-[#F8FAFC] leading-snug">
                     {lang === 'fr'
                       ? 'Revivez vos 7 derniers jours en 5 cartes'
                       : 'Replay your last 7 days in 5 interactive slides'}
                   </h2>
-                  <p className="text-xs text-[#9BB5A8] leading-snug">
+                  <p className="text-xs text-[#94A3B8] leading-snug">
                     {lang === 'fr'
                       ? 'Rythme, plats favoris, évolution et défi pratique basés sur vos vrais repas.'
                       : 'Activity rhythm, top dishes, changes, and next challenge from your real meals.'}
@@ -2361,7 +2531,7 @@ export function InsightsView({
                   data-testid="insights-open-weekly-recap-btn"
                   aria-label={lang === 'fr' ? 'Ouvrir votre bilan hebdomadaire' : 'Open your weekly review'}
                   onClick={onOpenWeeklyRecap}
-                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#34D399] hover:bg-emerald-300 text-[#071610] text-xs font-extrabold inline-flex items-center gap-1 shrink-0 transition-colors"
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#F5D076] hover:bg-[#FDE68A] text-[#17120A] text-xs font-extrabold inline-flex items-center gap-1 shrink-0 transition-colors"
                 >
                   <span>{lang === 'fr' ? 'Ouvrir' : 'Open'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -2371,18 +2541,27 @@ export function InsightsView({
 
             {/* SECTION 6: GROUNDED PRO INSIGHTS (Only shown when PRO active or upgrade path wired) */}
             {(isPro || Boolean(onRequestUpgrade)) && (
-              <div className="space-y-3" data-testid="insights-pro-suite">
+              <div className="space-y-3 pt-1" data-testid="insights-pro-suite">
+                <div className="flex items-center gap-2.5 px-1">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#F5D076]">
+                    {lang === 'fr' ? 'ANALYSES PRO' : 'PRO INTELLIGENCE'}
+                  </span>
+                  <span className="h-px flex-1 bg-white/[0.08]" aria-hidden="true" />
+                </div>
+
                 {/* PRO Card 1: Drinks & Liquid Calories Breakdown (4-way + ethanol gap) */}
                 <section
                   data-testid="pro-insight-drinks"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Droplets className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#38BDF8]/12 border border-[#38BDF8]/25 flex items-center justify-center shrink-0">
+                        <Droplets className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Boissons & calories liquides' : 'Drinks & Liquid Calories'}
                       </h2>
                     </div>
@@ -2392,40 +2571,68 @@ export function InsightsView({
                   </div>
                   {isPro ? (
                     proInsights.drinks.totalLogs > 0 ? (
-                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
-                        <p className="leading-relaxed">
-                          {lang === 'fr'
-                            ? `${proInsights.drinks.totalLogs} boisson(s) (~${proInsights.drinks.totalCalories.toLocaleString('en-US')} kcal${proInsights.drinks.shareOfWindowCaloriesPct !== null ? `, soit ${proInsights.drinks.shareOfWindowCaloriesPct} % des calories notées` : ''}) : ${proInsights.drinks.waterOrLightCount} eau/légère, ${proInsights.drinks.sweetenedCount} sucrée(s), ${proInsights.drinks.alcoholicCount} alcoolisée(s).`
-                            : `${proInsights.drinks.totalLogs} drink entry${proInsights.drinks.totalLogs === 1 ? '' : 's'} (~${proInsights.drinks.totalCalories.toLocaleString('en-US')} kcal${proInsights.drinks.shareOfWindowCaloriesPct !== null ? `, ${proInsights.drinks.shareOfWindowCaloriesPct}% of logged energy` : ''}): ${proInsights.drinks.waterOrLightCount} water/light, ${proInsights.drinks.sweetenedCount} sweetened, ${proInsights.drinks.alcoholicCount} alcoholic.`}
-                        </p>
-                        <div className="h-2 w-full rounded-full bg-[#133024] overflow-hidden flex" aria-hidden="true">
+                      <div className="space-y-2.5 text-xs text-[#CBD5E1] tabular-nums">
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                            <p className="font-display text-base font-black text-[#F8FAFC]">
+                              {proInsights.drinks.totalLogs}
+                            </p>
+                            <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                              {lang === 'fr' ? 'Boissons' : 'Drinks'}
+                            </p>
+                          </div>
+                          <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                            <p className="font-display text-base font-black text-[#F8FAFC]">
+                              ~{proInsights.drinks.totalCalories.toLocaleString('en-US')}
+                            </p>
+                            <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                              kcal
+                            </p>
+                          </div>
+                          <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                            <p className="font-display text-base font-black text-[#7DD3FC]">
+                              {proInsights.drinks.shareOfWindowCaloriesPct !== null
+                                ? `${proInsights.drinks.shareOfWindowCaloriesPct}%`
+                                : '—'}
+                            </p>
+                            <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                              {lang === 'fr' ? 'Part' : 'Share'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-[#0B0E11] overflow-hidden flex p-0.5 gap-0.5" aria-hidden="true">
                           {proInsights.drinks.waterOrLightCount > 0 && (
                             <div
                               style={{ width: `${(proInsights.drinks.waterOrLightCount / proInsights.drinks.totalLogs) * 100}%` }}
-                              className="bg-[#34D399]"
+                              className="bg-[#34D399] rounded-full"
                             />
                           )}
                           {proInsights.drinks.sweetenedCount > 0 && (
                             <div
                               style={{ width: `${(proInsights.drinks.sweetenedCount / proInsights.drinks.totalLogs) * 100}%` }}
-                              className="bg-[#F59E0B]"
+                              className="bg-[#F59E0B] rounded-full"
                             />
                           )}
                           {proInsights.drinks.alcoholicCount > 0 && (
                             <div
                               style={{ width: `${(proInsights.drinks.alcoholicCount / proInsights.drinks.totalLogs) * 100}%` }}
-                              className="bg-[#F5D076]"
+                              className="bg-[#F5D076] rounded-full"
                             />
                           )}
                           {proInsights.drinks.otherDrinkCount > 0 && (
                             <div
                               style={{ width: `${(proInsights.drinks.otherDrinkCount / proInsights.drinks.totalLogs) * 100}%` }}
-                              className="bg-[#38BDF8]"
+                              className="bg-[#38BDF8] rounded-full"
                             />
                           )}
                         </div>
+                        <p className="text-[11.5px] text-[#94A3B8] leading-relaxed">
+                          {lang === 'fr'
+                            ? `${proInsights.drinks.waterOrLightCount} eau/légère · ${proInsights.drinks.sweetenedCount} sucrée(s) · ${proInsights.drinks.alcoholicCount} alcoolisée(s).`
+                            : `${proInsights.drinks.waterOrLightCount} water/light · ${proInsights.drinks.sweetenedCount} sweetened · ${proInsights.drinks.alcoholicCount} alcoholic.`}
+                        </p>
                         {proInsights.drinks.estimatedAlcoholNonMacroKcal >= 15 && (
-                          <p className="text-[11px] text-[#9BB5A8] leading-snug">
+                          <p className="text-[11px] text-[#F5D076] leading-snug">
                             {lang === 'fr'
                               ? `Dont ~${proInsights.drinks.estimatedAlcoholNonMacroKcal.toLocaleString('en-US')} kcal issues de l’alcool (hors glucides/protéines/lipides).`
                               : `Includes ~${proInsights.drinks.estimatedAlcoholNonMacroKcal.toLocaleString('en-US')} kcal estimated from alcohol beyond protein/carbs/fat.`}
@@ -2433,7 +2640,7 @@ export function InsightsView({
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#CBE0D5] leading-relaxed">
+                      <p className="text-xs text-[#94A3B8] leading-relaxed">
                         {lang === 'fr'
                           ? 'Aucune boisson enregistrée sur cette période — pensez à noter eau, jus, sodas et bières.'
                           : 'No drink entries logged in this period — log water, juices, sodas, or beers to track liquid calories separately.'}
@@ -2441,7 +2648,7 @@ export function InsightsView({
                     )
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Séparez eau, boissons sucrées, bières et calories d’alcool.'
                           : 'Split water/light, sweetened drinks, beer/alcohol, and ethanol kcal.'}
@@ -2462,14 +2669,16 @@ export function InsightsView({
                 {/* PRO Card 2: Meal Timing & Distinct Category Rhythm */}
                 <section
                   data-testid="pro-insight-timing"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Sparkles className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#F5D076]/12 border border-[#F5D076]/25 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-3.5 h-3.5 text-[#F5D076]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Horaires & moments des repas' : 'Meal Timing & Category Rhythm'}
                       </h2>
                     </div>
@@ -2479,22 +2688,29 @@ export function InsightsView({
                   </div>
                   {isPro ? (
                     proInsights.timing.earliestClock && proInsights.timing.latestClock ? (
-                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
-                        <p className="leading-relaxed">
-                          {lang === 'fr'
-                            ? `Amplitude globale de ${proInsights.timing.earliestClock} à ${proInsights.timing.latestClock}${proInsights.timing.medianSpanHours !== null ? ` (~${proInsights.timing.medianSpanHours} h/jour en médiane)` : ''}, surtout autour de : ${formatMealCategoryLabel(proInsights.timing.topMealCategory || 'Lunch', lang)}.`
-                            : `Overall clock span ${proInsights.timing.earliestClock} to ${proInsights.timing.latestClock}${proInsights.timing.medianSpanHours !== null ? ` (~${proInsights.timing.medianSpanHours}h median daily window)` : ''}, centered around ${formatMealCategoryLabel(proInsights.timing.topMealCategory || 'Lunch', lang)}.`}
-                        </p>
+                      <div className="space-y-2.5 text-xs text-[#CBD5E1] tabular-nums">
+                        <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-display text-base font-black text-[#F8FAFC]">
+                            {proInsights.timing.earliestClock} → {proInsights.timing.latestClock}
+                          </span>
+                          {proInsights.timing.medianSpanHours !== null && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#F5D076]/15 text-[10.5px] font-bold text-[#F5D076]">
+                              {lang === 'fr'
+                                ? `~${proInsights.timing.medianSpanHours} h/j méd.`
+                                : `~${proInsights.timing.medianSpanHours}h median`}
+                            </span>
+                          )}
+                        </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                           {proInsights.timing.categoryDayCounts.map(item => (
                             <div
                               key={item.category}
-                              className="rounded-xl bg-[#0B1F17] border border-[#153427] px-2.5 py-1.5"
+                              className="rounded-xl bg-[#0B0E11] border border-white/[0.06] px-2.5 py-2"
                             >
-                              <p className="text-[10px] font-semibold text-[#9BB5A8] truncate">
+                              <p className="text-[10px] font-semibold text-[#8E9BA8] truncate">
                                 {formatMealCategoryLabel(item.category, lang)}
                               </p>
-                              <p className="text-[11px] font-bold text-[#F4F7F5]">
+                              <p className="text-xs font-extrabold text-[#F8FAFC] mt-0.5">
                                 {lang === 'fr'
                                   ? `${item.daysCount}/${proInsights.timing.loggedDaysCount} j`
                                   : `${item.daysCount}/${proInsights.timing.loggedDaysCount} active d`}
@@ -2503,7 +2719,7 @@ export function InsightsView({
                           ))}
                         </div>
                         {proInsights.timing.lateEveningCount > 0 && (
-                          <p className="text-[11px] text-[#9BB5A8]">
+                          <p className="text-[11px] text-[#94A3B8]">
                             {lang === 'fr'
                               ? `Saisies après 21h00 : ${proInsights.timing.lateEveningCount} (${proInsights.timing.lateEveningPct} %).`
                               : `Entries at or after 21:00: ${proInsights.timing.lateEveningCount} (${proInsights.timing.lateEveningPct}%).`}
@@ -2511,7 +2727,7 @@ export function InsightsView({
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#CBE0D5]">
+                      <p className="text-xs text-[#94A3B8]">
                         {lang === 'fr'
                           ? 'Pas encore assez d’horaires enregistrés sur cette période.'
                           : 'Not enough timestamped entries in this window yet.'}
@@ -2519,7 +2735,7 @@ export function InsightsView({
                     )
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Amplitude quotidienne, moments notés et repas après 21h.'
                           : 'See median eating window, active-day slots, and late evening share.'}
@@ -2540,14 +2756,16 @@ export function InsightsView({
                 {/* PRO Card 3: Weekday vs Weekend Logged Pace (kcal, protein, drink & fried rates) */}
                 <section
                   data-testid="pro-insight-weekday"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <TrendingUp className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#34D399]/12 border border-[#34D399]/25 flex items-center justify-center shrink-0">
+                        <TrendingUp className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Semaine vs week-end' : 'Weekdays vs Weekends'}
                       </h2>
                     </div>
@@ -2556,14 +2774,42 @@ export function InsightsView({
                     </span>
                   </div>
                   {isPro ? (
-                    <div className="space-y-1.5 text-xs text-[#CBE0D5] leading-relaxed tabular-nums">
-                      <p>
-                        {proInsights.weekdayVsWeekend.weekdayAvgCalories !== null &&
-                        proInsights.weekdayVsWeekend.weekendAvgCalories !== null
-                          ? lang === 'fr'
-                            ? `Moyenne/jour suivi : ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g prot.) en semaine (${proInsights.weekdayVsWeekend.weekdayDays} j) contre ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g prot.) le week-end (${proInsights.weekdayVsWeekend.weekendDays} j).`
-                            : `Avg per logged day: ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g protein) weekdays (${proInsights.weekdayVsWeekend.weekdayDays}d) vs ~${proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g protein) weekends (${proInsights.weekdayVsWeekend.weekendDays}d).`
-                          : proInsights.weekdayVsWeekend.weekdayAvgCalories !== null
+                    <div className="space-y-2 text-xs text-[#CBD5E1] leading-relaxed tabular-nums">
+                      {proInsights.weekdayVsWeekend.weekdayAvgCalories !== null &&
+                      proInsights.weekdayVsWeekend.weekendAvgCalories !== null ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-3 space-y-1">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#8E9BA8]">
+                              {lang === 'fr'
+                                ? `Semaine (${proInsights.weekdayVsWeekend.weekdayDays} j)`
+                                : `Weekdays (${proInsights.weekdayVsWeekend.weekdayDays}d)`}
+                            </p>
+                            <p className="font-display text-lg font-black text-[#F8FAFC] leading-none">
+                              ~{proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')}
+                              <span className="text-[10.5px] font-semibold text-[#8E9BA8] ml-0.5">kcal</span>
+                            </p>
+                            <p className="text-[11px] font-semibold text-[#34D399]">
+                              {proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g {lang === 'fr' ? 'prot./j' : 'protein/d'}
+                            </p>
+                          </div>
+                          <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl p-3 space-y-1">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#8E9BA8]">
+                              {lang === 'fr'
+                                ? `Week-end (${proInsights.weekdayVsWeekend.weekendDays} j)`
+                                : `Weekends (${proInsights.weekdayVsWeekend.weekendDays}d)`}
+                            </p>
+                            <p className="font-display text-lg font-black text-[#F8FAFC] leading-none">
+                              ~{proInsights.weekdayVsWeekend.weekendAvgCalories.toLocaleString('en-US')}
+                              <span className="text-[10.5px] font-semibold text-[#8E9BA8] ml-0.5">kcal</span>
+                            </p>
+                            <p className="text-[11px] font-semibold text-[#FBBF24]">
+                              {proInsights.weekdayVsWeekend.weekendAvgProtein ?? 0}g {lang === 'fr' ? 'prot./j' : 'protein/d'}
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <p>
+                          {proInsights.weekdayVsWeekend.weekdayAvgCalories !== null
                             ? lang === 'fr'
                               ? `Semaine uniquement : ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g prot.)/jour suivi (${proInsights.weekdayVsWeekend.weekdayDays} j). Enregistrez un jour de week-end pour comparer.`
                               : `Weekdays only so far: ~${proInsights.weekdayVsWeekend.weekdayAvgCalories.toLocaleString('en-US')} kcal (${proInsights.weekdayVsWeekend.weekdayAvgProtein ?? 0}g protein) per logged day (${proInsights.weekdayVsWeekend.weekdayDays}d). Log a weekend day to compare.`
@@ -2574,10 +2820,11 @@ export function InsightsView({
                               : lang === 'fr'
                                 ? 'Pas assez de jours enregistrés pour comparer semaine et week-end.'
                                 : 'Not enough logged days yet to compare weekdays and weekends.'}
-                      </p>
+                        </p>
+                      )}
                       {proInsights.weekdayVsWeekend.weekdayDays > 0 &&
                         proInsights.weekdayVsWeekend.weekendDays > 0 && (
-                          <p className="text-[11px] text-[#9BB5A8]">
+                          <p className="text-[11px] text-[#94A3B8]">
                             {lang === 'fr'
                               ? `Boissons sucrées/alcoolisées : ${proInsights.weekdayVsWeekend.weekdayDrinkRate}/j en semaine vs ${proInsights.weekdayVsWeekend.weekendDrinkRate}/j le week-end · Fritures : ${proInsights.weekdayVsWeekend.weekdayFriedRate}/j vs ${proInsights.weekdayVsWeekend.weekendFriedRate}/j.`
                               : `Sweet/alcohol drinks: ${proInsights.weekdayVsWeekend.weekdayDrinkRate}/d weekdays vs ${proInsights.weekdayVsWeekend.weekendDrinkRate}/d weekends · Fried items: ${proInsights.weekdayVsWeekend.weekdayFriedRate}/d vs ${proInsights.weekdayVsWeekend.weekendFriedRate}/d.`}
@@ -2585,7 +2832,7 @@ export function InsightsView({
                         )}
                       {!proInsights.weekdayVsWeekend.isReliableComparison &&
                         (proInsights.weekdayVsWeekend.weekdayDays > 0 || proInsights.weekdayVsWeekend.weekendDays > 0) && (
-                          <p className="text-[11px] text-[#9BB5A8]">
+                          <p className="text-[11px] text-[#8E9BA8]">
                             {lang === 'fr'
                               ? 'Au moins 2 jours de chaque côté rendent la comparaison plus fiable.'
                               : 'Logging at least 2 days on each side makes this comparison steadier.'}
@@ -2594,7 +2841,7 @@ export function InsightsView({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Comparez calories, protéines, boissons et fritures semaine vs week-end.'
                           : 'Compare weekday vs weekend calories, protein, drinks, and fried habits.'}
@@ -2615,14 +2862,16 @@ export function InsightsView({
                 {/* PRO Card 4: Top Macro Contributors & Personal Staples */}
                 <section
                   data-testid="pro-insight-macros"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Leaf className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#34D399]/12 border border-[#34D399]/25 flex items-center justify-center shrink-0">
+                        <Leaf className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Principaux apports & habitudes' : 'Top Macro Contributors'}
                       </h2>
                     </div>
@@ -2631,12 +2880,12 @@ export function InsightsView({
                     </span>
                   </div>
                   {isPro ? (
-                    <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
-                      <div>
-                        <p className="text-[11px] font-bold text-[#34D399]">
+                    <div className="space-y-2 text-xs text-[#CBD5E1] tabular-nums">
+                      <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3 py-2.5 space-y-0.5">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#FBBF24]">
                           {lang === 'fr' ? 'Top sources de protéines' : 'Top protein sources'}
                         </p>
-                        <p className="leading-snug">
+                        <p className="leading-snug text-[#F1F5F9]">
                           {proInsights.topContributors.protein.length > 0
                             ? proInsights.topContributors.protein
                                 .map(p => `${p.name} (${p.totalProtein}g · ${p.count}×)`)
@@ -2646,11 +2895,11 @@ export function InsightsView({
                               : 'No protein-contributing entries in this window yet.'}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[11px] font-bold text-[#9BB5A8]">
+                      <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3 py-2.5 space-y-0.5">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#34D399]">
                           {lang === 'fr' ? 'Légumes feuilles & fibres' : 'Greens & fiber contributors'}
                         </p>
-                        <p className="leading-snug">
+                        <p className="leading-snug text-[#F1F5F9]">
                           {proInsights.topContributors.fiberOrGreens.length > 0
                             ? proInsights.topContributors.fiberOrGreens
                                 .map(f => `${f.name}${f.totalFiber > 0 ? ` (${f.totalFiber}g)` : ''} · ${f.count}×`)
@@ -2661,11 +2910,11 @@ export function InsightsView({
                         </p>
                       </div>
                       {proInsights.topContributors.liquidCalories.length > 0 && (
-                        <div>
-                          <p className="text-[11px] font-bold text-[#38BDF8]">
+                        <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-3 py-2.5 space-y-0.5">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#7DD3FC]">
                             {lang === 'fr' ? 'Principales boissons caloriques' : 'Top liquid calories'}
                           </p>
-                          <p className="leading-snug">
+                          <p className="leading-snug text-[#F1F5F9]">
                             {proInsights.topContributors.liquidCalories
                               .map(d => `${d.name} (~${d.totalCalories.toLocaleString('en-US')} kcal · ${d.count}×)`)
                               .join(' · ')}
@@ -2675,7 +2924,7 @@ export function InsightsView({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Classement de vos plats riches en protéines, fibres et boissons.'
                           : 'See your top protein, greens/fiber, and liquid-calorie contributors.'}
@@ -2696,14 +2945,16 @@ export function InsightsView({
                 {/* PRO Card 5: Catalogue-Backed Local Swap Pairings */}
                 <section
                   data-testid="pro-insight-swaps"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <ArrowLeftRight className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#F5D076]/12 border border-[#F5D076]/25 flex items-center justify-center shrink-0">
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-[#F5D076]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Échanges locaux ciblés' : 'Local Swap Pairings'}
                       </h2>
                     </div>
@@ -2713,31 +2964,32 @@ export function InsightsView({
                   </div>
                   {isPro ? (
                     proInsights.localSwaps.length > 0 ? (
-                      <div className="space-y-2 text-xs text-[#CBE0D5] tabular-nums">
+                      <div className="space-y-2 text-xs text-[#CBD5E1] tabular-nums">
                         {proInsights.localSwaps.map(swap => (
                           <div
                             key={`${swap.fromName}-${swap.toFoodId}`}
-                            className="rounded-xl bg-[#0B1F17] border border-[#153427] p-2.5 space-y-1"
+                            className="rounded-xl bg-[#0B0E11] border border-white/[0.06] p-3 space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span className="font-semibold text-[#F4F7F5]">
-                                {swap.fromName} → <span className="text-[#34D399]">{swap.toName}</span>
+                              <span className="font-semibold text-[#94A3B8]">
+                                {swap.fromName} <span className="text-[#FBBF24]">→</span>{' '}
+                                <span className="text-[#F8FAFC] font-bold">{swap.toName}</span>
                               </span>
-                              <span className="text-[11px] font-bold text-[#F5D076]">
+                              <span className="px-2 py-0.5 rounded-full bg-[#F5D076]/15 text-[11px] font-extrabold text-[#F5D076]">
                                 {swap.kcalDelta >= 0 ? `+${swap.kcalDelta}` : swap.kcalDelta} kcal
                                 {swap.proteinDelta !== 0
                                   ? ` · ${swap.proteinDelta > 0 ? `+${swap.proteinDelta}` : swap.proteinDelta}g prot.`
                                   : ''}
                               </span>
                             </div>
-                            <p className="text-[11px] text-[#9BB5A8]">
+                            <p className="text-[11px] text-[#8E9BA8]">
                               {swap.toServing} (~{swap.toCalories} kcal{swap.toPrepMethod ? ` · ${swap.toPrepMethod}` : ''})
                             </p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#CBE0D5] leading-relaxed">
+                      <p className="text-xs text-[#94A3B8] leading-relaxed">
                         {lang === 'fr'
                           ? 'Vos choix récents sont déjà légers ou trop variés pour proposer un échange pertinent.'
                           : 'Your recent picks are already light or balanced—no extra swaps needed right now.'}
@@ -2745,7 +2997,7 @@ export function InsightsView({
                     )
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Alternatives camerounaises réelles selon votre préparation et vos préférences.'
                           : 'Real local swaps matching your dietary profile and cooking style.'}
@@ -2766,14 +3018,16 @@ export function InsightsView({
                 {/* PRO Card 6: Finished-Day Pace & Rolling Weight Trend */}
                 <section
                   data-testid="pro-insight-pace"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Scale className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#34D399]/12 border border-[#34D399]/25 flex items-center justify-center shrink-0">
+                        <Scale className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Rythme des jours terminés & poids' : 'Finished-Day Pace & Weight Trend'}
                       </h2>
                     </div>
@@ -2782,23 +3036,51 @@ export function InsightsView({
                     </span>
                   </div>
                   {isPro ? (
-                    <div className="space-y-1.5 text-xs text-[#CBE0D5] leading-relaxed tabular-nums">
+                    <div className="space-y-2 text-xs text-[#CBD5E1] leading-relaxed tabular-nums">
                       {proInsights.paceAndWeight.isPersonalized && proInsights.paceAndWeight.targetCalories !== null ? (
                         proInsights.paceAndWeight.completedLoggedDays > 0 ? (
-                          <p>
-                            {lang === 'fr'
-                              ? `Sur ${proInsights.paceAndWeight.completedLoggedDays} journée(s) marquée(s) comme terminée(s) : ${proInsights.paceAndWeight.within10Pct} à ±10 % de votre repère (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal), ${proInsights.paceAndWeight.above10Pct} au-dessus, ${proInsights.paceAndWeight.below10Pct} en dessous.`
-                              : `Across ${proInsights.paceAndWeight.completedLoggedDays} finished day(s): ${proInsights.paceAndWeight.within10Pct} within ±10% of your reference (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal), ${proInsights.paceAndWeight.above10Pct} above, ${proInsights.paceAndWeight.below10Pct} lighter.`}
-                          </p>
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-3 gap-2">
+                              <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                                <p className="font-display text-base font-black text-[#34D399]">
+                                  {proInsights.paceAndWeight.within10Pct}
+                                </p>
+                                <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                                  ±10%
+                                </p>
+                              </div>
+                              <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                                <p className="font-display text-base font-black text-[#FBBF24]">
+                                  {proInsights.paceAndWeight.above10Pct}
+                                </p>
+                                <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                                  {lang === 'fr' ? 'Au-dessus' : 'Above'}
+                                </p>
+                              </div>
+                              <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                                <p className="font-display text-base font-black text-[#7DD3FC]">
+                                  {proInsights.paceAndWeight.below10Pct}
+                                </p>
+                                <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                                  {lang === 'fr' ? 'Plus léger' : 'Lighter'}
+                                </p>
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-[#94A3B8]">
+                              {lang === 'fr'
+                                ? `${proInsights.paceAndWeight.completedLoggedDays} journée(s) terminée(s) · repère ~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal.`
+                                : `${proInsights.paceAndWeight.completedLoggedDays} finished day(s) · reference ~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal.`}
+                            </p>
+                          </div>
                         ) : (
-                          <p>
+                          <p className="text-[#CBD5E1]">
                             {lang === 'fr'
                               ? `Marquez vos journées complètes comme « Terminée » pour voir combien suivent votre repère (~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal).`
                               : `Mark complete days as finished to track how many align with your ~${proInsights.paceAndWeight.targetCalories.toLocaleString('en-US')} kcal reference.`}
                           </p>
                         )
                       ) : (
-                        <p className="text-[#9BB5A8]">
+                        <p className="text-[#94A3B8]">
                           {proInsights.paceAndWeight.completedLoggedDays > 0
                             ? lang === 'fr'
                               ? `${proInsights.paceAndWeight.completedLoggedDays} journée(s) marquée(s) terminée(s). Complétez votre profil santé adulte pour activer la comparaison au repère.`
@@ -2810,13 +3092,13 @@ export function InsightsView({
                       )}
                       {proInsights.paceAndWeight.weight.hasRollingTrend &&
                       proInsights.paceAndWeight.weight.rollingDeltaKg !== null ? (
-                        <p className="text-[11px] text-[#34D399] font-semibold">
+                        <p className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#34D399]/12 border border-[#34D399]/25 text-[11px] text-[#6EE7B7] font-semibold">
                           {lang === 'fr'
                             ? `Tendance poids médiane (${proInsights.paceAndWeight.weight.entryCount} pesées sur ${proInsights.paceAndWeight.weight.spanDays} j) : ${proInsights.paceAndWeight.weight.rollingDeltaKg > 0 ? `+${proInsights.paceAndWeight.weight.rollingDeltaKg}` : proInsights.paceAndWeight.weight.rollingDeltaKg} kg (dernier : ${proInsights.paceAndWeight.weight.latestWeightKg} kg).`
                             : `Rolling weight median (${proInsights.paceAndWeight.weight.entryCount} entries over ${proInsights.paceAndWeight.weight.spanDays}d): ${proInsights.paceAndWeight.weight.rollingDeltaKg > 0 ? `+${proInsights.paceAndWeight.weight.rollingDeltaKg}` : proInsights.paceAndWeight.weight.rollingDeltaKg} kg (latest: ${proInsights.paceAndWeight.weight.latestWeightKg} kg).`}
                         </p>
                       ) : (
-                        <p className="text-[11px] text-[#9BB5A8]">
+                        <p className="text-[11px] text-[#8E9BA8]">
                           {lang === 'fr'
                             ? `Pesées enregistrées : ${proInsights.paceAndWeight.weight.entryCount} (tendance affichée à partir de 3 pesées sur ≥7 jours).`
                             : `Weight entries logged: ${proInsights.paceAndWeight.weight.entryCount} (rolling median unlocks with 3+ weigh-ins across ≥7 days).`}
@@ -2825,7 +3107,7 @@ export function InsightsView({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Alignement des jours terminés et évolution médiane du poids.'
                           : 'Track finished-day alignment and rolling weight median trends.'}
@@ -2846,14 +3128,16 @@ export function InsightsView({
                 {/* PRO Card 7: Active Streak vs Best & 30-Day Activity Heatmap */}
                 <section
                   data-testid="pro-insight-heatmap"
-                  className={`bg-[#0E241B] rounded-2xl p-4 sm:p-5 space-y-2.5 border ${
-                    isPro ? 'border-[#D9A036]/30' : 'border-[#153427]'
+                  className={`bg-[#121619] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 ${
+                    isPro ? 'border-t-2 border-t-[#D9A036]/55' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Flame className="w-4 h-4 text-[#F5D076] shrink-0" aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-[#F4F7F5] truncate">
+                      <span className="w-7 h-7 rounded-lg bg-[#F59E0B]/12 border border-[#F59E0B]/25 flex items-center justify-center shrink-0">
+                        <Flame className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                      </span>
+                      <h2 className="font-display text-sm font-extrabold text-[#F8FAFC] truncate">
                         {lang === 'fr' ? 'Série & calendrier 30 jours' : 'Active Streak & 30-Day Heatmap'}
                       </h2>
                     </div>
@@ -2862,16 +3146,32 @@ export function InsightsView({
                     </span>
                   </div>
                   {isPro ? (
-                    <div className="space-y-2.5 text-xs text-[#CBE0D5] tabular-nums">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                          {lang === 'fr'
-                            ? `Série en cours : ${proInsights.streakAndHeatmap.currentStreakDays} j · Record (30 j) : ${proInsights.streakAndHeatmap.best30dStreakDays} j`
-                            : `Active streak: ${proInsights.streakAndHeatmap.currentStreakDays}d · 30d best: ${proInsights.streakAndHeatmap.best30dStreakDays}d`}
-                        </span>
-                        <span className="text-[11px] text-[#9BB5A8]">
-                          {proInsights.streakAndHeatmap.logged30dCount}/30 {lang === 'fr' ? 'j actifs' : 'active d'}
-                        </span>
+                    <div className="space-y-2.5 text-xs text-[#CBD5E1] tabular-nums">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                          <p className="font-display text-base font-black text-[#FBBF24]">
+                            {proInsights.streakAndHeatmap.currentStreakDays}d
+                          </p>
+                          <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                            {lang === 'fr' ? 'Série' : 'Streak'}
+                          </p>
+                        </div>
+                        <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                          <p className="font-display text-base font-black text-[#F8FAFC]">
+                            {proInsights.streakAndHeatmap.best30dStreakDays}d
+                          </p>
+                          <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                            {lang === 'fr' ? 'Record 30j' : '30d best'}
+                          </p>
+                        </div>
+                        <div className="bg-[#0B0E11] border border-white/[0.06] rounded-xl px-2.5 py-2">
+                          <p className="font-display text-base font-black text-[#34D399]">
+                            {proInsights.streakAndHeatmap.logged30dCount}/30
+                          </p>
+                          <p className="text-[10px] uppercase tracking-[0.06em] text-[#8E9BA8] font-semibold truncate">
+                            {lang === 'fr' ? 'Actifs' : 'Active d'}
+                          </p>
+                        </div>
                       </div>
                       <div
                         className="grid grid-cols-10 gap-1.5"
@@ -2885,23 +3185,23 @@ export function InsightsView({
                             aria-label={`${cell.dateKey}: ${cell.isLogged ? `${cell.count} meals, ${cell.calories} kcal` : 'unlogged'}${cell.isCompleted ? ', finished' : ''}`}
                             className={`h-6 rounded-md text-[10px] font-bold flex items-center justify-center transition-colors ${
                               cell.intensity === 0
-                                ? 'bg-[#0B1F17] text-[#5B7A6B] border border-[#153427]'
+                                ? 'bg-[#0B0E11] text-[#64748B] border border-white/[0.07]'
                                 : cell.intensity === 1
-                                  ? 'bg-emerald-800/70 text-[#CBE0D5]'
+                                  ? 'bg-emerald-900/80 text-[#A7F3D0]'
                                   : cell.intensity === 2
-                                    ? 'bg-emerald-600/80 text-white'
+                                    ? 'bg-emerald-600/85 text-white'
                                     : 'bg-[#34D399] text-[#071610]'
-                            } ${cell.isCompleted ? 'ring-1 ring-[#D9A036]' : ''} ${
-                              cell.isToday && !cell.isCompleted ? 'ring-1 ring-[#F4F7F5]/60' : ''
+                            } ${cell.isCompleted ? 'ring-1 ring-[#F5D076]' : ''} ${
+                              cell.isToday && !cell.isCompleted ? 'ring-1 ring-[#F8FAFC]/70' : ''
                             }`}
                           >
                             {cell.dayNumber}
                           </div>
                         ))}
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#9BB5A8]">
+                      <div className="flex flex-wrap items-center gap-3 text-[10px] text-[#94A3B8]">
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-xs bg-[#0B1F17] border border-[#153427]" aria-hidden="true" />
+                          <span className="w-2.5 h-2.5 rounded-xs bg-[#0B0E11] border border-white/[0.1]" aria-hidden="true" />
                           {lang === 'fr' ? 'Non noté' : 'Unlogged'}
                         </span>
                         <span className="inline-flex items-center gap-1">
@@ -2909,14 +3209,14 @@ export function InsightsView({
                           {lang === 'fr' ? 'Noté' : 'Logged'}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 ring-1 ring-[#D9A036]" aria-hidden="true" />
+                          <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700 ring-1 ring-[#F5D076]" aria-hidden="true" />
                           {lang === 'fr' ? 'Terminé' : 'Finished'}
                         </span>
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 pt-0.5">
-                      <p className="text-xs text-[#9BB5A8] leading-snug">
+                      <p className="text-xs text-[#94A3B8] leading-snug">
                         {lang === 'fr'
                           ? 'Série active, record et grille mensuelle de régularité sur 30 jours.'
                           : 'View active streak, best run, and your 30-day logging heatmap.'}
@@ -2946,7 +3246,7 @@ export function InsightsView({
               data-testid="insights-details-toggle"
               aria-expanded={showDetails}
               onClick={() => setShowDetails(prev => !prev)}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#0E241B] hover:bg-[#133024] border border-[#153427] text-xs font-bold text-[#CBE0D5] flex items-center justify-between gap-2 transition-colors"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#121619] hover:bg-[#191F24] border border-white/[0.08] text-xs font-bold text-[#CBD5E1] flex items-center justify-between gap-2 transition-colors"
             >
               <span>
                 {showDetails
@@ -2954,9 +3254,9 @@ export function InsightsView({
                   : t('insights_show_details_macros')}
               </span>
               {showDetails ? (
-                <ChevronUp className="w-4 h-4 text-[#34D399] shrink-0" />
+                <ChevronUp className="w-4 h-4 text-[#94A3B8] shrink-0" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-[#34D399] shrink-0" />
+                <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
               )}
             </button>
 
@@ -2965,18 +3265,18 @@ export function InsightsView({
                 {/* Logged-only truthfulness note */}
                 <section
                   data-testid="insights-macros-card"
-                  className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 space-y-2"
+                  className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 space-y-2"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
                     <div>
-                      <p className="text-xs font-semibold text-[#9BB5A8]">
+                      <p className="text-xs font-semibold text-[#94A3B8]">
                         {windowDaysCount === 1
                           ? t('insights_logged_total_today')
                           : t('insights_avg_per_logged_day', { days: loggedDaysCount })}
                       </p>
-                      <p className="text-lg font-extrabold text-[#F4F7F5] mt-0.5">
+                      <p className="font-display text-lg font-extrabold text-[#F8FAFC] mt-0.5">
                         ~{displayCalories.toLocaleString('en-US')} kcal
-                        <span className="text-xs font-medium text-[#9BB5A8] ml-1.5">
+                        <span className="font-sans text-xs font-medium text-[#94A3B8] ml-1.5">
                           ({t('insights_logged_estimate_label')})
                         </span>
                       </p>
@@ -2984,13 +3284,13 @@ export function InsightsView({
                   </div>
                   <p
                     data-testid="weekly-insight-denominator"
-                    className="text-xs font-semibold text-[#CBE0D5] tabular-nums"
+                    className="text-xs font-semibold text-[#CBD5E1] tabular-nums"
                   >
                     {weeklyInsight.denominatorText}
                   </p>
                   <p
                     data-testid="insights-logged-only-note"
-                    className="text-xs text-[#9BB5A8] leading-relaxed"
+                    className="text-xs text-[#94A3B8] leading-relaxed"
                   >
                     {t('insights_logged_only_note')}
                   </p>
@@ -3000,16 +3300,16 @@ export function InsightsView({
                 {weeklyInsight.unknownIngredientMealsCount > 0 && (
                   <section
                     data-testid="incomplete-data-banner"
-                    className="bg-[#18261B] border border-[#F59E0B]/45 rounded-2xl p-4 flex items-start gap-3"
+                    className="bg-[#1B1610] border border-[#F59E0B]/40 rounded-2xl p-4 flex items-start gap-3"
                   >
-                    <div className="p-2 rounded-xl bg-[#F59E0B]/15 text-[#F59E0B] shrink-0 mt-0.5">
+                    <div className="p-2 rounded-xl bg-[#F59E0B]/15 text-[#FBBF24] shrink-0 mt-0.5">
                       <Info className="w-4 h-4" />
                     </div>
                     <div className="space-y-1 text-xs leading-relaxed">
-                      <h2 className="font-bold text-amber-100">
+                      <h2 className="font-bold text-[#FEF3C7]">
                         {t('insights_incomplete_data_title')}
                       </h2>
-                      <p className="text-amber-100/85">
+                      <p className="text-[#FDE68A]/85">
                         {t('insights_incomplete_data_desc', {
                           unclassified: weeklyInsight.unknownIngredientMealsCount
                         })}
@@ -3021,13 +3321,13 @@ export function InsightsView({
                 {/* "Why am I seeing this?" Evidence Breakdown */}
                 <section
                   data-testid="weekly-insight-why"
-                  className="bg-[#0E241B] border border-[#153427] rounded-2xl p-4 space-y-2"
+                  className="bg-[#121619] border border-white/[0.08] rounded-2xl p-4 space-y-2"
                 >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
-                    <HelpCircle className="w-4 h-4 text-[#34D399] shrink-0" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#CBD5E1]">
+                    <HelpCircle className="w-4 h-4 text-[#94A3B8] shrink-0" />
                     <span>{t('insights_why_seeing_this')}</span>
                   </div>
-                  <ul className="space-y-1.5 text-xs text-[#9BB5A8] leading-relaxed list-disc pl-4">
+                  <ul className="space-y-1.5 text-xs text-[#94A3B8] leading-relaxed list-disc pl-4">
                     {weeklyInsight.whyAmISeeingThis.map((bullet, idx) => (
                       <li key={idx}>{bullet}</li>
                     ))}
@@ -3040,7 +3340,7 @@ export function InsightsView({
 
         <p
           data-testid="medical-disclaimer"
-          className="text-[11px] text-emerald-200/80 text-center leading-relaxed px-2"
+          className="text-[11px] text-[#7F8EA0] text-center leading-relaxed px-2"
         >
           {lang === 'fr' ? COACHING_DISCLAIMER_FR : COACHING_DISCLAIMER}
         </p>
