@@ -126,6 +126,10 @@ async function startServer() {
 
   const primaryModel = (process.env.GEMINI_PRIMARY_MODEL || "gemini-4-hydrogen").trim() || "gemini-4-hydrogen";
   const fallbackModel = (process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite").trim() || "gemini-3.5-flash-lite";
+  let primaryCooldownUntil = 0;
+  let googleSearchCooldownUntil = 0;
+  const PRIMARY_COOLDOWN_MS = 180_000;
+  const GOOGLE_SEARCH_COOLDOWN_MS = 300_000;
 
   const generateWithModelFallback = async (
     ai: GoogleGenAI,
@@ -133,9 +137,20 @@ async function startServer() {
     primaryConfig: Record<string, any>,
     fallbackConfig?: Record<string, any>,
     abortSignal?: AbortSignal,
-    primaryTimeoutMs?: number
+    primaryTimeoutMs: number = 6_500
   ): Promise<{ response: any; modelUsed: string }> => {
     const canFallback = fallbackModel !== primaryModel;
+    if (canFallback && Date.now() < primaryCooldownUntil) {
+      const response = await ai.models.generateContent({
+        model: fallbackModel,
+        contents,
+        config: {
+          ...(fallbackConfig || primaryConfig),
+          ...(abortSignal ? { abortSignal } : {})
+        }
+      });
+      return { response, modelUsed: fallbackModel };
+    }
     let primaryController: AbortController | null = null;
     let primaryTimer: ReturnType<typeof setTimeout> | null = null;
     let primaryTimedOut = false;
@@ -172,6 +187,7 @@ async function startServer() {
         canFallback &&
         (primaryTimedOut || shouldFallbackModel(err))
       ) {
+        primaryCooldownUntil = Date.now() + PRIMARY_COOLDOWN_MS;
         const response = await ai.models.generateContent({
           model: fallbackModel,
           contents,
@@ -989,11 +1005,45 @@ User question: "${question}"`;
         }
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) {
-          return res.status(503).json({ error: "Grounded food search is not configured.", code: "SERVICE_UNCONFIGURED" });
+          return res.status(503).json({ error: "Nutrition lookup is not configured.", code: "SERVICE_UNCONFIGURED" });
+        }
+
+        // Step A: Instant local catalogue match (zero API calls, works offline-fast)
+        const localMatchPayload = buildDetectFoodPayload(
+          [{ detectedName: query, confidence: 0.95 }],
+          commonFoods
+        );
+        const firstLocal = localMatchPayload.foods?.[0];
+        if (firstLocal?.matched && firstLocal.matchedFoodId) {
+          const catalogItem = commonFoods.find(f => f.id === firstLocal.matchedFoodId);
+          if (catalogItem) {
+            const localResponse = {
+              found: true,
+              name: catalogItem.name,
+              servingSizeText: catalogItem.servingSizeText || "1 standard serving",
+              calories: Math.round(catalogItem.calories),
+              protein: Math.round(catalogItem.protein * 10) / 10,
+              carbs: Math.round(catalogItem.carbs * 10) / 10,
+              fat: Math.round(catalogItem.fat * 10) / 10,
+              ...(typeof catalogItem.sugar === "number" ? { sugar: catalogItem.sugar } : {}),
+              ...(typeof catalogItem.fiber === "number" ? { fiber: catalogItem.fiber } : {}),
+              summary:
+                lang === "fr"
+                  ? "Correspondance trouvée dans le catalogue local MboaFit."
+                  : "Matched from MboaFit local catalogue.",
+              sources: [],
+              searchQueries: [],
+              grounded: false,
+              isEstimate: true as const,
+              modelUsed: "local-catalogue"
+            };
+            groundedFoodCache.set(cacheKey, localResponse);
+            return res.json(localResponse);
+          }
         }
 
         const ai = getAiClient(apiKey);
-        const prompt = `Use Google Search to look up realistic standard nutrition facts for: "${query}".
+        const lookupPrompt = (withSearch: boolean) => `${withSearch ? "Use Google Search to look up" : "Estimate"} realistic standard nutrition facts for: "${query}".
 Return ONLY a JSON object (no markdown commentary) with these keys:
 {"found":boolean,"name":string,"servingSizeText":string,"calories":number,"protein":number,"carbs":number,"fat":number,"sugar":number,"fiber":number,"summary":string}
 Rules:
@@ -1001,32 +1051,83 @@ Rules:
 - If unreliable or not a food/drink, set found=false and calories=0.
 - Keep summary (1 short honest estimate note) in ${lang === "fr" ? "French" : "English"}.`;
 
-        const { response, modelUsed } = await generateWithModelFallback(
-          ai,
-          prompt,
-          {
-            tools: [{ googleSearch: {} }],
-            maxOutputTokens: 700
-          },
-          {
-            tools: [{ googleSearch: {} }],
-            maxOutputTokens: 700
-          },
-          requestController.signal,
-          17_000
-        );
+        let response: any = null;
+        let modelUsed = fallbackModel;
+
+        // Step B: Try Google Search grounding when not in cooldown; on 429/quota/tool errors, fall back silently to plain Gemini JSON
+        if (Date.now() >= googleSearchCooldownUntil) {
+          try {
+            const groundedRes = await generateWithModelFallback(
+              ai,
+              lookupPrompt(true),
+              {
+                tools: [{ googleSearch: {} }],
+                maxOutputTokens: 700
+              },
+              {
+                tools: [{ googleSearch: {} }],
+                maxOutputTokens: 700
+              },
+              requestController.signal,
+              5_000
+            );
+            response = groundedRes.response;
+            modelUsed = groundedRes.modelUsed;
+          } catch (groundErr: any) {
+            const gStatus = groundErr?.status ?? groundErr?.statusCode;
+            const gMsg = String(groundErr?.message || "");
+            const isQuotaOrToolError =
+              gStatus === 429 ||
+              gStatus === 400 ||
+              gStatus === 403 ||
+              gStatus === 503 ||
+              gMsg.includes("429") ||
+              gMsg.includes("RESOURCE_EXHAUSTED") ||
+              gMsg.includes("quota") ||
+              gMsg.includes("google_search") ||
+              isAbortError(groundErr);
+            if (requestController.signal.aborted || !isQuotaOrToolError) {
+              throw groundErr;
+            }
+            googleSearchCooldownUntil = Date.now() + GOOGLE_SEARCH_COOLDOWN_MS;
+          }
+        }
+
+        // Step C: Reliable plain Gemini JSON lookup fallback (works on free-tier keys in <1s)
+        if (!response) {
+          const plainRes = await generateWithModelFallback(
+            ai,
+            lookupPrompt(false),
+            {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              temperature: 0.1,
+              maxOutputTokens: 500,
+              responseMimeType: "application/json"
+            },
+            {
+              temperature: 0.1,
+              maxOutputTokens: 500,
+              responseMimeType: "application/json"
+            },
+            requestController.signal,
+            6_500
+          );
+          response = plainRes.response;
+          modelUsed = plainRes.modelUsed;
+        }
 
         const parsed = parseJsonObjectFromText(response.text || "");
         const sources = extractGroundingSources(response);
         const queries = response?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
         if (!parsed) {
           return res.status(502).json({
-            error: "Could not parse grounded nutrition data.",
+            error: "Could not parse nutrition estimate.",
             code: "INVALID_AI_RESPONSE"
           });
         }
         const payload = {
           ...sanitizeGroundedFoodLookup(parsed, sources, queries),
+          grounded: sources.length > 0,
           modelUsed
         };
         groundedFoodCache.set(cacheKey, payload);

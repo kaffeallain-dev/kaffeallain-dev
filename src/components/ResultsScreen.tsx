@@ -112,7 +112,7 @@ function createInitialUiState(item: RecognizedItemDetails, isPreselected: boolea
 
 export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerId = 'guest' }: Props) {
   const { t, lang } = useI18n();
-  const [showSpatialBoxes, setShowSpatialBoxes] = useState(true);
+  const [showSpatialBoxes, setShowSpatialBoxes] = useState(false);
   const [selectedBoxIdx, setSelectedBoxIdx] = useState<number | null>(null);
   const [qaOpen, setQaOpen] = useState(false);
   const [qaQuestion, setQaQuestion] = useState('');
@@ -998,98 +998,6 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
           </div>
         )}
 
-        {/* Kitchen Scale / Single-Photo Weight Disclaimer */}
-        {!hasNoItems && (
-          <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-3 flex items-start gap-2.5">
-            <Scale size={18} className="text-emerald-700 shrink-0 mt-0.5" />
-            <p className="text-xs text-emerald-900 leading-relaxed">
-              {t('scan_kitchen_scale_tip')}
-            </p>
-          </div>
-        )}
-
-        {/* Ask MboaFit Visual Photo Q&A (Gemini Vision) */}
-        <div
-          data-testid="results-visual-qa"
-          className="rounded-2xl border border-gray-200 bg-gray-50/80 overflow-hidden"
-        >
-          <button
-            type="button"
-            aria-expanded={qaOpen}
-            onClick={() => setQaOpen(prev => !prev)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-gray-800 hover:bg-gray-100 transition-colors"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <MessageCircle size={14} className="text-emerald-700 shrink-0" />
-              <span>{lang === 'fr' ? 'Poser une question sur cette assiette' : 'Ask about this plate (Gemini Vision)'}</span>
-            </span>
-            <span className="text-[11px] font-semibold text-emerald-700">
-              {qaOpen ? (lang === 'fr' ? 'Masquer' : 'Hide') : lang === 'fr' ? 'Ouvrir' : 'Ask'}
-            </span>
-          </button>
-          {qaOpen && (
-            <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-gray-200/70">
-              <div className="flex flex-wrap gap-1.5">
-                {(lang === 'fr'
-                  ? [
-                      'Y a-t-il des signes d’huile ajoutée ?',
-                      'Comment équilibrer ce repas ?',
-                      'Quelle cuisson voyez-vous ?'
-                    ]
-                  : [
-                      'Is this visibly oily?',
-                      'How can I balance this plate?',
-                      'What cooking style do you see?'
-                    ]
-                ).map(chip => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => void handleAskVisualQuestion(chip)}
-                    className="px-2.5 py-1 rounded-full bg-white border border-gray-200 hover:border-emerald-400 text-[11px] font-semibold text-gray-700 transition-colors"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  void handleAskVisualQuestion();
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={qaQuestion}
-                  onChange={e => setQaQuestion(e.target.value)}
-                  placeholder={lang === 'fr' ? 'Votre question...' : 'Ask a short visual question...'}
-                  aria-label={lang === 'fr' ? 'Question sur cette assiette' : 'Question about this plate'}
-                  className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
-                />
-                <button
-                  type="submit"
-                  disabled={qaLoading || qaQuestion.trim().length < 2}
-                  className="min-h-[38px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold shrink-0"
-                >
-                  {qaLoading ? <Loader2 size={14} className="animate-spin" /> : lang === 'fr' ? 'Envoyer' : 'Ask'}
-                </button>
-              </form>
-              {qaError && (
-                <p role="alert" className="text-[11px] text-amber-800 font-medium">
-                  {qaError}
-                </p>
-              )}
-              {qaAnswer && (
-                <p data-testid="results-visual-qa-answer" className="text-xs text-gray-800 bg-white border border-emerald-200 rounded-xl p-2.5 leading-relaxed">
-                  {qaAnswer}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
         {items.map((item, idx) => {
           const ui = uiStates[idx] || createInitialUiState(item);
           const primarySuggestion =
@@ -1225,68 +1133,75 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                     )}
                   </div>
 
-                  {(item.cookingStyle || (item.visibleIngredients && item.visibleIngredients.length > 0)) && (
-                    <div
-                      data-testid="results-visual-cues"
-                      className="flex flex-wrap items-center gap-1.5 mt-1.5"
-                    >
-                      {item.cookingStyle && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
-                          {item.cookingStyle}
-                        </span>
-                      )}
-                      {(item.visibleIngredients || []).slice(0, 4).map(ing => (
-                        <span
-                          key={ing}
-                          className="px-2 py-0.5 rounded-full bg-gray-100 text-[10px] font-medium text-gray-700"
+                  {/* Collapsible Technical Scan Details (keeps cards clean for quick logging) */}
+                  <details className="mt-1.5 group">
+                    <summary className="text-[11px] font-semibold text-gray-500 hover:text-gray-700 cursor-pointer select-none list-none inline-flex items-center gap-1">
+                      <span>{lang === 'fr' ? 'Détails du scan' : 'Scan details'}</span>
+                      <ChevronRight size={12} className="transition-transform group-open:rotate-90" />
+                    </summary>
+                    <div className="mt-1.5 space-y-1.5 text-xs">
+                      {(item.cookingStyle || (item.visibleIngredients && item.visibleIngredients.length > 0)) && (
+                        <div
+                          data-testid="results-visual-cues"
+                          className="flex flex-wrap items-center gap-1.5"
                         >
-                          {ing}
-                        </span>
-                      ))}
+                          {item.cookingStyle && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                              {item.cookingStyle}
+                            </span>
+                          )}
+                          {(item.visibleIngredients || []).slice(0, 4).map(ing => (
+                            <span
+                              key={ing}
+                              className="px-2 py-0.5 rounded-full bg-gray-100 text-[10px] font-medium text-gray-700"
+                            >
+                              {ing}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="space-y-1 text-[11px]">
+                        <p className="text-gray-500" data-testid={`scan-food-id-confidence-${idx}`}>
+                          <span className="font-medium text-gray-600">{t('scan_identity_confidence_label')}:</span>{' '}
+                          {formatIdentityConfidence(item.detectionConfidence)}
+                        </p>
+                        <p className="text-gray-500" data-testid={`scan-catalogue-confidence-${idx}`}>
+                          <span className="font-medium text-gray-600">
+                            {lang === 'fr' ? 'Correspondance catalogue' : 'Catalogue match'}:
+                          </span>{' '}
+                          <span className={isFoodMatched ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                            {isFoodMatched
+                              ? item.match.matchConfidence >= 0.8
+                                ? lang === 'fr'
+                                  ? 'Forte'
+                                  : 'Strong'
+                                : lang === 'fr'
+                                  ? 'Confirmée par vous'
+                                  : 'Confirmed'
+                              : item.match.decision === 'AMBIGUOUS'
+                                ? lang === 'fr'
+                                  ? 'Plusieurs options'
+                                  : 'Multiple options'
+                                : lang === 'fr'
+                                  ? 'À confirmer'
+                                  : 'Needs selection'}
+                          </span>
+                        </p>
+                        <p className="text-gray-500" data-testid={`scan-portion-confidence-${idx}`}>
+                          <span className="font-medium text-gray-600">{t('scan_portion_confidence_label')}:</span>{' '}
+                          <span className={isPortionConfirmed ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
+                            {isPortionConfirmed && item.estimatedPortion.confirmedUnitLabel
+                              ? t('scan_portion_unit_confirmed', { unit: item.estimatedPortion.confirmedUnitLabel })
+                              : isPortionConfirmed && item.estimatedPortion.estimatedWeight !== null
+                                ? item.estimatedPortion.portionConfidenceLevel === 'serving_estimate'
+                                  ? t('scan_portion_serving_estimate', { g: item.estimatedPortion.estimatedWeight })
+                                  : t('scan_portion_user_entered', { g: item.estimatedPortion.estimatedWeight })
+                                : t('scan_portion_unmeasured')}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  )}
-
-                  {/* Separated Food Identity Confidence vs Catalogue Match Confidence vs Portion Confidence */}
-                  <div className="mt-1.5 space-y-1 text-xs">
-                    <p className="text-gray-500" data-testid={`scan-food-id-confidence-${idx}`}>
-                      <span className="font-medium text-gray-600">{t('scan_identity_confidence_label')}:</span>{' '}
-                      {formatIdentityConfidence(item.detectionConfidence)}
-                    </p>
-                    <p className="text-gray-500" data-testid={`scan-catalogue-confidence-${idx}`}>
-                      <span className="font-medium text-gray-600">
-                        {lang === 'fr' ? 'Correspondance catalogue' : 'Catalogue match'}:
-                      </span>{' '}
-                      <span className={isFoodMatched ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
-                        {isFoodMatched
-                          ? item.match.matchConfidence >= 0.8
-                            ? lang === 'fr'
-                              ? 'Forte'
-                              : 'Strong'
-                            : lang === 'fr'
-                              ? 'Confirmée par vous'
-                              : 'Confirmed'
-                          : item.match.decision === 'AMBIGUOUS'
-                            ? lang === 'fr'
-                              ? 'Plusieurs options'
-                              : 'Multiple options'
-                            : lang === 'fr'
-                              ? 'À confirmer'
-                              : 'Needs selection'}
-                      </span>
-                    </p>
-                    <p className="text-gray-500" data-testid={`scan-portion-confidence-${idx}`}>
-                      <span className="font-medium text-gray-600">{t('scan_portion_confidence_label')}:</span>{' '}
-                      <span className={isPortionConfirmed ? 'text-emerald-700 font-medium' : 'text-amber-700 font-medium'}>
-                        {isPortionConfirmed && item.estimatedPortion.confirmedUnitLabel
-                          ? t('scan_portion_unit_confirmed', { unit: item.estimatedPortion.confirmedUnitLabel })
-                          : isPortionConfirmed && item.estimatedPortion.estimatedWeight !== null
-                            ? item.estimatedPortion.portionConfidenceLevel === 'serving_estimate'
-                              ? t('scan_portion_serving_estimate', { g: item.estimatedPortion.estimatedWeight })
-                              : t('scan_portion_user_entered', { g: item.estimatedPortion.estimatedWeight })
-                            : t('scan_portion_unmeasured')}
-                      </span>
-                    </p>
-                  </div>
+                  </details>
 
                   {/* Food Match Status Row */}
                   <div className="mt-2 flex items-center flex-wrap gap-1.5">
@@ -1482,7 +1397,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                           <Globe size={13} className="text-emerald-700" />
                         )}
                         <span>
-                          {lang === 'fr' ? 'Vérifier via Google Search' : 'Verify with Google Search'}
+                          {lang === 'fr' ? 'Estimer les valeurs (IA)' : 'Look up nutrition (AI)'}
                         </span>
                       </button>
                       {groundingByIdx[idx]?.error && (
@@ -1524,7 +1439,7 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
                             onClick={() => handleApplyGroundedEstimate(idx, groundingByIdx[idx]!.data!)}
                             className="w-full min-h-[34px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold"
                           >
-                            {lang === 'fr' ? 'Appliquer cette estimation' : 'Use this grounded estimate'}
+                            {lang === 'fr' ? 'Appliquer cette estimation' : 'Use this estimate'}
                           </button>
                         </div>
                       )}
@@ -2043,16 +1958,106 @@ export function ResultsScreen({ result, onConfirm, onRetake, onManualAdd, ownerI
         )}
 
         {/* Add Missing Food Button */}
-        <div className="pt-2 flex justify-center">
+        <div className="pt-1 flex justify-center">
           <button
             type="button"
             onClick={() => onManualAdd?.(null)}
-            className="flex items-center text-emerald-600 font-medium text-sm hover:text-emerald-700 transition-colors bg-emerald-50 px-4 py-2 rounded-full"
+            className="flex items-center text-emerald-700 font-medium text-sm hover:text-emerald-800 transition-colors bg-emerald-50 px-4 py-2 rounded-full"
           >
             <Plus size={16} className="mr-1" />
             {t('scan_add_missing_food')}
           </button>
         </div>
+
+        {/* Ask MboaFit Visual Photo Q&A (tucked calmly below detected food cards) */}
+        <div
+          data-testid="results-visual-qa"
+          className="rounded-2xl border border-gray-200 bg-gray-50/80 overflow-hidden"
+        >
+          <button
+            type="button"
+            aria-expanded={qaOpen}
+            onClick={() => setQaOpen(prev => !prev)}
+            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-gray-800 hover:bg-gray-100 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <MessageCircle size={14} className="text-emerald-700 shrink-0" />
+              <span>{lang === 'fr' ? 'Poser une question sur cette assiette' : 'Ask about this plate'}</span>
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700">
+              {qaOpen ? (lang === 'fr' ? 'Masquer' : 'Hide') : lang === 'fr' ? 'Ouvrir' : 'Ask'}
+            </span>
+          </button>
+          {qaOpen && (
+            <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-gray-200/70">
+              <div className="flex flex-wrap gap-1.5">
+                {(lang === 'fr'
+                  ? [
+                      'Y a-t-il des signes d’huile ajoutée ?',
+                      'Comment équilibrer ce repas ?',
+                      'Quelle cuisson voyez-vous ?'
+                    ]
+                  : [
+                      'Is this visibly oily?',
+                      'How can I balance this plate?',
+                      'What cooking style do you see?'
+                    ]
+                ).map(chip => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void handleAskVisualQuestion(chip)}
+                    className="px-2.5 py-1 rounded-full bg-white border border-gray-200 hover:border-emerald-400 text-[11px] font-semibold text-gray-700 transition-colors"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  void handleAskVisualQuestion();
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={qaQuestion}
+                  onChange={e => setQaQuestion(e.target.value)}
+                  placeholder={lang === 'fr' ? 'Votre question...' : 'Ask a short visual question...'}
+                  aria-label={lang === 'fr' ? 'Question sur cette assiette' : 'Question about this plate'}
+                  className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                />
+                <button
+                  type="submit"
+                  disabled={qaLoading || qaQuestion.trim().length < 2}
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold shrink-0"
+                >
+                  {qaLoading ? <Loader2 size={14} className="animate-spin" /> : lang === 'fr' ? 'Envoyer' : 'Ask'}
+                </button>
+              </form>
+              {qaError && (
+                <p role="alert" className="text-[11px] text-amber-800 font-medium">
+                  {qaError}
+                </p>
+              )}
+              {qaAnswer && (
+                <p data-testid="results-visual-qa-answer" className="text-xs text-gray-800 bg-white border border-emerald-200 rounded-xl p-2.5 leading-relaxed">
+                  {qaAnswer}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Subtle Kitchen Scale Note (moved below cards so food selection comes first) */}
+        {!hasNoItems && (
+          <div className="flex items-start gap-2 px-1 text-[11px] text-gray-500 leading-snug">
+            <Scale size={14} className="text-emerald-700 shrink-0 mt-0.5" />
+            <p>{t('scan_kitchen_scale_tip')}</p>
+          </div>
+        )}
       </div>
 
       {/* Footer Actions */}

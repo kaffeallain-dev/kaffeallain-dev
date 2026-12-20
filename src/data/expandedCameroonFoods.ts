@@ -704,7 +704,23 @@ const RAW_EXPANDED_FOODS: RawFoodTuple[] = [
   ['xint42', 'Mustard (1 Tbsp)', 'International', 10, 0.6, 0.8, 0.5, '1 tbsp (15g)', 'Blended', ['moutarde'], 0.2, 0.5, 170],
   ['xint43', 'Vinegar (1 Tbsp)', 'International', 3, 0, 0.1, 0, '1 tbsp (15ml)', 'Fermented', ['vinaigre'], 0, 0, 0],
   ['xint44', 'Maggi / Seasoning Cube (1 Cube)', 'International', 10, 0.5, 0.8, 0.5, '1 cube (4g)', 'Dried', ['cube maggi', 'bouillon cube'], 0.2, 0, 960],
-  ['xint45', 'Avocado Oil / Cooking Spray (1 Tbsp)', 'International', 120, 0, 0, 14, '1 tbsp (14g)', 'Cold-pressed', ['huile avocat'], 0, 0, 0]
+  ['xint45', 'Avocado Oil / Cooking Spray (1 Tbsp)', 'International', 120, 0, 0, 14, '1 tbsp (14g)', 'Cold-pressed', ['huile avocat'], 0, 0, 0],
+
+  // =========================================================================
+  // BLACK BEANS & EVERYDAY BEAN STAPLES — 12 unique entries
+  // =========================================================================
+  ['xpr46', 'Black Beans (Boiled / Plain)', 'Protein Sources', 227, 15.2, 40.8, 0.9, '1 cup (172g)', 'Boiled', ['black beans', 'cooked black beans', 'haricots noirs', 'haricot noir', 'frijoles negros'], 0.6, 15, 2],
+  ['xtr46', 'Black Bean Stew (Haricot Noir Sauté)', 'Traditional Dishes', 310, 14.5, 42, 9.5, '1 bowl (260g)', 'Stewed', ['black bean stew', 'haricot noir saute', 'stewed black beans', 'black beans stew'], 3, 13, 460],
+  ['xtr47', 'Black Beans & Boiled Plantain', 'Traditional Dishes', 465, 16.5, 86, 6.5, '1 plate (400g)', 'Boiled', ['black beans and plantain', 'haricot noir plantain'], 12, 16, 280],
+  ['xcp41', 'Black Beans & White Rice', 'Campus Meals', 445, 17, 84, 3.8, '1 plate (380g)', 'Boiled', ['black beans and rice', 'riz haricot noir'], 1, 12, 240],
+  ['xpr47', 'Plain Cooked Beans (Haricots Nature)', 'Protein Sources', 225, 15, 40, 0.9, '1 cup (175g)', 'Boiled', ['beans', 'cooked beans', 'boiled beans', 'haricot', 'haricots'], 1, 12, 15],
+  ['xtr48', 'Stewed Beans (Haricot Sauté)', 'Traditional Dishes', 315, 14, 42, 10, '1 bowl (260g)', 'Stewed', ['stewed beans', 'bean stew', 'haricot saute'], 3.5, 11, 470],
+  ['xpr48', 'Brown Beans (Honey Beans / Oloyin)', 'Protein Sources', 240, 15.5, 42, 1.2, '1 cup (175g)', 'Boiled', ['brown beans', 'oloyin', 'haricot marron', 'ewa oloyin'], 4, 12, 18],
+  ['xpr49', 'Pinto Beans (Boiled)', 'Protein Sources', 245, 15.4, 44.8, 1.1, '1 cup (171g)', 'Boiled', ['pinto beans', 'haricot pinto'], 0.6, 15.4, 2],
+  ['xfr31', 'Green Peas (Boiled / Petits Pois)', 'Fruits', 134, 8.6, 25, 0.4, '1 cup (160g)', 'Boiled', ['petits pois', 'green peas', 'peas'], 9, 8.8, 5],
+  ['xpr50', 'Canned Baked Beans in Tomato Sauce', 'Protein Sources', 210, 10, 38, 1.2, '1 bowl (220g)', 'Stewed', ['baked beans', 'haricots sauce tomate boite'], 14, 9.5, 680],
+  ['xtr49', 'Refried Black Beans', 'Traditional Dishes', 235, 12, 34, 5.5, '1 cup (220g)', 'Mashed', ['refried black beans', 'refried beans', 'puree haricot noir'], 1.5, 12, 540],
+  ['xtr50', 'Black Beans & Fried Plantain', 'Traditional Dishes', 555, 16.5, 89, 15.5, '1 plate (400g)', 'Fried', ['black beans and fried plantain', 'black beans and dodo', 'haricot noir plantain frit'], 19, 15, 380]
 ];
 
 export const expandedCameroonFoods: FoodItemTemplate[] = RAW_EXPANDED_FOODS.map(buildFood);

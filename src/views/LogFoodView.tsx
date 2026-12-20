@@ -1494,8 +1494,8 @@ export default function LogFoodView({
                 )}
                 <span>
                   {lang === 'fr'
-                    ? `Rechercher « ${searchQuery.trim()} » avec Google Search`
-                    : `Look up "${searchQuery.trim()}" with Google Search`}
+                    ? `Estimer « ${searchQuery.trim()} » avec l’IA`
+                    : `Estimate nutrition for "${searchQuery.trim()}" (AI)`}
                 </span>
               </button>
 

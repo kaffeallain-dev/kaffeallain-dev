@@ -360,10 +360,16 @@ test(
       );
     });
 
-    assert.ok(container.querySelector('[data-testid="results-spatial-overlay"]'), 'spatial overlay should render');
-    assert.ok(container.querySelector('[data-testid="results-toggle-boxes-btn"]'), 'box toggle button should render');
-    assert.ok(container.querySelector('[data-testid="results-visual-cues"]'), 'visual cues should render');
-    assert.ok(container.querySelector('[data-testid="results-google-ground-btn"]'), 'Google Search grounding button should render on uncatalogued item');
+    // Spatial boxes default off for a clean photo; toggling Boxes reveals them
+    assert.equal(container.querySelector('[data-testid="results-spatial-overlay"]'), null, 'spatial overlay should start hidden');
+    const toggleBoxesBtn = container.querySelector('[data-testid="results-toggle-boxes-btn"]') as HTMLButtonElement | null;
+    assert.ok(toggleBoxesBtn, 'box toggle button should render');
+    await act(async () => {
+      toggleBoxesBtn?.click();
+    });
+    assert.ok(container.querySelector('[data-testid="results-spatial-overlay"]'), 'spatial overlay should appear after toggling Boxes');
+    assert.ok(container.querySelector('[data-testid="results-visual-cues"]'), 'visual cues should render inside Scan details');
+    assert.ok(container.querySelector('[data-testid="results-google-ground-btn"]'), 'AI nutrition lookup button should render on uncatalogued item');
     assert.ok(container.querySelector('[data-testid="results-visual-qa"]'), 'Visual Q&A panel should render');
 
     await act(async () => {
@@ -478,4 +484,19 @@ test('Expanded 620+ catalogue matches Fanta and Cameroon beers cleanly with accu
   assert.equal(isFoodBlockedByDietaryPreference('Manyan Beer (650ml Bottle)', 'Drinks', ['Halal'], []), true);
   assert.equal(isFoodBlockedByDietaryPreference('Ndomba de Poisson (Catfish Parcel)', 'Traditional Dishes', ['Vegetarian'], []), true);
   assert.equal(isFoodBlockedByDietaryPreference('CamLait / Dolait Drinking Yogurt (250ml)', 'Drinks', ['Dairy-Free'], []), true);
+});
+
+test('Black beans and common bean dishes match directly in catalogue', () => {
+  const matches = matchDetectedFoodsToCatalog(
+    [
+      { detectedName: 'Black beans', confidence: 0.92, category: 'Protein Sources' },
+      { detectedName: 'Cooked black beans', confidence: 0.89, category: 'Protein Sources' },
+      { detectedName: 'Black bean stew', confidence: 0.88, category: 'Traditional Dishes' }
+    ],
+    commonFoods
+  );
+  for (const m of matches) {
+    assert.equal(m.matched, true, `Expected catalogue match for ${m.detectedName}`);
+    assert.ok(m.matchedFoodId, `Expected matchedFoodId for ${m.detectedName}`);
+  }
 });
